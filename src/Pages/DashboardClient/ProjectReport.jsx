@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { Calendar, DollarSign, Bot, ArrowRight, Briefcase, CheckCircle, Sparkles, X, ChevronDown } from 'lucide-react';
+import { Calendar, DollarSign, Bot, ArrowRight, Briefcase, CheckCircle, Sparkles, X, ChevronDown, Mail, Info, Bell } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import socket, { isSocketConnected } from '../../Components/socket'; 
 import AISidebarChat from '../../Sections/Client Side/Client Assistant/SideAsssistant';
 import ProjectManagerSidebar from '../../Sections/Client Side/Client Assistant/SidePMAgent';
 
-const DynamicDashboard = () => {
+const DynamicDashboard = ({ onViewAllProjects, onSelectProject }) => {
   const [profileData, setProfileData] = useState(null);
   const [projectsData, setProjectsData] = useState([]);
   const [dashboardMetrics, setDashboardMetrics] = useState({
@@ -13,10 +14,12 @@ const DynamicDashboard = () => {
     budgetSpent: 0,
     upcomingDeadlines: 0
   });
-  const [recentActivity, setRecentActivity] = useState([]);
+  
+  const [notifications, setNotifications] = useState([]);
   const [highRiskProjects, setHighRiskProjects] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  
   const navigate = useNavigate();
   
   const [isChatOpen, setIsChatOpen] = useState(false);
@@ -25,20 +28,48 @@ const DynamicDashboard = () => {
   const [selectedAssistant, setSelectedAssistant] = useState('client');
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
+  // --- NOTIFICATION HELPERS ---
+  const getNotificationConfig = (type) => {
+    switch (type) {
+      case 'interview':
+        return { 
+          icon: <Mail size={20} className="text-blue-500" />, 
+          title: 'Interview Request',
+          bg: 'bg-blue-50'
+        };
+      case 'payment':
+        return { 
+          icon: <CheckCircle size={20} className="text-green-500" />, 
+          title: 'Payment Received',
+          bg: 'bg-green-50'
+        };
+      case 'project':
+        return { 
+            icon: <Briefcase size={20} className="text-purple-500" />, 
+            title: 'Project Update',
+            bg: 'bg-purple-50'
+          };
+      default:
+        return { 
+          icon: <Bell size={20} className="text-gray-500" />, 
+          title: 'System Notification',
+          bg: 'bg-gray-50'
+        };
+    }
+  };
+
   const toggleChat = () => setIsChatOpen(prev => !prev);
 
-  // Handle assistant selection
   const handleAssistantSelect = (assistant) => {
     setSelectedAssistant(assistant);
     setIsDropdownOpen(false);
   };
 
-  // Get assistant display name
   const getAssistantName = () => {
     return selectedAssistant === 'client' ? 'Client Assistant' : 'Project Manager';
   };
 
-  // Fetch profile data
+  // --- DATA FETCHING ---
   const fetchProfileData = async (token, apiUrl) => {
     try {
       const response = await fetch(`${apiUrl}/api/profile`, {
@@ -63,7 +94,6 @@ const DynamicDashboard = () => {
     }
   };
 
-  // Fetch projects data
   const fetchProjectsData = async (token, apiUrl) => {
     try {
       const response = await fetch(`${apiUrl}/api/projects`, {
@@ -87,46 +117,42 @@ const DynamicDashboard = () => {
     }
   };
 
-  // Helper function to format time ago
-  const getTimeAgo = (date) => {
+  // --- HELPERS ---
+  const getTimeAgo = (dateInput) => {
+    const date = new Date(dateInput);
     const now = new Date();
     const diff = now - date;
     const minutes = Math.floor(diff / 60000);
     const hours = Math.floor(diff / 3600000);
     const days = Math.floor(diff / 86400000);
 
+    if (minutes < 1) return 'Just now';
     if (minutes < 60) return `${minutes} minutes ago`;
     if (hours < 24) return `${hours} hours ago`;
     if (days < 7) return `${days} days ago`;
-    return 'A week ago';
+    return date.toLocaleDateString();
   };
 
-  // Calculate due date (init_date + duration in months)
   const calculateDueDate = (initDate, durationMonths) => {
     const date = new Date(initDate);
     date.setMonth(date.getMonth() + durationMonths);
     return date;
   };
 
-  // Calculate project progress based on job statuses and time elapsed
   const calculateProgress = (project) => {
     const initDate = new Date(project.init_date);
     const dueDate = calculateDueDate(project.init_date, project.duration);
     const now = new Date();
     
-    // Time-based progress
     const totalDuration = dueDate - initDate;
     const elapsed = now - initDate;
     const timeProgress = Math.min(Math.max((elapsed / totalDuration) * 100, 0), 100);
     
-    // Job-based progress
     if (project.jobs && project.jobs.length > 0) {
       const completedJobs = project.jobs.filter(job => 
         job.status === 'completed' || job.employed_worker_info?.length > 0
       ).length;
       const jobProgress = (completedJobs / project.jobs.length) * 100;
-      
-      // Average of time and job progress
       return Math.round((timeProgress + jobProgress) / 2);
     }
     
@@ -134,27 +160,31 @@ const DynamicDashboard = () => {
   };
 
   const createNewProject = () => {
-    console.log('Navigating to client assistant...');
-    navigate('/client-assistant');
+    setIsChatOpen(true);
   };
 
-  // Handle action clicks from chat
+  // Navigation Logic
+  const viewAllProjects = () => {
+    if (onViewAllProjects) {
+      onViewAllProjects();
+    } else {
+      navigate('/project-view');
+    }
+  };
+
   const handleChatAction = (action) => {
     if (action === 'start') {
       createNewProject();
     } else if (action === 'demo') {
       console.log('Watch demo clicked');
-      // Add your demo logic here
     }
   };
 
-  // Process projects data for metrics and activity
   const processProjectsData = (projects) => {
     let activeCount = 0;
     let completedCount = 0;
     let totalBudget = 0;
     let upcomingDeadlinesCount = 0; 
-    const activities = [];
     const highRiskProjects = [];
     const now = new Date();
 
@@ -162,28 +192,23 @@ const DynamicDashboard = () => {
       const projectKey = Object.keys(projectObj)[0];
       const project = projectObj[projectKey];
 
-      // Count active and completed projects
       if (project.status === 'ongoing' || project.status === 'active') {
         activeCount++;
       } else if (project.status === 'completed') {
         completedCount++;
       }
 
-      // Calculate budget
       if (project.budget && typeof project.budget === 'number') {
         totalBudget += project.budget;
       } 
 
-      // Calculate time-based progress for risk assessment
       const initDate = new Date(project.init_date);
       const dueDate = calculateDueDate(project.init_date, project.duration);
       const totalDurationMs = dueDate - initDate;
       const elapsedMs = now - initDate;
       
-      // Time-based progress (maxed at 100%)
       const timeProgress = Math.min(Math.max((elapsedMs / totalDurationMs) * 100, 0), 100);
 
-      // Check for high-risk projects (time elapsed >= 70%)
       if (timeProgress >= 70 && project.status !== 'completed' && project.status !== 'cancelled') {
         highRiskProjects.push({
           ...project,
@@ -192,56 +217,18 @@ const DynamicDashboard = () => {
         });
         upcomingDeadlinesCount++; 
       }
-
-      // Process jobs for activity feed
-      if (project.jobs) {
-        project.jobs.forEach(job => {
-          // Add to activity feed for active/inactive jobs
-          if (job.status === 'active' || job.status === 'inactive' || job.status === 'ongoing') {
-            activities.push({
-              id: `job-${job.id}`,
-              type: 'job',
-              title: `Job posted: ${job.title}`,
-              description: job.title,
-              timestamp: new Date(job.init_date),
-              project: project.project_title
-            });
-          }
-        });
-      }
-
-      // Add project activity
-      activities.push({
-        id: `project-${project.id}`,
-        type: 'project',
-        title: `Project initiated: ${project.project_title}`,
-        description: project.project_title,
-        timestamp: new Date(project.init_date),
-        status: project.status
-      });
     });
-
-    // Sort activities by date (most recent first) and limit to 4
-    const sortedActivities = activities
-      .sort((a, b) => b.timestamp - a.timestamp)
-      .slice(0, 4)
-      .map((activity) => ({
-        ...activity,
-        timeAgo: getTimeAgo(activity.timestamp),
-        icon: activity.type === 'job' ? '📋' : '📁'
-      }));
 
     return {
       activeProjects: activeCount,
       completedProjects: completedCount,
       budgetSpent: Math.round(totalBudget),
       upcomingDeadlines: upcomingDeadlinesCount, 
-      activities: sortedActivities,
       highRiskProjects: highRiskProjects 
     };
   };
 
-  // Main data fetch effect
+  // --- EFFECTS ---
   useEffect(() => {
     const fetchAllData = async () => {
       try {
@@ -267,8 +254,27 @@ const DynamicDashboard = () => {
           budgetSpent: result.budgetSpent,
           upcomingDeadlines: result.upcomingDeadlines
         });
-        setRecentActivity(result.activities);
         setHighRiskProjects(result.highRiskProjects);
+
+        const fetchNotifications = async () => {
+            try {
+              const res = await fetch(`${apiUrl}/api/notifications`, {
+                headers: { 'Authorization': `Bearer ${token}` }
+              });
+              if (res.ok) {
+                const data = await res.json();
+                const transformed = (data.notifications || []).slice(0, 5).map(n => ({
+                    ...n,
+                    time: n.time || 'Just now'
+                }));
+                setNotifications(transformed);
+              }
+            } catch (e) {
+              console.error("Error fetching notifications", e);
+            }
+        };
+        
+        await fetchNotifications();
         setError(null);
       } catch (err) {
         console.error('Error fetching dashboard data:', err);
@@ -281,40 +287,41 @@ const DynamicDashboard = () => {
     fetchAllData();
   }, []);
 
-  // FAB appearance control
+  useEffect(() => {
+    const handleClientNotification = (newNotification) => {
+        console.log('Dashboard received real-time notification:', newNotification);
+        setNotifications(prev => {
+            const updated = [newNotification, ...prev];
+            return updated.slice(0, 5);
+        });
+    };
+
+    socket.on('client_notification', handleClientNotification);
+    return () => {
+        socket.off('client_notification', handleClientNotification);
+    };
+  }, []);
+
   useEffect(() => {
     const handleMouseMove = () => {
       setShowFAB(true);
-      
-      if (fabTimeout) {
-        clearTimeout(fabTimeout);
-      }
-      
-      const timeout = setTimeout(() => {
-        setShowFAB(false);
-      }, 3000);
-      
+      if (fabTimeout) clearTimeout(fabTimeout);
+      const timeout = setTimeout(() => setShowFAB(false), 3000);
       setFabTimeout(timeout);
     };
-
     window.addEventListener('mousemove', handleMouseMove);
-    
     return () => {
       window.removeEventListener('mousemove', handleMouseMove);
-      if (fabTimeout) {
-        clearTimeout(fabTimeout);
-      }
+      if (fabTimeout) clearTimeout(fabTimeout);
     };
   }, [fabTimeout]);
 
-  // Close dropdown when clicking outside
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (isDropdownOpen && !event.target.closest('.relative')) {
         setIsDropdownOpen(false);
       }
     };
-
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [isDropdownOpen]);
@@ -337,10 +344,10 @@ const DynamicDashboard = () => {
     <div className="w-full h-full bg-gray-50 third-font flex overflow-hidden">
       {/* Main Dashboard Content */}
       <div className="flex-1 flex flex-col overflow-hidden">
-        {/* Scrollable content container */}
         <div className="flex-1 overflow-y-auto">
           <div className="px-2 md:px-4 py-6 md:py-8">
             <div className="max-w-full mx-auto">
+              
               {/* Header Section */}
               <div className="flex flex-col md:flex-row justify-between md:items-start mb-8 gap-4 bg-[#2255D7] px-8 py-10 rounded-xl">
                 <div>
@@ -349,26 +356,18 @@ const DynamicDashboard = () => {
                   </h1>
                   <p className="text-white text-sm">Here's what's happening with your project today.</p>
                 </div>
-                {projectsData.length > 0 && (
-                  <div className="flex gap-3 flex-shrink-0">
-                    <button 
-                      onClick={createNewProject}
-                      className="px-6 py-3 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition-colors whitespace-nowrap">
-                      New Project
-                    </button>
-                    <button className="px-6 py-3 bg-gray-900 text-white rounded-lg font-medium hover:bg-gray-800 transition-colors whitespace-nowrap">
-                      Invite Team
-                    </button>
-                  </div>
-                )}
+                <div className="flex gap-3 flex-shrink-0">
+                  <button className="px-6 py-3 bg-gray-900 text-white rounded-lg font-medium hover:bg-gray-800 transition-colors whitespace-nowrap">
+                    Invite Team
+                  </button>
+                </div>
               </div>
 
               {projectsData.length === 0 ? (
-                /* Empty UI - Only this shows when no projects */
+                /* Empty UI */
                 <div className="p-16 shadow-sm border third-font h-[70vh] flex items-center justify-center border-gray-100">
                   <div className="flex flex-col items-center justify-center text-center max-w-md mx-auto">
                     <div className="mb-6">
-                      {/* Custom bar chart using divs */}
                       <div className="flex items-end justify-center gap-3 h-10 w-8">
                         <div className="w-4 bg-gray-200 rounded-t" style={{ height: '50%' }}></div>
                         <div className="w-4 bg-gray-300 rounded-t" style={{ height: '75%' }}></div>
@@ -376,18 +375,24 @@ const DynamicDashboard = () => {
                       </div>
                     </div>
                     <div className='flex flex-col items-center justify-center gap-1'>
-                    <h2 className="text-sm font-normal text-[#6B7280] mb-2">Project activity chart would render here</h2>
-                    <p className="text-[#9CA3AF] text-xs">Using actual chart library in production</p>
-                     <span className="text-[#2255d7] p-2 text-sm font-bold">Click the blue chat icon in the bottom right to setup project</span>
+                      <h2 className="text-sm font-normal text-[#6B7280] mb-2">Project activity chart would render here</h2>
+                      <p className="text-[#9CA3AF] text-xs">Using actual chart library in production</p>
+                      
+                      <button 
+                        onClick={() => setIsChatOpen(true)}
+                        className="text-[#2255d7] hover:text-blue-800 hover:underline p-2 text-sm font-bold transition-all mt-2"
+                      >
+                        Click here or the blue chat icon in the bottom right to setup project
+                      </button>
                     </div>
-
                   </div>
                 </div>
               ) : (
+                /* Populated Dashboard UI */
                 <>
-                  {/* Metrics Cards - Only show when there are projects */}
+                  {/* Metrics Cards */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-                    {/* Active Projects */}
+                    {/* Active Projects Metric */}
                     <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-100">
                       <div className="flex items-center justify-between mb-4">
                         <div className="bg-blue-100 rounded-lg p-3">
@@ -398,7 +403,7 @@ const DynamicDashboard = () => {
                       <p className="text-3xl font-bold text-gray-900">{dashboardMetrics.activeProjects}</p>
                     </div>
 
-                    {/* Completed Projects */}
+                    {/* Completed Projects Metric */}
                     <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-100">
                       <div className="flex items-center justify-between mb-4">
                         <div className="bg-green-100 rounded-lg p-3">
@@ -409,7 +414,7 @@ const DynamicDashboard = () => {
                       <p className="text-3xl font-bold text-gray-900">{dashboardMetrics.completedProjects}</p>
                     </div>
 
-                    {/* Budget Spent */}
+                    {/* Budget Metric */}
                     <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-100">
                       <div className="flex items-center justify-between mb-4">
                         <div className="bg-indigo-600 rounded-lg p-3">
@@ -420,7 +425,7 @@ const DynamicDashboard = () => {
                       <p className="text-3xl font-bold text-gray-900">${dashboardMetrics.budgetSpent.toLocaleString()}</p>
                     </div>
 
-                    {/* Upcoming Deadlines */}
+                    {/* Deadlines Metric */}
                     <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-100">
                       <div className="flex items-center justify-between mb-4">
                         <div className="bg-yellow-500 rounded-lg p-3">
@@ -432,9 +437,10 @@ const DynamicDashboard = () => {
                     </div>
                   </div>
 
-                  {/* Main Content Grid - Active Projects and Recent Activity */}
+                  {/* Main Content Grid */}
                   <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
-                    {/* Active Projects Section */}
+                    
+                    {/* Active Projects List */}
                     <div className="lg:col-span-2 bg-white rounded-lg p-6 shadow-sm border border-gray-100">
                       <div className="flex items-center justify-between mb-6">
                         <h2 className="text-xl font-bold text-gray-900">Active Projects</h2>
@@ -445,12 +451,21 @@ const DynamicDashboard = () => {
                         {projectsData.slice(0, 2).map((projectObj, index) => {
                           const projectKey = Object.keys(projectObj)[0];
                           const project = projectObj[projectKey];
+                          
+                          // Prepare data for the full view
+                          const fullProjectData = { ...project, id: project.id || index }; 
+
                           const progress = calculateProgress(project);
                           const dueDate = calculateDueDate(project.init_date, project.duration);
                           const isLast = index === projectsData.slice(0, 2).length - 1;
 
                           return (
-                            <div key={project.id} className={`border-t border-gray-100 p-4 hover:bg-gray-50 transition-colors ${isLast ? 'border-b border-gray-100' : ''}`}>
+                            <div 
+                              key={project.id || index} 
+                              // THIS IS THE CLICK HANDLER YOU NEEDED
+                              onClick={() => onSelectProject && onSelectProject(fullProjectData)}
+                              className={`border-t border-gray-100 p-4 hover:bg-blue-50 cursor-pointer transition-colors ${isLast ? 'border-b border-gray-100' : ''}`}
+                            >
                               <div className="flex items-center justify-between mb-3">
                                 <h3 className="font-semibold text-gray-900">{project.project_title}</h3>
                                 <span className={`text-xs font-semibold px-3 py-1 rounded-full text-white ${
@@ -486,7 +501,9 @@ const DynamicDashboard = () => {
                           );
                         })}
 
-                        <button className="w-full text-center py-3 text-blue-600 hover:text-blue-700 font-medium flex items-center justify-center gap-2 border-t border-gray-100">
+                        <button 
+                          onClick={viewAllProjects}
+                          className="w-full text-center py-3 text-blue-600 hover:text-blue-700 font-medium flex items-center justify-center gap-2 border-t border-gray-100">
                           View all projects <ArrowRight size={16} />
                         </button>
                       </div>
@@ -497,27 +514,38 @@ const DynamicDashboard = () => {
                       <h2 className="text-xl font-bold text-gray-900 mb-6">Recent Activity</h2>
 
                       <div className="space-y-4">
-                        {recentActivity.length > 0 ? (
-                          recentActivity.map((activity) => (
-                            <div key={activity.id} className="flex gap-3 items-start pb-4 border-b border-gray-100 last:border-0">
-                              <span className="text-lg mt-0.5">{activity.icon}</span>
-                              <div className="flex-1 min-w-0">
-                                <p className="text-sm font-medium text-gray-900 line-clamp-2">
-                                  {activity.title}
-                                </p>
-                                <p className="text-xs text-gray-500 mt-1">{activity.timeAgo}</p>
-                              </div>
-                            </div>
-                          ))
+                        {notifications.length > 0 ? (
+                          notifications.map((notification, index) => {
+                            const config = getNotificationConfig(notification.type);
+                            return (
+                                <div key={notification._id || index} className="flex gap-3 items-start pb-4 border-b border-gray-100 last:border-0">
+                                <div className={`p-2 rounded-full ${config.bg} flex-shrink-0 mt-0.5`}>
+                                    {config.icon}
+                                </div>
+                                <div className="flex-1 min-w-0">
+                                    <p className="text-sm font-medium text-gray-900 line-clamp-2">
+                                    {config.title}
+                                    </p>
+                                    <p className="text-sm text-gray-600 line-clamp-1">
+                                    {notification.message}
+                                    </p>
+                                    <p className="text-xs text-gray-500 mt-1">
+                                    {getTimeAgo(notification.createdAt || new Date())}
+                                    </p>
+                                </div>
+                                </div>
+                            );
+                          })
                         ) : (
                           <p className="text-sm text-gray-500 text-center py-8">No recent activity</p>
                         )}
 
-                        {recentActivity.length > 0 && (
-                          <button className="w-full text-center py-3 text-blue-600 hover:text-blue-700 font-medium flex items-center justify-center gap-2 mt-2">
-                            View all activity <ArrowRight size={16} />
-                          </button>
-                        )}
+                        <button 
+                          onClick={() => navigate('/notifications')}
+                          className="w-full text-center py-3 text-blue-600 hover:text-blue-700 font-medium flex items-center justify-center gap-2 mt-2"
+                        >
+                          View all activity <ArrowRight size={16} />
+                        </button>
                       </div>
                     </div>
                   </div>
@@ -587,12 +615,10 @@ const DynamicDashboard = () => {
         </div>
       </div>
 
-      {/* Right Side Chat Assistant - Desktop (toggleable) */}
+      {/* Right Side Chat Assistant */}
       {isChatOpen && (
         <div className="hidden lg:flex lg:w-96 h-full bg-white border-l border-gray-200 flex-col pt-4">
-          {/* Chat Header with Dropdown */}
           <div className="p-2 pt-10 border-b border-gray-200 flex-shrink-0">
-            {/* Dropdown Selector */}
             <div className="relative">
               <button
                 onClick={() => setIsDropdownOpen(!isDropdownOpen)}
@@ -605,7 +631,6 @@ const DynamicDashboard = () => {
                 <ChevronDown size={16} className={`text-gray-500 transition-transform ${isDropdownOpen ? 'rotate-180' : ''}`} />
               </button>
               
-              {/* Dropdown Menu */}
               {isDropdownOpen && (
                 <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg z-10 overflow-hidden">
                   <button
@@ -637,7 +662,6 @@ const DynamicDashboard = () => {
             </div>
           </div>
 
-          {/* Chat Component - Conditionally render based on selected assistant */}
           <div className="flex-1 overflow-hidden">
             {selectedAssistant === 'client' ? (
               <AISidebarChat 
@@ -659,7 +683,6 @@ const DynamicDashboard = () => {
         </div>
       )}
 
-      {/* Pulsing indicator when FAB is hidden */}
       {!showFAB && (
         <div className="fixed bottom-12 right-12 z-40 pointer-events-none">
           <div className="relative w-6 h-6">
@@ -670,7 +693,6 @@ const DynamicDashboard = () => {
         </div>
       )}
 
-      {/* Chat Toggle FAB - Auto-hides on inactivity */}
       <button
         onClick={() => setIsChatOpen(!isChatOpen)}
         onMouseEnter={() => setShowFAB(true)}
@@ -690,7 +712,6 @@ const DynamicDashboard = () => {
       {isChatOpen && (
         <div className="lg:hidden fixed inset-0 bg-black bg-opacity-50 z-50" onClick={() => setIsChatOpen(false)}>
           <div className="absolute right-0 top-0 bottom-0 w-full max-w-sm bg-white flex flex-col" onClick={(e) => e.stopPropagation()}>
-            {/* Mobile Chat Header */}
             <div className="p-4 border-b border-gray-200 flex-shrink-0">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
@@ -713,7 +734,6 @@ const DynamicDashboard = () => {
               </div>
             </div>
 
-            {/* Mobile Chat Component */}
             <div className="flex-1 overflow-hidden">
               {selectedAssistant === 'client' ? (
                 <AISidebarChat 

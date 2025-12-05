@@ -16,6 +16,7 @@ import ClientAssistant from './Sections/Client Side/Client Assistant/DashboardCl
 import Interviewee from './Sections/Freelancer Side/Interview/jobInterview';
 import ProjectDashboard from './Sections/Client Side/Projects/Projects';
 import AssistantModal from './Sections/Client Side/Client Assistant/AssistantModal';
+import ProjectOverview from './Sections/Client Side/Projects/ProjectDashboard';
 
 const App = () => {
     const dispatch = useDispatch();
@@ -274,6 +275,7 @@ const App = () => {
                         <Route path="/assistant-modal" element={<AssistantModal />} />
                         <Route path='/freelancer-dashboard' element={<DashboardFr/>}/>
                         <Route path='/full-project' element={<ProjectDashboard/>}/>
+                        <Route path='/project-view' element={<ProjectOverview/>}/>
 
                         <Route path="*" element={<Navigate to="/" replace />} />
                     </Routes>

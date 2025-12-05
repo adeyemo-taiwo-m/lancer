@@ -1,20 +1,20 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Send, Paperclip, Loader2, CheckCircle, Bot, X, FileText } from 'lucide-react';
-import socket, { sendFileToUser, setupFileTransferHandlers, removeFileTransferHandlers } from '../../../Components/socket';
-import TextareaAutosize from 'react-textarea-autosize'
+import TextareaAutosize from 'react-textarea-autosize';
+import { 
+  getSocket, 
+  initializeSocket, 
+  getConnectionStatus,
+  sendFileToUser, 
+  setupFileTransferHandlers, 
+  removeFileTransferHandlers 
+} from '../../../Components/socket';
+import { useChatSocket } from '../../../hooks/useChatSocket';
+import { StatusManager } from '../../../utils/chat/statusManager';
+import { CHAT_TYPES, ASSISTANT_IDS, getAssistantName } from '../../../utils/chat/chatConstant';
+// import ConnectionDebugger from './ConnectionDebugger'; // Uncomment for debugging
 
-const STATUS_MESSAGE_MAP = {
-  'initializing': 'Setting up your AI assistant...',
-  'connecting': 'Connecting to AI services...',
-  'processing': 'Processing your request...',
-  'generating': 'Generating response...',
-  'uploading': 'Uploading files...',
-};
-
-const ASSISTANT_ID = 'client_assistant';
-
-const AISidebarChat = ({ 
-  assistantName = 'Client Assistant',
+const AISidebarChat = ({
   onActionClick,
   onClose,
   className = ''
@@ -27,73 +27,157 @@ const AISidebarChat = ({
   const [attachments, setAttachments] = useState([]);
   const [isLoadingChat, setIsLoadingChat] = useState(true);
   const [socketError, setSocketError] = useState('');
-  const [userName, setSenderName] = useState('You');
+  const [userName, setUserName] = useState('You');
   const [userAvatar, setUserAvatar] = useState('U');
   const [uploadingFiles, setUploadingFiles] = useState(false);
+  const [socketReady, setSocketReady] = useState(false);
+  const [initializingSocket, setInitializingSocket] = useState(true);
 
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
   const fileInputRef = useRef(null);
-  const processedMessageIds = useRef(new Set());
+  const socketRef = useRef(null);
   const own_id = useRef(localStorage.getItem('user_id'));
+  const initAttempted = useRef(false);
 
-  const isProcessingMessage = useRef(false);
+  const assistantName = getAssistantName(CHAT_TYPES.CLIENT_ASSISTANT);
+  const recipientId = ASSISTANT_IDS.CLIENT_ASSISTANT;
 
-  const markLastStatusComplete = useCallback(() => {
-    setMessages(prev => {
-      const lastStatusIndex = prev.reduceRight((acc, msg, idx) => {
-        if (acc === -1 && msg.isStatus && !msg.isComplete) return idx;
-        return acc;
-      }, -1);
-      
-      if (lastStatusIndex === -1) return prev;
-      
-      const updated = [...prev];
-      updated[lastStatusIndex] = { 
-        ...updated[lastStatusIndex], 
-        isComplete: true, 
-        completedAt: new Date().toISOString() 
-      };
-      return updated;
-    });
-  }, []);
+  // ✅ Initialize socket with better error handling and retry logic
+  useEffect(() => {
+    if (initAttempted.current) return;
+    initAttempted.current = true;
 
-  const clearLoadingStates = useCallback(() => {
-    setIsTyping(false);
-    setIsLoadingAnswer(false);
-    setUploadingFiles(false);
-    isProcessingMessage.current = false;
-  }, []);
+    const initSocket = async () => {
+      let retries = 3;
+      let delay = 1000;
 
-  const determineMessageType = useCallback((messageData, currentUserId) => {
-    const currentUserStr = String(currentUserId);
-    const senderStr = String(messageData.sender_id || messageData.own_id || 'unknown');
-    const senderTag = messageData.sender_tag;
-
-    if (senderTag === 'ai' || senderTag === 'sender_b') return { type: 'ai', sender: assistantName };
-    if (senderTag === 'user' || senderTag === 'sender_a') return { type: 'user', sender: userName };
-    if (senderStr === ASSISTANT_ID) return { type: 'ai', sender: assistantName };
-    if (senderStr === currentUserStr) return { type: 'user', sender: userName };
-
-    return { type: 'ai', sender: assistantName };
-  }, [assistantName, userName]);
-
-  const createMessageFilter = useCallback((currentUserId) => {
-    return (messageData) => {
-      if (!messageData || !currentUserId) return false;
-      const { own_id: msgOwnId, recipient_id, sender_tag, sender_id } = messageData;
-      const currentUserStr = String(currentUserId);
-      const senderStr = String(sender_id || msgOwnId);
-      const recipientStr = String(recipient_id);
-      
-      const isUserToAssistant = senderStr === currentUserStr && recipientStr === ASSISTANT_ID;
-      const isAssistantToUser = senderStr === ASSISTANT_ID && recipientStr === currentUserStr;
-      const isAIFromAssistant = sender_tag === 'ai' && (senderStr === ASSISTANT_ID || recipientStr === currentUserStr);
-      
-      return isUserToAssistant || isAssistantToUser || isAIFromAssistant;
+      while (retries > 0) {
+        try {
+          console.log(`🔌 Initializing socket for Client Assistant (${retries} attempts left)...`);
+          
+          // Check if already initialized
+          const status = getConnectionStatus();
+          console.log('📊 Current status:', status);
+          
+          if (status.isConnected && status.userJoined) {
+            console.log('✅ Socket already initialized');
+            socketRef.current = getSocket();
+            setSocketReady(true);
+            setInitializingSocket(false);
+            return;
+          }
+          
+          // Initialize
+          await initializeSocket();
+          
+          // Wait for connection
+          await new Promise(resolve => setTimeout(resolve, 500));
+          
+          // Check again
+          const newStatus = getConnectionStatus();
+          console.log('📊 New status:', newStatus);
+          
+          if (newStatus.isConnected && newStatus.userJoined) {
+            socketRef.current = getSocket();
+            setSocketReady(true);
+            setInitializingSocket(false);
+            console.log('✅ Socket initialized successfully');
+            return;
+          }
+          
+          retries--;
+          if (retries > 0) {
+            console.log(`⏳ Retrying in ${delay}ms...`);
+            await new Promise(resolve => setTimeout(resolve, delay));
+            delay *= 1.5; // Exponential backoff
+          }
+        } catch (error) {
+          console.error('❌ Socket initialization error:', error);
+          retries--;
+          
+          if (retries > 0) {
+            console.log(`⏳ Retrying in ${delay}ms...`);
+            await new Promise(resolve => setTimeout(resolve, delay));
+            delay *= 1.5;
+          } else {
+            setSocketError('Failed to connect. Please refresh the page.');
+            setInitializingSocket(false);
+          }
+        }
+      }
     };
+
+    initSocket();
   }, []);
 
+  // ✅ Use the generalized chat socket hook (only after socket is ready)
+  const { sendMessage: socketSendMessage, isReady } = useChatSocket(socketRef.current, {
+    currentUserId: own_id.current,
+    recipientId: recipientId,
+    chatType: CHAT_TYPES.CLIENT_ASSISTANT,
+    assistantName: assistantName,
+    userName: userName,
+    
+    onMessage: (message) => {
+      console.log('📨 Received message:', message);
+      
+      setMessages(prev => {
+        const withCompletedStatus = StatusManager.markLastStatusComplete(prev);
+        
+        // Prevent duplicate messages
+        const exists = withCompletedStatus.some(msg => msg.id === message.id);
+        if (exists) {
+          console.log('🔄 Duplicate message detected, skipping');
+          return withCompletedStatus;
+        }
+        
+        return [...withCompletedStatus, message];
+      });
+      
+      if (message.type === 'ai') {
+        setTimeout(() => {
+          setIsTyping(false);
+          setIsLoadingAnswer(false);
+        }, 100);
+      }
+    },
+    
+    onStatusUpdate: (statusMessage) => {
+      console.log('📊 Received status update:', statusMessage);
+      
+      setMessages(prev => {
+        const withCompletedStatus = StatusManager.markLastStatusComplete(prev);
+        return [...withCompletedStatus, statusMessage];
+      });
+    },
+    
+    onError: (error) => {
+      console.error('❌ Chat error:', error);
+      setSocketError(error);
+      setIsTyping(false);
+      setIsLoadingAnswer(false);
+      setUploadingFiles(false);
+      
+      setMessages(prev => StatusManager.clearAllIncompleteStatuses(prev));
+    },
+    
+    onConnected: () => {
+      console.log('✅ Socket connected');
+      setIsConnected(true);
+      setSocketError('');
+    },
+    
+    onDisconnected: () => {
+      console.log('❌ Socket disconnected');
+      setIsConnected(false);
+      setIsTyping(false);
+      setIsLoadingAnswer(false);
+      setUploadingFiles(false);
+    }
+  });
+
+  // Fetch user profile
   const fetchUserProfile = useCallback(async () => {
     try {
       const API_URL = import.meta.env.VITE_API_URL;
@@ -101,9 +185,9 @@ const AISidebarChat = ({
       if (!API_URL || !authToken) return;
 
       const response = await fetch(`${API_URL}/api/profile`, {
-        headers: { 
-          'Content-Type': 'application/json', 
-          'Authorization': `Bearer ${authToken}` 
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${authToken}`
         },
       });
 
@@ -115,66 +199,64 @@ const AISidebarChat = ({
         const firstInitial = profile.firstname ? profile.firstname.charAt(0).toUpperCase() : '';
         const lastInitial = profile.lastname ? profile.lastname.charAt(0).toUpperCase() : '';
         setUserAvatar(firstInitial + lastInitial || 'U');
-        setSenderName(profile.username || profile.firstname || 'You');
+        setUserName(profile.username || profile.firstname || 'You');
       }
     } catch (error) {
       console.error('Error fetching user profile:', error);
     }
   }, []);
 
+  // Initialize chat history
   const initializeChat = useCallback(async (currentUserId) => {
     try {
       const API_URL = import.meta.env.VITE_API_URL;
       if (!API_URL) throw new Error('API URL not configured');
 
       const queryParams = new URLSearchParams({
-        chat_type: 'client_assistant',
+        chat_type: CHAT_TYPES.CLIENT_ASSISTANT,
         own_id: currentUserId,
-        recipient_id: ASSISTANT_ID
+        recipient_id: recipientId
       });
-      
+
       const headers = { 'Content-Type': 'application/json' };
       const authToken = localStorage.getItem('access_jwt') || localStorage.getItem('access_token');
       if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
 
-      const response = await fetch(`${API_URL}/api/chat?${queryParams}`, { 
-        method: 'GET', 
-        headers 
+      const response = await fetch(`${API_URL}/api/chat?${queryParams}`, {
+        method: 'GET',
+        headers
       });
-      
+
       let chatData = await response.json();
 
       if (!response.ok) {
         throw new Error(chatData.error_message || `HTTP ${response.status}: Failed to initialize chat`);
       }
-      
+
+      // Format chat history
       if (chatData.message_history && Array.isArray(chatData.message_history)) {
-        const formattedMessages = chatData.message_history.map((msg, index) => {
-          const { type: messageType, sender: senderName } = determineMessageType({
-            sender_id: msg.sender_id, 
-            recipient_id: msg.recipient_id, 
-            sender_tag: msg.sender_tag, 
-            own_id: msg.own_id
-          }, currentUserId);
-          
+        const formattedMessages = chatData.message_history.map((msg) => {
+          const messageType = msg.sender_tag === 'ai' || msg.sender_tag === 'sender_b' ? 'ai' : 'user';
+          const senderName = messageType === 'ai' ? assistantName : userName;
+
           return {
-            id: msg.id || `history-${index}`, 
-            type: messageType, 
-            content: msg.message_content, 
-            timestamp: msg.timestamp ? new Date(msg.timestamp) : new Date(), 
-            sender: senderName, 
+            id: msg.id || `history-${Date.now()}-${Math.random()}`,
+            type: messageType,
+            content: msg.message_content,
+            timestamp: msg.timestamp ? new Date(msg.timestamp) : new Date(),
+            sender: senderName,
+            sender_id: msg.sender_id,
+            recipient_id: msg.recipient_id,
+            sender_tag: msg.sender_tag,
             isStatus: false,
+            isFile: !!msg.file_url,
             fileUrl: msg.file_url,
-            filename: msg.filename
+            filename: msg.filename,
+            size_bytes: msg.size_bytes
           };
-        }).sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
-        
-        setMessages(formattedMessages);
-        
-        processedMessageIds.current.clear();
-        formattedMessages.forEach(msg => {
-          if (msg.id) processedMessageIds.current.add(msg.id);
         });
+
+        setMessages(formattedMessages);
       }
 
     } catch (error) {
@@ -183,198 +265,67 @@ const AISidebarChat = ({
     } finally {
       setIsLoadingChat(false);
     }
-  }, [determineMessageType]);
+  }, [assistantName, userName, recipientId]);
 
-  // Handle received files
+  // Handle file received callback
   const handleFileReceived = useCallback((fileData) => {
     console.log('📥 File received in chat:', fileData);
-    
-    const messageId = `file-${fileData.sender_id}-${Date.now()}`;
-    
-    if (processedMessageIds.current.has(messageId)) return;
-    processedMessageIds.current.add(messageId);
-    
-    markLastStatusComplete();
-    
-    const userId = own_id.current;
-    const { type: messageType, sender: senderName } = determineMessageType({ 
-      sender_id: fileData.sender_id,
-      sender_tag: 'ai'
-    }, userId);
+
+    if (String(fileData.sender_id) !== recipientId) {
+      return; // Not for this chat
+    }
 
     const fileMessage = {
-      id: messageId,
-      type: messageType,
-      content: `📎 ${fileData.filename}`,
+      id: `file-${Date.now()}-${Math.random()}`,
+      type: 'ai',
+      content: `Shared a file: ${fileData.filename}`,
       timestamp: new Date(fileData.timestamp),
-      sender: senderName,
+      sender: assistantName,
       isStatus: false,
       isFile: true,
       fileUrl: fileData.file_url,
       filename: fileData.filename,
-      filetype: fileData.filetype,
       size_bytes: fileData.size_bytes
     };
-    
-    setMessages(prev => [...prev, fileMessage]);
-    clearLoadingStates();
-  }, [determineMessageType, markLastStatusComplete, clearLoadingStates]);
 
-  const handleNewMessage = useCallback((data, callback) => {
-    const userId = own_id.current;
-    if (!userId) {
-      if (callback) callback();
-      return;
-    }
-
-    const actualSenderId = data.sender_id || data.own_id;
-    const messageFilter = createMessageFilter(userId);
-    const messageDataForFilter = { 
-      ...data, 
-      sender_id: actualSenderId, 
-      own_id: data.own_id, 
-      recipient_id: data.recipient_id, 
-      sender_tag: data.sender_tag 
-    };
-
-    if (!messageFilter(messageDataForFilter)) {
-      if (callback) callback();
-      return;
-    }
-    
-    const messageId = data.id || `${actualSenderId}-${data.timestamp}-${Date.now()}`;
-    
-    if (processedMessageIds.current.has(messageId)) {
-      if (callback) callback();
-      return;
-    }
-    
-    processedMessageIds.current.add(messageId);
-    markLastStatusComplete();
-    
-    const { type: messageType, sender: senderName } = determineMessageType({ 
-      sender_id: actualSenderId, 
-      recipient_id: data.recipient_id, 
-      sender_tag: data.sender_tag 
-    }, userId);
-
-    const newMessage = {
-      id: messageId, 
-      type: messageType, 
-      content: data.message_content, 
-      timestamp: data.timestamp ? new Date(data.timestamp) : new Date(), 
-      sender: senderName, 
-      sender_id: actualSenderId, 
-      recipient_id: data.recipient_id, 
-      sender_tag: data.sender_tag, 
-      isStatus: false,
-      fileUrl: data.file_url,
-      filename: data.filename
-    };
-    
     setMessages(prev => {
-      const exists = prev.some(msg => msg.id === messageId);
-      if (exists) return prev;
-      return [...prev, newMessage];
+      const withCompletedStatus = StatusManager.markLastStatusComplete(prev);
+      return [...withCompletedStatus, fileMessage];
     });
-    
-    if (messageType === 'ai') {
-      setTimeout(() => clearLoadingStates(), 100);
-    }
-    
-    if (callback) callback();
-  }, [createMessageFilter, determineMessageType, markLastStatusComplete, clearLoadingStates]);
 
-  const handleStatusUpdate = useCallback((data, callback) => {
-    if (data.update) {
-      const customMessage = STATUS_MESSAGE_MAP[data.update];
-      if (customMessage) {
-        markLastStatusComplete();
-        
-        const statusMessage = {
-          id: `status-${Date.now()}-${Math.random()}`, 
-          type: 'status', 
-          content: customMessage, 
-          timestamp: new Date().toISOString(), 
-          sender: 'System', 
-          sender_id: 'status', 
-          isStatus: true, 
-          isComplete: false, 
-          startedAt: new Date().toISOString()
-        };
-        
-        setMessages(prev => [...prev, statusMessage]);
-      }
-    }
-    if (callback) callback();
-  }, [markLastStatusComplete]);
+    setIsTyping(false);
+    setIsLoadingAnswer(false);
+    setUploadingFiles(false);
+  }, [assistantName, recipientId]);
 
-  const handleControlInstruction = useCallback((data, callback) => {
-    if (data.command === 'redirect' && data.data?.url) {
-      window.location.href = data.data.url;
-    }
-    if (data.command === 'error') { 
-      setSocketError(data.data?.message || 'An error occurred'); 
-      clearLoadingStates();
-    }
-    if (callback) callback();
-  }, [clearLoadingStates]);
-
+  // Setup file transfer handlers
   useEffect(() => {
-    const handleConnect = () => { 
-      setIsConnected(true); 
-      setSocketError(''); 
-    };
-    
-    const handleDisconnect = () => { 
-      setIsConnected(false); 
-      clearLoadingStates(); 
-    };
-    
-    const handleConnectError = () => { 
-      setIsConnected(false); 
-      clearLoadingStates(); 
-      setSocketError('Connection error. Please try refreshing the page.'); 
-    };
-
-    socket.on('connect', handleConnect);
-    socket.on('disconnect', handleDisconnect);
-    socket.on('connect_error', handleConnectError);
-    socket.on('new_message', handleNewMessage);
-    socket.on('status_update', handleStatusUpdate);
-    socket.on('control_instruction', handleControlInstruction);
-
-    // Setup file transfer handlers
     setupFileTransferHandlers(handleFileReceived);
-
-    setIsConnected(socket.connected);
-
+    
     return () => {
-      socket.off('connect', handleConnect);
-      socket.off('disconnect', handleDisconnect);
-      socket.off('connect_error', handleConnectError);
-      socket.off('new_message', handleNewMessage);
-      socket.off('status_update', handleStatusUpdate);
-      socket.off('control_instruction', handleControlInstruction);
       removeFileTransferHandlers();
     };
-  }, [handleNewMessage, handleStatusUpdate, handleControlInstruction, handleFileReceived, clearLoadingStates]);
+  }, [handleFileReceived]);
 
+  // Initialize on mount
   useEffect(() => {
     const currentUserId = own_id.current;
-    if (currentUserId) {
+    if (currentUserId && socketReady) {
       fetchUserProfile();
       initializeChat(currentUserId);
+    } else if (!socketReady) {
+      console.log('⏳ Waiting for socket to be ready...');
     } else {
       setIsLoadingChat(false);
     }
-  }, [fetchUserProfile, initializeChat]);
+  }, [fetchUserProfile, initializeChat, socketReady]);
 
+  // Auto-scroll to bottom
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, isTyping]);
 
-  // FIXED: Upload files before sending message
+  // Upload files before sending message
   const uploadFiles = async () => {
     if (attachments.length === 0) return [];
 
@@ -382,30 +333,22 @@ const AISidebarChat = ({
     const uploadedFiles = [];
 
     try {
-      // Add status message for uploading
-      const statusMessage = {
-        id: `status-upload-${Date.now()}`,
-        type: 'status',
-        content: STATUS_MESSAGE_MAP['uploading'],
-        timestamp: new Date().toISOString(),
-        sender: 'System',
-        isStatus: true,
-        isComplete: false,
-        startedAt: new Date().toISOString()
-      };
-      setMessages(prev => [...prev, statusMessage]);
+      const statusMessage = StatusManager.createStatusMessage('uploading');
+      if (statusMessage) {
+        setMessages(prev => [...prev, statusMessage]);
+      }
 
       for (const file of attachments) {
         console.log('📤 Uploading file:', file.name);
-        
+
         try {
           await sendFileToUser(
-            ASSISTANT_ID,
+            recipientId,
             file,
             ['client_assistant_chat'],
-            { chat_type: 'client_assistant' }
+            { chat_type: CHAT_TYPES.CLIENT_ASSISTANT }
           );
-          
+
           uploadedFiles.push({
             filename: file.name,
             size: file.size,
@@ -417,7 +360,7 @@ const AISidebarChat = ({
         }
       }
 
-      markLastStatusComplete();
+      setMessages(prev => StatusManager.markLastStatusComplete(prev));
       return uploadedFiles;
     } catch (error) {
       console.error('Error in file upload process:', error);
@@ -428,13 +371,14 @@ const AISidebarChat = ({
     }
   };
 
+  // Send message
   const handleSendMessage = async () => {
     if ((!inputValue.trim() && attachments.length === 0) || !isConnected) return;
-    
-    markLastStatusComplete();
+
+    setMessages(prev => StatusManager.markLastStatusComplete(prev));
 
     const userId = own_id.current;
-    
+
     // Upload files first if any
     let uploadedFiles = [];
     if (attachments.length > 0) {
@@ -444,27 +388,23 @@ const AISidebarChat = ({
     // Send text message if there is one
     if (inputValue.trim()) {
       const messageId = `msg-${Date.now()}-${Math.random()}`;
-      
+
       const userMessage = {
-        id: messageId, 
-        type: 'user', 
-        content: inputValue.trim(), 
-        timestamp: new Date(), 
-        sender: userName, 
-        sender_id: userId, 
-        recipient_id: ASSISTANT_ID, 
-        sender_tag: 'user', 
+        id: messageId,
+        type: 'user',
+        content: inputValue.trim(),
+        timestamp: new Date(),
+        sender: userName,
+        sender_id: userId,
+        recipient_id: recipientId,
+        sender_tag: 'user',
         isStatus: false
       };
 
-      processedMessageIds.current.add(messageId);
       setMessages(prev => [...prev, userMessage]);
-      
-      socket.emit('send_message', { 
-        message_content: inputValue.trim(), 
-        own_id: parseInt(userId), 
-        recipient_id: ASSISTANT_ID 
-      });
+
+      // Use the hook's sendMessage function
+      socketSendMessage(inputValue.trim());
     }
 
     setInputValue('');
@@ -490,10 +430,10 @@ const AISidebarChat = ({
   };
 
   const formatTime = (timestamp) => {
-    return new Date(timestamp).toLocaleTimeString('en-US', { 
-      hour: '2-digit', 
-      minute: '2-digit', 
-      hour12: true 
+    return new Date(timestamp).toLocaleTimeString('en-US', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true
     });
   };
 
@@ -503,13 +443,18 @@ const AISidebarChat = ({
     return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
   };
 
-  if (isLoadingChat) {
+  if (isLoadingChat || initializingSocket) {
     return (
       <div className={`flex flex-col h-full bg-white ${className} border-l border-gray-200`}>
         <div className="flex-1 flex items-center justify-center">
           <div className="text-center">
             <Loader2 className="animate-spin h-6 w-6 text-blue-600 mx-auto mb-3" />
-            <p className="text-gray-600">Loading chat history...</p>
+            <p className="text-gray-600">
+              {initializingSocket ? 'Connecting...' : 'Loading chat history...'}
+            </p>
+            {socketError && (
+              <p className="text-red-600 text-sm mt-2">{socketError}</p>
+            )}
           </div>
         </div>
       </div>
@@ -518,6 +463,10 @@ const AISidebarChat = ({
 
   return (
     <div className={`flex flex-col h-full bg-white shadow-xl border-l border-gray-200 ${className}`}>
+      {/* Uncomment for debugging */}
+      {/* <ConnectionDebugger socketRef={socketRef} chatType={CHAT_TYPES.CLIENT_ASSISTANT} /> */}
+      
+      {/* Header */}
       <div className="flex items-center justify-between p-4 border-b border-gray-200 bg-white">
         <div className="flex items-center gap-2">
           <Bot size={20} className='text-blue-600' />
@@ -525,7 +474,7 @@ const AISidebarChat = ({
         </div>
         <div className="flex items-center gap-1">
           {onClose && (
-            <button 
+            <button
               onClick={onClose}
               className="p-1 text-gray-500 hover:text-gray-700 transition-colors rounded-full hover:bg-gray-100"
               title="Close Chat"
@@ -536,10 +485,11 @@ const AISidebarChat = ({
         </div>
       </div>
 
+      {/* Messages */}
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
         {messages.map((message) => {
           const isFromCurrentUser = message.type === 'user';
-          
+
           if (message.isStatus) {
             return (
               <div key={message.id} className="flex items-start gap-2 justify-center my-3">
@@ -566,17 +516,17 @@ const AISidebarChat = ({
                   <Bot size={16} className="text-white" />
                 </div>
               )}
-              
+
               <div className={`flex flex-col ${isFromCurrentUser ? 'items-end' : 'items-start'} max-w-[80%]`}>
                 <div className={`px-3 py-2 text-sm rounded-xl shadow-sm ${
-                    isFromCurrentUser
-                      ? 'bg-blue-600 text-white rounded-tr-none'
-                      : 'bg-gray-100 text-gray-800 rounded-tl-none'
+                  isFromCurrentUser
+                    ? 'bg-blue-600 text-white rounded-tr-none'
+                    : 'bg-gray-100 text-gray-800 rounded-tl-none'
                 }`}>
                   {message.isFile && message.fileUrl ? (
-                    <a 
-                      href={message.fileUrl} 
-                      target="_blank" 
+                    <a
+                      href={message.fileUrl}
+                      target="_blank"
                       rel="noopener noreferrer"
                       className="flex items-center gap-2 hover:underline"
                     >
@@ -625,6 +575,7 @@ const AISidebarChat = ({
         <div ref={messagesEndRef} />
       </div>
 
+      {/* Input Area */}
       <div className="border-t border-gray-200 p-4 bg-white">
         {attachments.length > 0 && (
           <div className="flex flex-wrap gap-2 mb-2">
@@ -645,7 +596,7 @@ const AISidebarChat = ({
         )}
 
         <div className="flex items-center gap-2">
-          <button 
+          <button
             onClick={() => fileInputRef.current?.click()}
             disabled={!isConnected || uploadingFiles}
             className="p-2 text-gray-400 hover:text-gray-600 transition-colors disabled:opacity-50"
@@ -665,7 +616,7 @@ const AISidebarChat = ({
             className="hidden"
             accept=".pdf,.doc,.docx,.txt,.png,.jpg,.jpeg,.gif"
           />
-          
+
           <div className="flex-1">
             <TextareaAutosize
               ref={inputRef}
@@ -680,7 +631,7 @@ const AISidebarChat = ({
             />
           </div>
 
-          <button 
+          <button
             onClick={handleSendMessage}
             disabled={(!inputValue.trim() && attachments.length === 0) || !isConnected || isLoadingAnswer || uploadingFiles}
             className="w-10 h-10 bg-blue-600 rounded-full flex items-center justify-center hover:bg-blue-700 transition-colors disabled:bg-gray-300 disabled:cursor-not-allowed"

@@ -193,7 +193,7 @@ const Signup = () => {
 
   const handleGoogleSignIn = () => {
     console.log('Google sign-in initiated - COMMENTED OUT FOR DEBUG');
-    // GOOGLE SIGN-IN BACKEND CALLS COMMENTED OUT
+    // 
   };
   
   const togglePasswordVisibility = (field) => {

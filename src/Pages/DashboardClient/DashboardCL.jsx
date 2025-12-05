@@ -19,7 +19,7 @@ import ProjectReport from '../DashboardClient/ProjectReport'
 import ProjectDashboard from '../../Sections/Client Side/Projects/ProjectDashboard'
 import FullProjectDashboard from '../../Sections/Client Side/Projects/Projects' // The full project detail view
 import PersonalMessages from '../../Sections/Client Side/Projects/PersonalMessages'
-
+import DynamicDashboard from '../../Pages/DashboardClient/ProjectReport' // Update path as needed
 const DashboardCl = () => {
   // Function to get saved view from localStorage or return default
   const getSavedView = () => {
@@ -33,6 +33,8 @@ const DashboardCl = () => {
   // State declarations
   const [activeView, setActiveView] = useState(getSavedView)
   const [selectedProject, setSelectedProject] = useState(null) 
+  const [previousView, setPreviousView] = useState('dashboard'); // Remember the view
+  const [previousProject, setPreviousProject] = useState(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
   const [isMobile, setIsMobile] = useState(false)
   const [userRole, setUserRole] = useState('client')
@@ -160,6 +162,27 @@ const DashboardCl = () => {
     setIsSidebarOpen(!isSidebarOpen)
   }
 
+  const toggleNotifications = () => {
+    if (activeView === 'notifications') {
+      // --- CLOSING NOTIFICATIONS ---
+      // Restore the view we were on before
+      setActiveView(previousView);
+      // If we were looking at a specific project, restore that too
+      setSelectedProject(previousProject);
+    } else {
+      // --- OPENING NOTIFICATIONS ---
+      // 1. Save the current state so we can go back later
+      setPreviousView(activeView);
+      setPreviousProject(selectedProject);
+      
+      // 2. Clear selected project (otherwise renderView will still show the project detail)
+      setSelectedProject(null);
+      
+      // 3. Switch to notifications view
+      handleMenuClick('notifications');
+    }
+  };
+
   const handleMenuClick = (view) => {
     setActiveView(view)
     if (isMobile) {
@@ -173,12 +196,16 @@ const DashboardCl = () => {
     }
   }
 
-  // View Components
-  const DashboardView = () => (
-    <div className="flex flex-col h-full basic-font">
-      <ProjectReport/>
-    </div>
-  );
+
+  const DashboardView = () => (
+    <div className="flex flex-col h-full basic-font">
+      {/* Pass both navigation and selection handlers */}
+      <DynamicDashboard
+        onViewAllProjects={() => handleMenuClick('projects')}
+        onSelectProject={(project) => setSelectedProject(project)} 
+      />
+    </div>
+  );
 
   const ProjectOverview = () => (
     <div className="p-6 bg-gray-50 min-h-full h-screen overflow-hidden">
@@ -527,13 +554,22 @@ const DashboardCl = () => {
           {/* Right side - Notifications and Profile */}
           <div className="flex items-center gap-3">
             {/* Notification bell */}
-            <button 
-              className="p-2 hover:bg-gray-50 rounded-lg transition-colors relative"
-              onClick={() => handleMenuClick('notifications')}
-            >
-              <Bell size={20} className="text-gray-600" />
-              <span className="absolute top-1 right-1 flex items-center justify-center w-2 h-2 bg-red-500 rounded-full"></span>
-            </button>
+{/* Notification bell */}
+<button 
+  className={`p-2 rounded-lg transition-colors relative ${
+    activeView === 'notifications' 
+      ? 'bg-blue-50 text-blue-700' // Blue background when active
+      : 'hover:bg-gray-50 text-gray-600' // Gray hover when inactive
+  }`}
+  onClick={toggleNotifications}
+>
+  <Bell size={20} className={activeView === 'notifications' ? 'text-blue-700' : 'text-gray-600'} />
+  
+  {/* Only show the red dot if notifications are NOT currently open */}
+  {activeView !== 'notifications' && (
+    <span className="absolute top-1 right-1 flex items-center justify-center w-2 h-2 bg-red-500 rounded-full"></span>
+  )}
+</button>
             
             {/* Profile section */}
             <div className="flex items-center gap-2 pl-3 border-l border-gray-200">
