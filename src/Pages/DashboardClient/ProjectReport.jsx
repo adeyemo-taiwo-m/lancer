@@ -209,11 +209,14 @@ const DynamicDashboard = ({ onViewAllProjects, onSelectProject }) => {
       
       const timeProgress = Math.min(Math.max((elapsedMs / totalDurationMs) * 100, 0), 100);
 
-      if (timeProgress >= 70 && project.status !== 'completed' && project.status !== 'cancelled') {
+      // --- LOGIC CHANGE HERE: Check if progress >= 75% ---
+      if (timeProgress >= 75 && project.status !== 'completed' && project.status !== 'cancelled') {
         highRiskProjects.push({
           ...project,
           timeProgress: Math.round(timeProgress),
-          dueDate: dueDate
+          dueDate: dueDate,
+          // We attach the ID here to make mapping easier later
+          id: project.id || Object.keys(projectObj)[0] 
         });
         upcomingDeadlinesCount++; 
       }
@@ -462,7 +465,6 @@ const DynamicDashboard = ({ onViewAllProjects, onSelectProject }) => {
                           return (
                             <div 
                               key={project.id || index} 
-                              // THIS IS THE CLICK HANDLER YOU NEEDED
                               onClick={() => onSelectProject && onSelectProject(fullProjectData)}
                               className={`border-t border-gray-100 p-4 hover:bg-blue-50 cursor-pointer transition-colors ${isLast ? 'border-b border-gray-100' : ''}`}
                             >
@@ -550,59 +552,65 @@ const DynamicDashboard = ({ onViewAllProjects, onSelectProject }) => {
                     </div>
                   </div>
 
-                  {/* Upcoming Deadlines Section */}
+                  {/* Upcoming Deadlines Section - UPDATED TO USE highRiskProjects */}
                   <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-100">
                     <div className="flex items-center justify-between mb-6">
                       <h2 className="text-xl font-bold text-gray-900">Upcoming Deadlines</h2>
                       <Calendar size={20} className="text-gray-400" />
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {projectsData.slice(0, 2).map((projectObj) => {
-                        const projectKey = Object.keys(projectObj)[0];
-                        const project = projectObj[projectKey];
-                        const dueDate = calculateDueDate(project.init_date, project.duration);
-                        const now = new Date();
-                        const daysUntilDue = Math.ceil((dueDate - now) / (1000 * 60 * 60 * 24));
-                        
-                        let timeLabel = '';
-                        let colorClass = '';
-                        
-                        if (daysUntilDue < 0) {
-                          timeLabel = 'Overdue';
-                          colorClass = 'bg-red-100 text-red-700';
-                        } else if (daysUntilDue === 0) {
-                          timeLabel = 'Today';
-                          colorClass = 'bg-red-50 text-red-700';
-                        } else if (daysUntilDue === 1) {
-                          timeLabel = 'Tomorrow';
-                          colorClass = 'bg-red-50 text-red-700';
-                        } else if (daysUntilDue <= 7) {
-                          timeLabel = `${daysUntilDue} days`;
-                          colorClass = 'bg-yellow-50 text-yellow-700';
-                        } else if (daysUntilDue <= 30) {
-                          timeLabel = `${Math.ceil(daysUntilDue / 7)} weeks`;
-                          colorClass = 'bg-blue-50 text-blue-700';
-                        } else {
-                          timeLabel = `${Math.ceil(daysUntilDue / 30)} months`;
-                          colorClass = 'bg-gray-50 text-gray-700';
-                        }
+                    {highRiskProjects.length === 0 ? (
+                        <p className="text-gray-500 text-center py-4">No upcoming deadlines</p>
+                    ) : (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {highRiskProjects.slice(0, 2).map((project, index) => {
+                            const now = new Date();
+                            // dueDate is already calculated in processProjectsData
+                            const daysUntilDue = Math.ceil((project.dueDate - now) / (1000 * 60 * 60 * 24));
+                            
+                            let timeLabel = '';
+                            let colorClass = '';
+                            
+                            if (daysUntilDue < 0) {
+                            timeLabel = 'Overdue';
+                            colorClass = 'bg-red-100 text-red-700';
+                            } else if (daysUntilDue === 0) {
+                            timeLabel = 'Today';
+                            colorClass = 'bg-red-50 text-red-700';
+                            } else if (daysUntilDue === 1) {
+                            timeLabel = 'Tomorrow';
+                            colorClass = 'bg-red-50 text-red-700';
+                            } else if (daysUntilDue <= 7) {
+                            timeLabel = `${daysUntilDue} days`;
+                            colorClass = 'bg-yellow-50 text-yellow-700';
+                            } else if (daysUntilDue <= 30) {
+                            timeLabel = `${Math.ceil(daysUntilDue / 7)} weeks`;
+                            colorClass = 'bg-blue-50 text-blue-700';
+                            } else {
+                            timeLabel = `${Math.ceil(daysUntilDue / 30)} months`;
+                            colorClass = 'bg-gray-50 text-gray-700';
+                            }
 
-                        return (
-                          <div key={project.id} className="flex items-center justify-between p-4 border border-gray-200 rounded-lg">
-                            <div className="flex-1 min-w-0 mr-4">
-                              <h3 className="font-semibold text-gray-900 truncate">{project.project_title}</h3>
-                              <p className="text-sm text-gray-500 truncate">
-                                {project.jobs?.length || 0} {project.jobs?.length === 1 ? 'job' : 'jobs'}
-                              </p>
+                            return (
+                            <div 
+                                key={project.id || index} 
+                                onClick={() => onSelectProject && onSelectProject(project)}
+                                className="flex items-center justify-between p-4 border border-gray-200 rounded-lg cursor-pointer hover:bg-gray-50 transition-colors"
+                            >
+                                <div className="flex-1 min-w-0 mr-4">
+                                <h3 className="font-semibold text-gray-900 truncate">{project.project_title}</h3>
+                                <p className="text-sm text-gray-500 truncate">
+                                    {project.jobs?.length || 0} {project.jobs?.length === 1 ? 'job' : 'jobs'}
+                                </p>
+                                </div>
+                                <div className={`text-right font-semibold px-3 py-1 rounded-lg whitespace-nowrap ${colorClass}`}>
+                                {timeLabel}
+                                </div>
                             </div>
-                            <div className={`text-right font-semibold px-3 py-1 rounded-lg whitespace-nowrap ${colorClass}`}>
-                              {timeLabel}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
+                            );
+                        })}
+                        </div>
+                    )}
 
                     <button className="w-full text-center py-3 text-blue-600 hover:text-blue-700 font-medium flex items-center justify-center gap-2 mt-4 border-t pt-4">
                       View all deadlines <ArrowRight size={16} />

@@ -1,9 +1,24 @@
-
 import { ASSISTANT_ID } from './chatConstant.js';
 
 /**
+ * HELPER: Simple hash function to create unique IDs from content.
+ * This ensures that if the same message content arrives from two sources
+ * (API history and Socket live), they generate the exact same ID.
+ */
+const generateHash = (str) => {
+  let hash = 0;
+  if (!str || str.length === 0) return hash;
+  for (let i = 0; i < str.length; i++) {
+    const char = str.charCodeAt(i);
+    hash = ((hash << 5) - hash) + char;
+    hash = hash & hash; // Convert to 32bit integer
+  }
+  return Math.abs(hash);
+};
+
+/**
  * Core message processing logic - handles message type determination,
- * filtering, formatting, and duplicate detection
+ * filtering, formatting, and duplicate detection.
  */
 export class MessageProcessor {
   constructor(currentUserId, assistantName = 'Client Assistant', userName = 'You') {
@@ -13,15 +28,10 @@ export class MessageProcessor {
     this.processedMessageIds = new Set();
   }
 
-  /**
-   * Determines if a message is from AI or user
-   * Priority: sender_tag > sender_id comparison
-   */
   determineMessageType(messageData) {
     const senderStr = String(messageData.sender_id || messageData.own_id || 'unknown');
     const senderTag = messageData.sender_tag;
 
-    // Priority 1: Check explicit tags
     if (senderTag === 'ai' || senderTag === 'sender_b') {
       return { type: 'ai', sender: this.assistantName };
     }
@@ -29,7 +39,6 @@ export class MessageProcessor {
       return { type: 'user', sender: this.userName };
     }
 
-    // Priority 2: Check sender ID
     if (senderStr === ASSISTANT_ID) {
       return { type: 'ai', sender: this.assistantName };
     }
@@ -37,62 +46,40 @@ export class MessageProcessor {
       return { type: 'user', sender: this.userName };
     }
 
-    // Default: Assume AI
-    console.warn('Could not determine message type, defaulting to AI', messageData);
     return { type: 'ai', sender: this.assistantName };
   }
 
-  /**
-   * Creates a filter function for messages belonging to this chat
-   */
-  createMessageFilter(assistantId = ASSISTANT_ID) {
-    return (messageData) => {
-      if (!messageData || !this.currentUserId) return false;
-
-      const { own_id, recipient_id, sender_tag, sender_id } = messageData;
-      const currentUserStr = this.currentUserId;
-      const senderStr = String(sender_id || own_id);
-      const recipientStr = String(recipient_id);
-
-      const isUserToAssistant = senderStr === currentUserStr && recipientStr === assistantId;
-      const isAssistantToUser = senderStr === assistantId && recipientStr === currentUserStr;
-      const isAIFromAssistant = sender_tag === 'ai' && (senderStr === assistantId || recipientStr === currentUserStr);
-
-      return isUserToAssistant || isAssistantToUser || isAIFromAssistant;
-    };
-  }
-
-  /**
-   * Check if message was already processed (prevents duplicates)
-   */
   isMessageProcessed(messageId) {
     return this.processedMessageIds.has(messageId);
   }
 
-  /**
-   * Mark message as processed
-   */
   markMessageProcessed(messageId) {
     this.processedMessageIds.add(messageId);
   }
 
-  /**
-   * Clear all processed message IDs
-   */
   clearProcessedMessages() {
     this.processedMessageIds.clear();
   }
 
   /**
    * Format incoming message data into standardized message object
-   * Returns null if already processed
    */
   formatMessage(data) {
     const actualSenderId = data.sender_id || data.own_id;
-    const messageId = data.id || `\${actualSenderId}-\${data.timestamp}-\${Date.now()}`;
+    
+    // FIXED: Deterministic ID Generation
+    // 1. Use existing ID if available
+    // 2. Fallback: Sender + Timestamp + Content Hash
+    // 3. NEVER use Date.now() here, as it changes on every render/fetch
+    let messageId = data.id;
+    if (!messageId) {
+        const contentHash = generateHash(data.message_content || '');
+        const timeKey = data.timestamp || 'no-time';
+        messageId = `${actualSenderId}-${timeKey}-${contentHash}`;
+    }
 
     if (this.isMessageProcessed(messageId)) {
-      return null; // Already processed
+      return null; // Deduplication
     }
 
     this.markMessageProcessed(messageId);
@@ -118,11 +105,10 @@ export class MessageProcessor {
     };
   }
 
-  /**
-   * Format file message data
-   */
   formatFileMessage(fileData) {
-    const messageId = `file-\${fileData.sender_id}-\${Date.now()}`;
+    // FIXED: Hash based on filename + size
+    const fileHash = generateHash((fileData.filename || '') + (fileData.size_bytes || ''));
+    const messageId = `file-${fileData.sender_id}-${fileHash}`;
 
     if (this.isMessageProcessed(messageId)) {
       return null;
@@ -139,7 +125,7 @@ export class MessageProcessor {
       id: messageId,
       type: messageType,
       content: `${fileData.filename}`,
-      timestamp: new Date(fileData.timestamp),
+      timestamp: new Date(fileData.timestamp || Date.now()),
       sender: senderName,
       isStatus: false,
       isFile: true,
@@ -150,12 +136,11 @@ export class MessageProcessor {
     };
   }
 
-  /**
-   * Format chat history for display
-   */
   formatChatHistory(historyArray) {
     if (!Array.isArray(historyArray)) return [];
 
+    // Reset cache for a fresh history load, BUT the component 
+    // must handle merging logic to prevent overwriting live messages.
     this.clearProcessedMessages();
 
     const formattedMessages = historyArray.map((msg, index) => {
@@ -166,7 +151,14 @@ export class MessageProcessor {
         own_id: msg.own_id
       });
 
-      const messageId = msg.id || `history-\${index}`;
+      // FIXED: Ensure history IDs match formatMessage IDs
+      let messageId = msg.id;
+      if (!messageId) {
+          const contentHash = generateHash(msg.message_content || '');
+          const timeKey = msg.timestamp || 'no-time';
+          messageId = `${msg.sender_id || msg.own_id}-${timeKey}-${contentHash}`;
+      }
+
       this.markMessageProcessed(messageId);
 
       return {
@@ -175,13 +167,17 @@ export class MessageProcessor {
         content: msg.message_content,
         timestamp: msg.timestamp ? new Date(msg.timestamp) : new Date(),
         sender: senderName,
+        sender_id: msg.sender_id,
+        recipient_id: msg.recipient_id,
+        sender_tag: msg.sender_tag,
         isStatus: false,
+        isFile: !!msg.file_url,
         fileUrl: msg.file_url,
-        filename: msg.filename
+        filename: msg.filename,
+        size_bytes: msg.size_bytes
       };
     });
 
     return formattedMessages.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
   }
 }
-
