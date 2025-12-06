@@ -34,23 +34,16 @@ export const useChatSocket = (socket, {
   additionalData = {}
 }) => {
   const handlerRef = useRef(null);
-  const listenersAttachedRef = useRef(false);
-  
-  // ✅ Store callbacks in refs to prevent re-renders from causing listener re-attachment
   const onMessageRef = useRef(onMessage);
   const onStatusUpdateRef = useRef(onStatusUpdate);
   const onErrorRef = useRef(onError);
-  const onConnectedRef = useRef(onConnected);
-  const onDisconnectedRef = useRef(onDisconnected);
 
   // Keep refs updated to avoid stale closures
   useEffect(() => {
     onMessageRef.current = onMessage;
     onStatusUpdateRef.current = onStatusUpdate;
     onErrorRef.current = onError;
-    onConnectedRef.current = onConnected;
-    onDisconnectedRef.current = onDisconnected;
-  }, [onMessage, onStatusUpdate, onError, onConnected, onDisconnected]);
+  }, [onMessage, onStatusUpdate, onError]);
 
   // Initialize handler
   useEffect(() => {
@@ -90,12 +83,10 @@ export const useChatSocket = (socket, {
     };
   }, [currentUserId, recipientId, chatType, assistantName, userName]);
 
-  // Setup socket listeners - only attach once
+  // Setup socket listeners
   useEffect(() => {
-    if (!socket || !handlerRef.current || listenersAttachedRef.current) {
-      if (!socket) console.warn('useChatSocket: socket not ready');
-      if (!handlerRef.current) console.warn('useChatSocket: handler not ready');
-      if (listenersAttachedRef.current) console.log(`useChatSocket: listeners already attached for ${chatType}`);
+    if (!socket || !handlerRef.current) {
+      console.warn('useChatSocket: socket or handler not ready');
       return;
     }
 
@@ -108,17 +99,17 @@ export const useChatSocket = (socket, {
 
     const handleConnect = () => {
       console.log(`✅ Socket connected for ${chatType}`);
-      onConnectedRef.current?.();
+      onConnected?.();
     };
 
     const handleDisconnect = () => {
       console.log(`❌ Socket disconnected for ${chatType}`);
-      onDisconnectedRef.current?.();
+      onDisconnected?.();
     };
 
     const handleConnectError = (error) => {
       console.error(`❌ Socket connection error for ${chatType}:`, error);
-      onErrorRef.current?.('Connection error. Please try refreshing the page.');
+      onError?.('Connection error. Please try refreshing the page.');
     };
 
     const handleNewMessage = (data, callback) => {
@@ -147,13 +138,10 @@ export const useChatSocket = (socket, {
     socket.on('status_update', handleStatusUpdate);
     socket.on('control_instruction', handleControlInstruction);
 
-    // Mark listeners as attached
-    listenersAttachedRef.current = true;
-
     // If socket is already connected, trigger onConnected immediately
     if (socket.connected) {
       console.log(`✅ Socket already connected for ${chatType}`);
-      onConnectedRef.current?.();
+      onConnected?.();
     }
 
     return () => {
@@ -164,11 +152,8 @@ export const useChatSocket = (socket, {
       socket.off('new_message', handleNewMessage);
       socket.off('status_update', handleStatusUpdate);
       socket.off('control_instruction', handleControlInstruction);
-      
-      // Reset the flag so listeners can be re-attached if component re-mounts
-      listenersAttachedRef.current = false;
     };
-  }, [socket, chatType]); // ✅ Removed onConnected, onDisconnected, onError from deps
+  }, [socket, chatType, onConnected, onDisconnected, onError]);
 
   // Send message function
   const sendMessage = useCallback((content, customRecipientId = null) => {

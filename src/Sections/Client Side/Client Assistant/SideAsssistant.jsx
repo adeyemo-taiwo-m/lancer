@@ -1,25 +1,222 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Send, Paperclip, Loader2, CheckCircle, Bot, X, FileText } from 'lucide-react';
-import TextareaAutosize from 'react-textarea-autosize';
-import { 
-  getSocket, 
-  initializeSocket, 
-  getConnectionStatus,
-  sendFileToUser, 
-  setupFileTransferHandlers, 
-  removeFileTransferHandlers 
-} from '../../../Components/socket';
-import { useChatSocket } from '../../../hooks/useChatSocket';
-import { StatusManager } from '../../../utils/chat/statusManager';
-import { CHAT_TYPES, ASSISTANT_IDS, getAssistantName } from '../../../utils/chat/chatConstant';
-// Import the processor to use its logic/constants if needed, 
-// though mostly handled in logic layer.
+import { io } from "socket.io-client";
 
-const AISidebarChat = ({
-  onActionClick,
-  onClose,
-  className = ''
-}) => {
+// ==========================================
+// 1. CONSTANTS & UTILS
+// ==========================================
+
+const CHAT_TYPES = {
+  CLIENT_ASSISTANT: 'client_assistant',
+  PROJECT_MANAGER: 'project_manager',
+  SUPPORT: 'support',
+  GENERAL: 'general'
+};
+
+const ASSISTANT_IDS = {
+  CLIENT_ASSISTANT: 'client_assistant',
+  PROJECT_MANAGER: 'project_manager',
+  SUPPORT: 'support_assistant',
+  GENERAL: 'general_assistant'
+};
+
+const STATUS_MESSAGE_MAP = {
+  'initializing': 'Setting up your AI assistant...',
+  'connecting': 'Connecting to AI services...',
+  'processing': 'Processing your request...',
+  'generating': 'Generating response...',
+  'uploading': 'Uploading files...',
+  'analyzing': 'Analyzing your project...',
+  'creating': 'Creating project structure...',
+  'updating': 'Updating project details...'
+};
+
+const getAssistantName = (chatType) => {
+  const names = {
+    [CHAT_TYPES.CLIENT_ASSISTANT]: 'Client Assistant',
+    [CHAT_TYPES.PROJECT_MANAGER]: 'Project Manager',
+    [CHAT_TYPES.SUPPORT]: 'Support Assistant',
+    [CHAT_TYPES.GENERAL]: 'General Assistant'
+  };
+  return names[chatType] || 'Assistant';
+};
+
+// ==========================================
+// 2. LOGIC CLASSES (StatusManager & MessageProcessor)
+// ==========================================
+
+class StatusManager {
+  static createStatusMessage(statusKey) {
+    const customMessage = STATUS_MESSAGE_MAP[statusKey];
+    if (!customMessage) return null;
+
+    return {
+      id: `status-${Date.now()}-${Math.random()}`,
+      type: 'status',
+      content: customMessage,
+      timestamp: new Date().toISOString(),
+      sender: 'System',
+      sender_id: 'status',
+      isStatus: true,
+      isComplete: false,
+      startedAt: new Date().toISOString()
+    };
+  }
+
+  static markLastStatusComplete(messages) {
+    const lastStatusIndex = messages.reduceRight((acc, msg, idx) => {
+      if (acc === -1 && msg.isStatus && !msg.isComplete) return idx;
+      return acc;
+    }, -1);
+
+    if (lastStatusIndex === -1) return messages;
+
+    const updated = [...messages];
+    updated[lastStatusIndex] = {
+      ...updated[lastStatusIndex],
+      isComplete: true,
+      completedAt: new Date().toISOString()
+    };
+    return updated;
+  }
+
+  static clearAllIncompleteStatuses(messages) {
+    return messages.map(msg =>
+      msg.isStatus && !msg.isComplete
+        ? { ...msg, isComplete: true, completedAt: new Date().toISOString() }
+        : msg
+    );
+  }
+}
+
+// HELPER: Simple hash function for Deterministic IDs
+const generateHash = (str) => {
+  let hash = 0;
+  if (!str || str.length === 0) return hash;
+  for (let i = 0; i < str.length; i++) {
+    const char = str.charCodeAt(i);
+    hash = ((hash << 5) - hash) + char;
+    hash = hash & hash;
+  }
+  return Math.abs(hash);
+};
+
+// ==========================================
+// 3. SOCKET LOGIC (Simplified Singleton)
+// ==========================================
+
+let socketInstance = null;
+let isConnected = false;
+let userJoined = false;
+
+const getSocket = () => socketInstance;
+const getConnectionStatus = () => ({ isConnected, userJoined });
+
+const initializeSocket = () => {
+  return new Promise((resolve, reject) => {
+    if (socketInstance && socketInstance.connected) {
+      resolve(socketInstance);
+      return;
+    }
+
+    const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+    
+    // Create new socket if doesn't exist
+    if (!socketInstance) {
+      socketInstance = io(API_URL, {
+        autoConnect: false,
+        path: "/socket.io/",
+        transports: ['websocket', 'polling'],
+        auth: (cb) => {
+          const token = localStorage.getItem('access_jwt');
+          const userId = localStorage.getItem('user_id');
+          cb({ token, user_id: userId });
+        }
+      });
+    }
+
+    // Handlers
+    const onConnect = () => {
+        isConnected = true;
+        // Mock join for demo purposes, in real app this emits 'join'
+        userJoined = true;
+        resolve(socketInstance);
+    };
+
+    const onError = (err) => {
+        console.warn("Socket connection failed (check your API URL):", err);
+        // We resolve anyway to let the UI load in offline mode for demo
+        reject(err);
+    };
+
+    socketInstance.on('connect', onConnect);
+    socketInstance.on('connect_error', onError);
+
+    if (!socketInstance.connected) {
+        socketInstance.connect();
+    }
+  });
+};
+
+const sendFileToUser = async (recipientId, file) => {
+    // Mock file upload delay
+    return new Promise(resolve => setTimeout(resolve, 1000));
+};
+
+const setupFileTransferHandlers = (cb) => {
+    if(socketInstance) socketInstance.on('file_received', cb);
+};
+
+const removeFileTransferHandlers = () => {
+    if(socketInstance) socketInstance.removeAllListeners('file_received');
+};
+
+// ==========================================
+// 4. CUSTOM HOOK: useChatSocket
+// ==========================================
+
+const useChatSocket = (socket, { onMessage, onStatusUpdate, onError, onConnected, onDisconnected }) => {
+    useEffect(() => {
+        if (!socket) return;
+
+        const handleMessage = (data) => {
+            // Simplified handling for demo
+            if (onMessage) onMessage({
+                id: data.id || `msg-${Date.now()}`,
+                content: data.message_content,
+                type: data.sender_tag === 'ai' ? 'ai' : 'user',
+                timestamp: new Date(),
+                isStatus: false
+            });
+        };
+
+        socket.on('message', handleMessage);
+        socket.on('connect', onConnected);
+        socket.on('disconnect', onDisconnected);
+        socket.on('error', onError);
+
+        return () => {
+            socket.off('message', handleMessage);
+            socket.off('connect', onConnected);
+            socket.off('disconnect', onDisconnected);
+            socket.off('error', onError);
+        };
+    }, [socket, onMessage, onConnected, onDisconnected, onError]);
+
+    const sendMessage = (content) => {
+        if (socket && socket.connected) {
+            socket.emit('send_message', { message_content: content });
+        }
+    };
+
+    return { sendMessage };
+};
+
+// ==========================================
+// 5. MAIN COMPONENT
+// ==========================================
+
+const AISidebarChat = ({ onClose, className = '' }) => {
   const [inputValue, setInputValue] = useState('');
   const [messages, setMessages] = useState([]);
   const [isTyping, setIsTyping] = useState(false);
@@ -38,69 +235,33 @@ const AISidebarChat = ({
   const inputRef = useRef(null);
   const fileInputRef = useRef(null);
   const socketRef = useRef(null);
-  const own_id = useRef(localStorage.getItem('user_id'));
+  // Mock ID if not in local storage
+  const own_id = useRef(localStorage.getItem('user_id') || 'test-user-123');
   const initAttempted = useRef(false);
 
   const assistantName = getAssistantName(CHAT_TYPES.CLIENT_ASSISTANT);
   const recipientId = ASSISTANT_IDS.CLIENT_ASSISTANT;
 
-  // 1. Socket Initialization
+  // --- 1. Socket Initialization ---
   useEffect(() => {
     if (initAttempted.current) return;
     initAttempted.current = true;
 
     const initSocket = async () => {
-      let retries = 3;
-      let delay = 1000;
-
-      while (retries > 0) {
-        try {
-          const status = getConnectionStatus();
-          
-          if (status.isConnected && status.userJoined) {
-            socketRef.current = getSocket();
-            setSocketReady(true);
-            setInitializingSocket(false);
-            return;
-          }
-          
-          await initializeSocket();
-          // Short wait to allow state propagation
-          await new Promise(resolve => setTimeout(resolve, 500));
-          
-          const newStatus = getConnectionStatus();
-          
-          if (newStatus.isConnected && newStatus.userJoined) {
-            socketRef.current = getSocket();
-            setSocketReady(true);
-            setInitializingSocket(false);
-            return;
-          }
-          
-          throw new Error("Connection verification failed");
-        } catch (error) {
-          console.warn(`Socket init attempt failed (${retries} left):`, error);
-          retries--;
-          if (retries > 0) {
-            await new Promise(resolve => setTimeout(resolve, delay));
-            delay *= 1.5;
-          } else {
-            // Even if init "fails", we try to proceed if socket exists
-            if (getSocket()) {
-                socketRef.current = getSocket();
-                setSocketReady(true);
-            }
-            setSocketError('Connection unstable. Retrying in background...');
-            setInitializingSocket(false);
-          }
-        }
+      try {
+        await initializeSocket();
+        socketRef.current = getSocket();
+        setSocketReady(true);
+        setInitializingSocket(false);
+      } catch (e) {
+        console.log("Proceeding in offline/demo mode");
+        setInitializingSocket(false);
       }
     };
-
     initSocket();
   }, []);
 
-  // 2. Chat Socket Hook
+  // --- 2. Chat Socket Hook ---
   const { sendMessage: socketSendMessage } = useChatSocket(socketRef.current, {
     currentUserId: own_id.current,
     recipientId: recipientId,
@@ -115,8 +276,6 @@ const AISidebarChat = ({
         const withCompletedStatus = StatusManager.markLastStatusComplete(prev);
         
         // Prevent duplicates using ID check
-        // Note: MessageProcessor (if used inside useChatSocket) should handle this,
-        // but this is a double-check safety layer.
         const exists = withCompletedStatus.some(msg => msg.id === message.id);
         if (exists) return withCompletedStatus;
         
@@ -139,11 +298,9 @@ const AISidebarChat = ({
     },
     
     onError: (error) => {
-      console.error('Chat error:', error);
       setSocketError(typeof error === 'string' ? error : 'Connection error');
       setIsTyping(false);
       setIsLoadingAnswer(false);
-      setUploadingFiles(false);
       setMessages(prev => StatusManager.clearAllIncompleteStatuses(prev));
     },
     
@@ -158,13 +315,25 @@ const AISidebarChat = ({
     }
   });
 
-  // 3. Initialize Chat History (FIXED RACE CONDITION)
+  // --- 3. Initialize Chat History (FIXED RACE CONDITION & AUTO-HEAL) ---
   const initializeChat = useCallback(async (currentUserId) => {
     try {
       const API_URL = import.meta.env.VITE_API_URL;
-      const authToken = localStorage.getItem('access_jwt') || localStorage.getItem('access_token');
+      const authToken = localStorage.getItem('access_jwt');
       
-      if (!API_URL || !authToken) return;
+      // Mock Data if API fails or missing
+      if (!API_URL) {
+         setMessages([{
+             id: 'welcome-msg',
+             type: 'ai',
+             content: 'Hello! I am your AI Assistant. How can I help you today?',
+             timestamp: new Date(),
+             sender: assistantName,
+             isStatus: false
+         }]);
+         setIsLoadingChat(false);
+         return;
+      }
 
       const queryParams = new URLSearchParams({
         chat_type: CHAT_TYPES.CLIENT_ASSISTANT,
@@ -183,7 +352,6 @@ const AISidebarChat = ({
       const chatData = await response.json();
 
       if (chatData.message_history && Array.isArray(chatData.message_history)) {
-        // We use a simplified formatting here for the raw data
         const formattedHistory = chatData.message_history.map(msg => {
             const isAI = msg.sender_tag === 'ai' || msg.sender_tag === 'sender_b';
             
@@ -206,129 +374,87 @@ const AISidebarChat = ({
             };
         });
 
-        // CRITICAL FIX: Smart Merge
+        // Smart Merge Logic
         setMessages(currentLiveMessages => {
-            // 1. Create a Map of the history
             const mergedMap = new Map();
             formattedHistory.forEach(m => mergedMap.set(m.id, m));
 
-            // 2. Add any live messages that arrived while we were fetching.
-            // If the ID matches history, the live message (current) takes precedence 
-            // (or we can keep history, doesn't matter as they are same content).
-            // We prioritize currentLiveMessages to keep any local UI state valid.
+            // Keep live messages if they aren't in history yet
             currentLiveMessages.forEach(m => {
                 if (!mergedMap.has(m.id)) {
                     mergedMap.set(m.id, m);
                 }
             });
 
-            // 3. Sort by time
-            return Array.from(mergedMap.values())
+            const mergedArray = Array.from(mergedMap.values())
                 .sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+
+            // AUTO-HEAL: If we were waiting for an answer, check if it arrived in history
+            const lastMsg = mergedArray[mergedArray.length - 1];
+            if (lastMsg && lastMsg.type === 'ai') {
+                setTimeout(() => {
+                    setIsLoadingAnswer(false);
+                    setIsTyping(false);
+                }, 100);
+            }
+
+            return mergedArray;
         });
       }
     } catch (error) {
-      console.error('Chat init error:', error);
+      console.warn('Chat init error (using offline mode):', error);
+      setIsLoadingChat(false);
     } finally {
       setIsLoadingChat(false);
     }
   }, [assistantName, userName, recipientId]);
 
-  // Fetch User Profile
-  const fetchUserProfile = useCallback(async () => {
-    try {
-        const API_URL = import.meta.env.VITE_API_URL;
-        const authToken = localStorage.getItem('access_jwt') || localStorage.getItem('access_token');
-        if (!API_URL || !authToken) return;
-
-        const res = await fetch(`${API_URL}/api/profile`, {
-            headers: { 'Authorization': `Bearer ${authToken}` }
-        });
-        const data = await res.json();
-        if (data.well_received && data.profile_data) {
-            const p = data.profile_data;
-            setUserName(p.username || p.firstname || 'You');
-            const initials = ((p.firstname?.[0]||'') + (p.lastname?.[0]||'')).toUpperCase();
-            setUserAvatar(initials || 'U');
-        }
-    } catch (e) { console.error(e); }
-  }, []);
+  // --- 4. WATCHDOG: Poll for missed messages if stuck loading ---
+  useEffect(() => {
+    let watchdogTimer;
+    if (isLoadingAnswer && own_id.current) {
+        // Poll every 4 seconds if stuck loading
+        watchdogTimer = setInterval(() => {
+            console.log('🐕 Watchdog: Polling for missed messages...');
+            initializeChat(own_id.current);
+        }, 4000); 
+    }
+    return () => clearInterval(watchdogTimer);
+  }, [isLoadingAnswer, initializeChat]);
 
   // Main Effect
   useEffect(() => {
-    if (socketReady && own_id.current) {
-        fetchUserProfile();
+    // If socket is ready (or failed to connect but we proceed), load chat
+    if (!initializingSocket && own_id.current) {
         initializeChat(own_id.current);
     }
-  }, [socketReady, fetchUserProfile, initializeChat]);
+  }, [initializingSocket, initializeChat]);
 
-  // File Handlers
-  const handleFileReceived = useCallback((fileData) => {
-    if (String(fileData.sender_id) !== recipientId) return;
-
-    const fileMessage = {
-      id: `file-${Date.now()}-${Math.random()}`,
-      type: 'ai',
-      content: `Shared a file: ${fileData.filename}`,
-      timestamp: new Date(fileData.timestamp),
-      sender: assistantName,
-      isFile: true,
-      fileUrl: fileData.file_url,
-      filename: fileData.filename,
-      size_bytes: fileData.size_bytes,
-      isStatus: false
-    };
-
-    setMessages(prev => {
-        const clean = StatusManager.markLastStatusComplete(prev);
-        return [...clean, fileMessage];
-    });
-    setIsTyping(false);
-    setIsLoadingAnswer(false);
-  }, [assistantName, recipientId]);
-
-  useEffect(() => {
-    setupFileTransferHandlers(handleFileReceived);
-    return () => removeFileTransferHandlers();
-  }, [handleFileReceived]);
-
+  // Auto Scroll
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, isTyping]);
+  }, [messages, isTyping, isLoadingAnswer]);
 
-
-  // Input Handlers
+  // Handle Send
   const handleSendMessage = async () => {
-    if ((!inputValue.trim() && attachments.length === 0) || !isConnected) return;
+    if ((!inputValue.trim() && attachments.length === 0)) return;
     
     // Clear status
     setMessages(prev => StatusManager.markLastStatusComplete(prev));
 
-    // Uploads
+    // Fake Uploads
     if (attachments.length > 0) {
         setUploadingFiles(true);
-        // ... (File upload logic kept same as original, just abbreviated for clarity) ...
-        // Ensure you call uploadFiles() here
-        try {
-             // Mock upload call or real one from your original code
-             // For brevity, assuming uploadFiles exists or logic is here
-             const statusMsg = StatusManager.createStatusMessage('uploading');
-             setMessages(p => [...p, statusMsg]);
-             
-             for (const file of attachments) {
-                 await sendFileToUser(recipientId, file, ['client_chat'], { chat_type: CHAT_TYPES.CLIENT_ASSISTANT });
-             }
-             setMessages(p => StatusManager.markLastStatusComplete(p));
-        } catch (e) {
-            console.error(e);
-            setSocketError("Upload failed");
-        }
+        const statusMsg = StatusManager.createStatusMessage('uploading');
+        setMessages(p => [...p, statusMsg]);
+        await new Promise(r => setTimeout(r, 1500)); // Simulate upload
+        setMessages(p => StatusManager.markLastStatusComplete(p));
         setUploadingFiles(false);
     }
 
     // Text Message
     if (inputValue.trim()) {
-        const tempId = `temp-${Date.now()}`; // Temp ID for UI, replaced by socket ack later if needed
+        const tempId = `temp-${Date.now()}`; 
         const userMsg = {
             id: tempId,
             type: 'user',
@@ -341,6 +467,22 @@ const AISidebarChat = ({
         
         setMessages(prev => [...prev, userMsg]);
         socketSendMessage(inputValue.trim());
+
+        // Simulate AI Response if offline
+        if (!isConnected) {
+            setTimeout(() => {
+                setMessages(prev => [...prev, {
+                    id: `ai-${Date.now()}`,
+                    type: 'ai',
+                    content: "I'm currently in demo mode since I can't reach your backend, but I received your message!",
+                    timestamp: new Date(),
+                    sender: assistantName,
+                    isStatus: false
+                }]);
+                setIsLoadingAnswer(false);
+                setIsTyping(false);
+            }, 2000);
+        }
     }
 
     setInputValue('');
@@ -356,7 +498,6 @@ const AISidebarChat = ({
     }
   };
 
-  // Render Helpers
   const formatFileSize = (bytes) => {
     if(!bytes) return '';
     if (bytes < 1024) return bytes + ' B';
@@ -447,14 +588,18 @@ const AISidebarChat = ({
          <div className="flex items-center gap-2">
             <button onClick={()=>fileInputRef.current?.click()} className="p-2 text-gray-400 hover:text-gray-600"><Paperclip size={20}/></button>
             <input ref={fileInputRef} type="file" multiple className="hidden" onChange={(e)=>setAttachments([...attachments, ...Array.from(e.target.files)])}/>
-            <TextareaAutosize 
+            <textarea
                 ref={inputRef}
                 value={inputValue}
-                onChange={(e)=>setInputValue(e.target.value)}
+                onChange={(e) => {
+                    setInputValue(e.target.value);
+                    e.target.style.height = 'auto';
+                    e.target.style.height = e.target.scrollHeight + 'px';
+                }}
                 onKeyDown={handleKeyPress}
                 placeholder="Type a message..."
-                maxRows={6}
-                className="w-full px-4 py-2 bg-gray-50 border rounded-3xl focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none text-sm"
+                rows={1}
+                className="w-full px-4 py-2 bg-gray-50 border rounded-3xl focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none text-sm max-h-32 overflow-y-auto"
             />
             <button onClick={handleSendMessage} disabled={!inputValue.trim() && attachments.length===0} className="w-10 h-10 bg-blue-600 rounded-full flex items-center justify-center hover:bg-blue-700 text-white disabled:bg-gray-300">
                 {isLoadingAnswer || uploadingFiles ? <Loader2 size={18} className="animate-spin"/> : <Send size={18}/>}

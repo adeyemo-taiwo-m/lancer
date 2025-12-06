@@ -1,15 +1,13 @@
 
-export const CHAT_TYPES = {
+
+const CHAT_TYPES = {
   CLIENT_ASSISTANT: 'client_assistant',
   PROJECT_MANAGER: 'project_manager',
   SUPPORT: 'support',
   GENERAL: 'general'
 };
 
-/**
- * Assistant IDs for different chat types
- */
-export const ASSISTANT_IDS = {
+const ASSISTANT_IDS = {
   CLIENT_ASSISTANT: 'client_assistant',
   PROJECT_MANAGER: 'project_manager',
   SUPPORT: 'support_assistant',

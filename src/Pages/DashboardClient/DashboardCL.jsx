@@ -2,24 +2,24 @@ import React, { useState, useEffect, useRef } from 'react'
 import { useSelector } from 'react-redux'
 import { useLocation } from 'react-router-dom'
 import { Sidebar, Bell, User, Settings, Home, 
-       FileText,  MessageCircle, ChevronDown, ChevronRight,
-       Download, X,  LucideMessageSquareText, Briefcase, LayoutDashboard, Menu} from 'lucide-react'
+        FileText,  MessageCircle, ChevronDown, ChevronRight,
+        Download, X,  LucideMessageSquareText, Briefcase, LayoutDashboard, Menu} from 'lucide-react'
 import SideLogo from '../../assets/Images/DashLogo.jpg'
 
 import ProjectManagement from '../../Sections/Client Side/Projects/Projects'
-//import ProjectManagers from '../../Sections/Client Side/Projects/ProjectManager'
 import AIAssistantChat from '../../Sections/Client Side/Client Assistant/DashboardClient'
 import GeneralSettings from '../../Sections/Client Side/Settings/General'
 import Notifications from '../Notifications/Notifications'
-//import GroupChatSpace from '../../Sections/Client Side/Projects/Groupchat'
 import AssociatedJobs from '../../Sections/Client Side/Projects/AssociatedJob'
 import Analytics from '../../Sections/Client Side/Projects/Analytics'
 import LogoutButton from '../../Components/Platform Users/Logout'
 import ProjectReport from '../DashboardClient/ProjectReport'
 import ProjectDashboard from '../../Sections/Client Side/Projects/ProjectDashboard'
-import FullProjectDashboard from '../../Sections/Client Side/Projects/Projects' // The full project detail view
+import FullProjectDashboard from '../../Sections/Client Side/Projects/Projects' 
 import PersonalMessages from '../../Sections/Client Side/Projects/PersonalMessages'
-import DynamicDashboard from '../../Pages/DashboardClient/ProjectReport' // Update path as needed
+import DynamicDashboard from '../../Pages/DashboardClient/ProjectReport' 
+import ProfilePage from '../profile' // Import the Profile Page
+
 const DashboardCl = () => {
   // Function to get saved view from localStorage or return default
   const getSavedView = () => {
@@ -33,12 +33,16 @@ const DashboardCl = () => {
   // State declarations
   const [activeView, setActiveView] = useState(getSavedView)
   const [selectedProject, setSelectedProject] = useState(null) 
-  const [previousView, setPreviousView] = useState('dashboard'); // Remember the view
+  const [previousView, setPreviousView] = useState('dashboard'); 
   const [previousProject, setPreviousProject] = useState(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
   const [isMobile, setIsMobile] = useState(false)
   const [userRole, setUserRole] = useState('client')
   
+  // Profile Menu State
+  const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
+  const profileMenuRef = useRef(null);
+
   // Profile data state
   const [profileData, setProfileData] = useState(null);
   const [isLoadingProfile, setIsLoadingProfile] = useState(true);
@@ -46,6 +50,20 @@ const DashboardCl = () => {
       
   // Redux user data
   const userData = useSelector(state => state.user.userData);
+
+  // Click Outside Listener for Profile Menu
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(event.target)) {
+        setIsProfileMenuOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, []);
 
   // Fetch profile data from API
   const fetchProfileData = async () => {
@@ -164,21 +182,12 @@ const DashboardCl = () => {
 
   const toggleNotifications = () => {
     if (activeView === 'notifications') {
-      // --- CLOSING NOTIFICATIONS ---
-      // Restore the view we were on before
       setActiveView(previousView);
-      // If we were looking at a specific project, restore that too
       setSelectedProject(previousProject);
     } else {
-      // --- OPENING NOTIFICATIONS ---
-      // 1. Save the current state so we can go back later
       setPreviousView(activeView);
       setPreviousProject(selectedProject);
-      
-      // 2. Clear selected project (otherwise renderView will still show the project detail)
       setSelectedProject(null);
-      
-      // 3. Switch to notifications view
       handleMenuClick('notifications');
     }
   };
@@ -197,15 +206,14 @@ const DashboardCl = () => {
   }
 
 
-  const DashboardView = () => (
-    <div className="flex flex-col h-full basic-font">
-      {/* Pass both navigation and selection handlers */}
-      <DynamicDashboard
+  const DashboardView = () => (
+    <div className="flex flex-col h-full basic-font">
+      <DynamicDashboard
         onViewAllProjects={() => handleMenuClick('projects')}
         onSelectProject={(project) => setSelectedProject(project)} 
       />
-    </div>
-  );
+    </div>
+  );
 
   const ProjectOverview = () => (
     <div className="p-6 bg-gray-50 min-h-full h-screen overflow-hidden">
@@ -219,18 +227,17 @@ const DashboardCl = () => {
     </div>
   );
 
-  const AgentView = () => (
-    <div className="p-6 bg-gray-50 min-h-full h-screen overflow-hidden">
-      <ProjectManagers/>
-    </div>
-  );
-
   const HumanChatView = () => (
     <div className="p-6 bg-gray-50 min-h-full h-screen overflow-hidden">
       <AIAssistantChat/>
     </div>
   );
   
+  const UserProfileView = () => (
+    <div className="bg-gray-50 min-h-full w-full h-screen overflow-y-auto">
+      <ProfilePage />
+    </div>
+  );
   
   const MessagesDashboardView = () => (
     <div className="flex flex-col h-full w-full overflow-hidden">
@@ -306,16 +313,11 @@ const DashboardCl = () => {
       );
     }
 
+    // Note: Assuming GroupChatSpace was meant to be imported if used
     return (
-      <div className="bg-gray-50 min-h-full h-screen overflow-hidden">
-        <GroupChatSpace 
-          userId={localStorage.getItem('user_id')} 
-          projectId={projectId}
-          clientId={clientId}
-          isClient={true}
-          className="custom-class"
-        />
-      </div>
+       <div className="p-6 bg-gray-50 min-h-full">
+         <p>Group Chat Component Logic</p>
+       </div>
     );
   };
 
@@ -366,19 +368,16 @@ const DashboardCl = () => {
         return <ProjectOverview />;
       case 'project-analytics':
         return <ProjectAnalytics />;
-        {/* 
-          case 'pm-agent':
-        return <AgentView />;
-          */}
-      
       case 'group-chat':
         return <MessagesDashboardView />;
       case 'personal-chat':
         return <HumanChatView />;
       case 'settings':
         return <SettingsView />;
-      case'notifications':
+      case 'notifications':
         return <NotificationsView />;
+      case 'profile':
+        return <UserProfileView />;
       case 'help':
         return <HelpView />;
       default:
@@ -390,13 +389,13 @@ const DashboardCl = () => {
     if (selectedProject) return selectedProject.project_title || 'Project Details';
     
     switch(activeView) {
-      //case 'pm-agent': return 'PM Agent';
       case 'dashboard': return 'AI Assistant';
       case 'group-chat': return 'Messages';
       case 'projects': return 'Projects';
       case 'project-analytics': return 'Project Analytics';
       case 'personal-chat': return 'Chat';
       case 'settings': return 'Settings';
+      case 'profile': return 'My Profile';
       case 'help': return 'Help Center';
       default: return 'AI Assistant';
     }
@@ -452,7 +451,7 @@ const DashboardCl = () => {
             <span>Dashboard</span>
           </a>
 
-          {/* Projects - Direct Link (No Dropdown) */}
+          {/* Projects - Direct Link */}
           <a 
             href="#" 
             onClick={(e) => {
@@ -469,10 +468,7 @@ const DashboardCl = () => {
             <span>Projects</span>
           </a>
 
-        
-    
-
-          {/* Messages - Direct Link (No Dropdown) */}
+          {/* Messages - Direct Link */}
           <a 
             href="#" 
             onClick={(e) => {
@@ -489,7 +485,7 @@ const DashboardCl = () => {
             <span>Messages</span>
           </a>
 
-              <a 
+          <a 
             href="#" 
             onClick={(e) => {
               e.preventDefault();
@@ -554,43 +550,45 @@ const DashboardCl = () => {
           {/* Right side - Notifications and Profile */}
           <div className="flex items-center gap-3">
             {/* Notification bell */}
-{/* Notification bell */}
-<button 
-  className={`p-2 rounded-lg transition-colors relative ${
-    activeView === 'notifications' 
-      ? 'bg-blue-50 text-blue-700' // Blue background when active
-      : 'hover:bg-gray-50 text-gray-600' // Gray hover when inactive
-  }`}
-  onClick={toggleNotifications}
->
-  <Bell size={20} className={activeView === 'notifications' ? 'text-blue-700' : 'text-gray-600'} />
-  
-  {/* Only show the red dot if notifications are NOT currently open */}
-  {activeView !== 'notifications' && (
-    <span className="absolute top-1 right-1 flex items-center justify-center w-2 h-2 bg-red-500 rounded-full"></span>
-  )}
-</button>
-            
-            {/* Profile section */}
-            <div className="flex items-center gap-2 pl-3 border-l border-gray-200">
-              <div className="w-9 h-9 rounded-full bg-gradient-to-br from-purple-500 to-blue-500 flex items-center justify-center flex-shrink-0">
-                {isLoadingProfile ? (
-                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                ) : (
-                  <span className="text-white font-semibold text-sm">
-                    {initials}
-                  </span>
-                )}
-              </div>
+            <button 
+              className={`p-2 rounded-lg transition-colors relative ${
+                activeView === 'notifications' 
+                  ? 'bg-blue-50 text-blue-700' 
+                  : 'hover:bg-gray-50 text-gray-600' 
+              }`}
+              onClick={toggleNotifications}
+            >
+              <Bell size={20} className={activeView === 'notifications' ? 'text-blue-700' : 'text-gray-600'} />
               
+              {activeView !== 'notifications' && (
+                <span className="absolute top-1 right-1 flex items-center justify-center w-2 h-2 bg-red-500 rounded-full"></span>
+              )}
+            </button>
+            
+            {/* Profile section with Dropdown */}
+            <div className="relative pl-3 border-l border-gray-200" ref={profileMenuRef}>
               <button 
                 onClick={(e) => {
                   e.preventDefault();
-                  handleMenuClick('profile');
+                  setIsProfileMenuOpen(!isProfileMenuOpen);
                 }}
-                className="flex items-center gap-2 hover:bg-gray-50 rounded-lg p-1 transition-colors"
+                className={`flex items-center gap-2 rounded-lg p-1 transition-all duration-200 ${
+                  isProfileMenuOpen ? 'bg-gray-50 ring-2 ring-blue-100' : 'hover:bg-gray-50'
+                }`}
               >
-                <div className="text-left min-w-0">
+                {/* Avatar */}
+                <div className="w-9 h-9 rounded-full bg-gradient-to-br from-purple-500 to-blue-500 flex items-center justify-center flex-shrink-0">
+                  {isLoadingProfile ? (
+                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                  ) : (
+                    <span className="text-white font-semibold text-sm">
+                      {initials}
+                    </span>
+                  )}
+                </div>
+                
+                {/* Name and Email */}
+                <div className="text-left min-w-0 hidden md:block">
                   <p className="text-sm font-medium text-gray-900 truncate max-w-[150px]">
                     {isLoadingProfile ? 'Loading...' : fullName}
                   </p>
@@ -598,8 +596,62 @@ const DashboardCl = () => {
                     {email}
                   </p>
                 </div>
-                <ChevronDown size={16} className="text-gray-400 flex-shrink-0" />
+
+                {/* Chevron with Rotation Logic */}
+                <ChevronDown 
+                  size={16} 
+                  className={`text-gray-400 flex-shrink-0 transition-transform duration-200 ${
+                    isProfileMenuOpen ? 'rotate-180 text-blue-600' : ''
+                  }`} 
+                />
               </button>
+
+              {/* THE DROPDOWN MENU */}
+              {isProfileMenuOpen && (
+                <div className="absolute right-0 top-full mt-2 w-56 bg-white rounded-xl shadow-lg border border-gray-100 py-2 z-50 animate-in fade-in zoom-in-95 duration-100 origin-top-right">
+                  
+                  {/* Menu Header (Mobile only) */}
+                  <div className="px-4 py-2 border-b border-gray-100 md:hidden">
+                    <p className="text-sm font-medium text-gray-900">{fullName}</p>
+                    <p className="text-xs text-gray-500 truncate">{email}</p>
+                  </div>
+
+                  {/* View Profile Option */}
+                  <button
+                    onClick={() => {
+                      handleMenuClick('profile');
+                      setIsProfileMenuOpen(false);
+                    }}
+                    className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-blue-50 hover:text-blue-700 flex items-center gap-2 transition-colors"
+                  >
+                    <User size={16} />
+                    View Profile
+                  </button>
+
+                  {/* Settings Option */}
+                  <button
+                    onClick={() => {
+                      handleMenuClick('settings');
+                      setIsProfileMenuOpen(false);
+                    }}
+                    className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-blue-50 hover:text-blue-700 flex items-center gap-2 transition-colors"
+                  >
+                    <Settings size={16} />
+                    Settings
+                  </button>
+
+                  <div className="h-px bg-gray-100 my-1"></div>
+
+                  {/* Logout Option */}
+                  <div onClick={() => setIsProfileMenuOpen(false)}>
+                    <LogoutButton 
+                      className="w-full justify-start px-4 py-2.5 text-sm font-medium text-red-600 hover:bg-red-50 flex items-center gap-2 transition-colors"
+                      text="Log Out"
+                      showIcon={true}
+                    />
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </nav>

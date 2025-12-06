@@ -28,8 +28,7 @@ import AISidebarChat from '../Client Assistant/SideAsssistant';
 import ProjectManagerSidebar from '../Client Assistant/SidePMAgent';
 import { useNavigate } from 'react-router-dom';
 
-//
-// Update EmptyProjectsState - keep onOpenSidebar prop
+// EmptyProjectsState Component
 const EmptyProjectsState = ({ onOpenSidebar }) => {
   const handleNewProject = () => {
     if (onOpenSidebar) {
@@ -45,7 +44,6 @@ const EmptyProjectsState = ({ onOpenSidebar }) => {
             <h1 className="text-xl md:text-2xl font-bold text-gray-900 mb-1">Projects</h1>
             <p className="text-xs sm:text-sm text-gray-600">Manage your projects and track their progress.</p>
           </div>
-          {/* REMOVE the "Create New Project" button from header since it's in the empty state */}
         </div>
 
         <div className="flex items-center justify-center min-h-[400px] md:min-h-[500px] bg-white rounded-lg shadow-sm border border-gray-100">
@@ -87,6 +85,8 @@ const ProjectDashboard = ({ onSelectProject }) => {
   const [viewMode, setViewMode] = useState('tile');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  
+  // UI State
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [showFAB, setShowFAB] = useState(true);
   const [fabTimeout, setFabTimeout] = useState(null);
@@ -712,306 +712,203 @@ const ProjectDashboard = ({ onSelectProject }) => {
     );
   }
 
-  if (projectsData.length === 0) {
-    <div className="w-full h-full bg-gray-50 third-font flex overflow-hidden">
-      return <EmptyProjectsState onOpenSidebar={() => setIsChatOpen(true)} />;
-           {isChatOpen && (
-  <div className="hidden lg:flex lg:w-96 h-full bg-white border-l border-gray-200 flex-col pt-4">
-    {/* Chat Header with Dropdown */}
-    <div className="p-2 pt-10 border-b border-gray-200 flex-shrink-0">
-      {/* Dropdown Selector */}
-      <div className="relative">
-        <button
-          onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-          className="w-full flex items-center justify-between px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg hover:bg-gray-100 transition-colors text-sm font-medium text-gray-700"
-        >
-          <span className="flex items-center gap-2">
-            <Bot size={16} className="text-blue-600" />
-            {getAssistantName()}
-          </span>
-          <ChevronDown size={16} className={`text-gray-500 transition-transform ${isDropdownOpen ? 'rotate-180' : ''}`} />
-        </button>
-        
-        {/* Dropdown Menu */}
-        {isDropdownOpen && (
-          <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg z-10 overflow-hidden">
-            <button
-              onClick={() => handleAssistantSelect('client')}
-              className={`w-full flex items-center gap-2 px-3 py-2.5 text-sm hover:bg-gray-50 transition-colors ${
-                selectedAssistant === 'client' ? 'bg-blue-50 text-blue-700' : 'text-gray-700'
-              }`}
-            >
-              <Bot size={16} className={selectedAssistant === 'client' ? 'text-blue-600' : 'text-gray-500'} />
-              <span className="font-medium">Client Assistant</span>
-              {selectedAssistant === 'client' && (
-                <CheckCircle size={14} className="ml-auto text-blue-600" />
-              )}
-            </button>
-            <button
-              onClick={() => handleAssistantSelect('manager')}
-              className={`w-full flex items-center gap-2 px-3 py-2.5 text-sm hover:bg-gray-50 transition-colors ${
-                selectedAssistant === 'manager' ? 'bg-blue-50 text-blue-700' : 'text-gray-700'
-              }`}
-            >
-              <Briefcase size={16} className={selectedAssistant === 'manager' ? 'text-blue-600' : 'text-gray-500'} />
-              <span className="font-medium">Project Manager</span>
-              {selectedAssistant === 'manager' && (
-                <CheckCircle size={14} className="ml-auto text-blue-600" />
-              )}
-            </button>
-          </div>
-        )}
-      </div>
-    </div>
-
-    {/* Chat Component - Conditionally render based on selected assistant */}
-    <div className="flex-1 overflow-hidden">
-      {selectedAssistant === 'client' ? (
-        <AISidebarChat 
-          onClose={toggleChat}
-          onActionClick={handleChatAction}
-          className="w-full h-full"
-        />
-      ) : (
-        <ProjectManagerSidebar 
-          userId={localStorage.getItem('user_id')}
-          projectId={filteredProjects[0]?.id} // You might want to select a specific project
-          assistantName="Project Manager"
-          assistantAvatar="PM"
-          onClose={toggleChat}
-          className="w-full h-full"
-        />
-      )}
-    </div>
-  </div>
-)}
-
-      {/* Pulsing indicator when FAB is hidden */}
-      {!showFAB && (
-        <div className="fixed bottom-12 right-12 z-40 pointer-events-none">
-          <div className="relative w-6 h-6">
-            <div className="absolute inset-0 bg-blue-500 rounded-full animate-ping opacity-75"></div>
-            <div className="absolute inset-0 bg-blue-500 rounded-full animate-pulse opacity-50"></div>
-            <div className="absolute inset-0 m-auto w-3 h-3 bg-blue-600 rounded-full"></div>
-          </div>
-        </div>
-      )}
-
-      {/* Chat Toggle FAB - Auto-hides on inactivity */}
-      <button
-        onClick={() => setIsChatOpen(!isChatOpen)}
-        onMouseEnter={() => setShowFAB(true)}
-        className={`fixed bottom-16 right-16 w-14 h-14 bg-blue-600 rounded-full shadow-lg flex items-center justify-center hover:bg-blue-700 transition-all duration-300 z-50 ${
-          showFAB ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4 pointer-events-none'
-        }`}
-        aria-label={isChatOpen ? "Close chat" : "Open chat"}
-      >
-        {isChatOpen ? (
-          <Bot className="text-white" size={24} />
-        ) : (
-          <Bot className="text-white" size={24} />
-        )}
-      </button>
-      </div>
-
-    
-  }
-
   return (
     <div className="w-full h-full bg-gray-50 third-font flex overflow-hidden">
       {/* Main Dashboard Content */}
       <div className="flex-1 flex flex-col overflow-hidden pt-10">
-        {/* Scrollable content container */}
-        <div className="flex-1 overflow-y-auto">
-          <div className="w-full px-3 sm:px-4 md:px-6 py-4 md:py-6 pb-24">
-            {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between mb-4 md:mb-6 gap-3">
-              <div>
-                <h1 className="text-xl md:text-2xl font-bold text-gray-900 mb-1">Projects</h1>
-                <p className="text-xs sm:text-sm text-gray-600">Manage your projects and track their progress.</p>
-              </div>
-             
-            </div>
-
-            {/* White container with borders */}
-            <div className="bg-white rounded-lg shadow-sm border h-full border-gray-100 overflow-hidden">
-              {/* Tabs and search Section */}
-              <div className="px-3 sm:px-4 md:px-6 py-3 md:py-4 border-b border-gray-200">
-                <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 md:gap-4">
-                  {/* Tabs - Scrollable on mobile */}
-                  <div className="overflow-x-auto -mx-3 px-3 sm:-mx-4 sm:px-4 md:mx-0 md:px-0">
-                    <div className="flex items-center gap-2 min-w-max">
-                      <button
-                        onClick={() => setActiveTab('all')}
-                        className={`px-3 md:px-4 py-2 font-medium text-xs sm:text-sm rounded-lg transition-colors whitespace-nowrap ${
-                          activeTab === 'all' 
-                            ? 'text-blue-600 bg-blue-50' 
-                            : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
-                        }`}
-                      >
-                        All Projects
-                      </button>
-                      <button
-                        onClick={() => setActiveTab('in_progress')}
-                        className={`px-3 md:px-4 py-2 font-medium text-xs sm:text-sm rounded-lg transition-colors whitespace-nowrap ${
-                          activeTab === 'in_progress' 
-                            ? 'text-blue-600 bg-blue-50' 
-                            : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
-                        }`}
-                      >
-                        In Progress
-                      </button>
-                      <button
-                        onClick={() => setActiveTab('completed')}
-                        className={`px-3 md:px-4 py-2 font-medium text-xs sm:text-sm rounded-lg transition-colors whitespace-nowrap ${
-                          activeTab === 'completed' 
-                            ? 'text-blue-600 bg-blue-50' 
-                            : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
-                        }`}
-                      >
-                        Completed
-                      </button>
-                      <button
-                        onClick={() => setActiveTab('at_risk')}
-                        className={`px-3 md:px-4 py-2 font-medium text-xs sm:text-sm rounded-lg transition-colors whitespace-nowrap ${
-                          activeTab === 'at_risk' 
-                            ? 'text-blue-600 bg-blue-50' 
-                            : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
-                        }`}
-                      >
-                        At Risk
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Search and View Controls */}
-                  <div className="flex items-center gap-2">
-                    <div className="relative flex-1 sm:flex-initial">
-                      <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={18} />
-                      <input
-                        type="text"
-                        placeholder="Search Project"
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        className="w-full sm:w-auto pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-xs sm:text-sm"
-                      />
-                    </div>
-                    <button className="p-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors flex-shrink-0">
-                      <Filter size={18} className="text-gray-600" />
-                    </button>
-                    <button 
-                      onClick={() => setViewMode('tile')}
-                      className={`p-2 border rounded-lg transition-colors flex-shrink-0 ${
-                        viewMode === 'tile' 
-                          ? 'border-blue-600 bg-blue-50' 
-                          : 'border-gray-300 hover:bg-gray-50'
-                      }`}
-                    >
-                      <LayoutDashboard size={18} className={viewMode === 'tile' ? 'text-blue-600' : 'text-gray-600'} />
-                    </button>
-                    <button 
-                      onClick={() => setViewMode('line')}
-                      className={`p-2 border rounded-lg transition-colors flex-shrink-0 ${
-                        viewMode === 'line' 
-                          ? 'border-blue-600 bg-blue-50' 
-                          : 'border-gray-300 hover:bg-gray-50'
-                      }`}
-                    >
-                      <List size={18} className={viewMode === 'line' ? 'text-blue-600' : 'text-gray-600'} />
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* Projects Content Area */}
-              <div className="px-3 sm:px-4 md:px-6 py-4 md:py-6">
-                {filteredProjects.length === 0 ? (
-                  <div className="text-center py-12">
-                    <p className="text-gray-500">No projects found</p>
-                  </div>
-                ) : (
-                  viewMode === 'tile' ? <TileView /> : <LineView />
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Right Side Chat Assistant - Desktop (toggleable) */}
-   {isChatOpen && (
-  <div className="hidden lg:flex lg:w-96 h-full bg-white border-l border-gray-200 flex-col pt-4">
-    {/* Chat Header with Dropdown */}
-    <div className="p-2 pt-10 border-b border-gray-200 flex-shrink-0">
-      {/* Dropdown Selector */}
-      <div className="relative">
-        <button
-          onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-          className="w-full flex items-center justify-between px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg hover:bg-gray-100 transition-colors text-sm font-medium text-gray-700"
-        >
-          <span className="flex items-center gap-2">
-            <Bot size={16} className="text-blue-600" />
-            {getAssistantName()}
-          </span>
-          <ChevronDown size={16} className={`text-gray-500 transition-transform ${isDropdownOpen ? 'rotate-180' : ''}`} />
-        </button>
         
-        {/* Dropdown Menu */}
-        {isDropdownOpen && (
-          <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg z-10 overflow-hidden">
-            <button
-              onClick={() => handleAssistantSelect('client')}
-              className={`w-full flex items-center gap-2 px-3 py-2.5 text-sm hover:bg-gray-50 transition-colors ${
-                selectedAssistant === 'client' ? 'bg-blue-50 text-blue-700' : 'text-gray-700'
-              }`}
-            >
-              <Bot size={16} className={selectedAssistant === 'client' ? 'text-blue-600' : 'text-gray-500'} />
-              <span className="font-medium">Client Assistant</span>
-              {selectedAssistant === 'client' && (
-                <CheckCircle size={14} className="ml-auto text-blue-600" />
-              )}
-            </button>
-            <button
-              onClick={() => handleAssistantSelect('manager')}
-              className={`w-full flex items-center gap-2 px-3 py-2.5 text-sm hover:bg-gray-50 transition-colors ${
-                selectedAssistant === 'manager' ? 'bg-blue-50 text-blue-700' : 'text-gray-700'
-              }`}
-            >
-              <Briefcase size={16} className={selectedAssistant === 'manager' ? 'text-blue-600' : 'text-gray-500'} />
-              <span className="font-medium">Project Manager</span>
-              {selectedAssistant === 'manager' && (
-                <CheckCircle size={14} className="ml-auto text-blue-600" />
-              )}
-            </button>
-          </div>
+        {/* Conditional Content Rendering */}
+        {projectsData.length === 0 ? (
+           // RENDER EMPTY STATE IF NO PROJECTS
+           <EmptyProjectsState onOpenSidebar={() => setIsChatOpen(true)} />
+        ) : (
+           // RENDER MAIN DASHBOARD IF PROJECTS EXIST
+           <div className="flex-1 overflow-y-auto">
+             <div className="w-full px-3 sm:px-4 md:px-6 py-4 md:py-6 pb-24">
+               {/* Header */}
+               <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between mb-4 md:mb-6 gap-3">
+                 <div>
+                   <h1 className="text-xl md:text-2xl font-bold text-gray-900 mb-1">Projects</h1>
+                   <p className="text-xs sm:text-sm text-gray-600">Manage your projects and track their progress.</p>
+                 </div>
+               </div>
+   
+               {/* White container with borders */}
+               <div className="bg-white rounded-lg shadow-sm border h-full border-gray-100 overflow-hidden">
+                 {/* Tabs and search Section */}
+                 <div className="px-3 sm:px-4 md:px-6 py-3 md:py-4 border-b border-gray-200">
+                   <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 md:gap-4">
+                     {/* Tabs - Scrollable on mobile */}
+                     <div className="overflow-x-auto -mx-3 px-3 sm:-mx-4 sm:px-4 md:mx-0 md:px-0">
+                       <div className="flex items-center gap-2 min-w-max">
+                         <button
+                           onClick={() => setActiveTab('all')}
+                           className={`px-3 md:px-4 py-2 font-medium text-xs sm:text-sm rounded-lg transition-colors whitespace-nowrap ${
+                             activeTab === 'all' 
+                               ? 'text-blue-600 bg-blue-50' 
+                               : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+                           }`}
+                         >
+                           All Projects
+                         </button>
+                         <button
+                           onClick={() => setActiveTab('in_progress')}
+                           className={`px-3 md:px-4 py-2 font-medium text-xs sm:text-sm rounded-lg transition-colors whitespace-nowrap ${
+                             activeTab === 'in_progress' 
+                               ? 'text-blue-600 bg-blue-50' 
+                               : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+                           }`}
+                         >
+                           In Progress
+                         </button>
+                         <button
+                           onClick={() => setActiveTab('completed')}
+                           className={`px-3 md:px-4 py-2 font-medium text-xs sm:text-sm rounded-lg transition-colors whitespace-nowrap ${
+                             activeTab === 'completed' 
+                               ? 'text-blue-600 bg-blue-50' 
+                               : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+                           }`}
+                         >
+                           Completed
+                         </button>
+                         <button
+                           onClick={() => setActiveTab('at_risk')}
+                           className={`px-3 md:px-4 py-2 font-medium text-xs sm:text-sm rounded-lg transition-colors whitespace-nowrap ${
+                             activeTab === 'at_risk' 
+                               ? 'text-blue-600 bg-blue-50' 
+                               : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+                           }`}
+                         >
+                           At Risk
+                         </button>
+                       </div>
+                     </div>
+   
+                     {/* Search and View Controls */}
+                     <div className="flex items-center gap-2">
+                       <div className="relative flex-1 sm:flex-initial">
+                         <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={18} />
+                         <input
+                           type="text"
+                           placeholder="Search Project"
+                           value={searchQuery}
+                           onChange={(e) => setSearchQuery(e.target.value)}
+                           className="w-full sm:w-auto pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-xs sm:text-sm"
+                         />
+                       </div>
+                       <button className="p-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors flex-shrink-0">
+                         <Filter size={18} className="text-gray-600" />
+                       </button>
+                       <button 
+                         onClick={() => setViewMode('tile')}
+                         className={`p-2 border rounded-lg transition-colors flex-shrink-0 ${
+                           viewMode === 'tile' 
+                             ? 'border-blue-600 bg-blue-50' 
+                             : 'border-gray-300 hover:bg-gray-50'
+                         }`}
+                       >
+                         <LayoutDashboard size={18} className={viewMode === 'tile' ? 'text-blue-600' : 'text-gray-600'} />
+                       </button>
+                       <button 
+                         onClick={() => setViewMode('line')}
+                         className={`p-2 border rounded-lg transition-colors flex-shrink-0 ${
+                           viewMode === 'line' 
+                             ? 'border-blue-600 bg-blue-50' 
+                             : 'border-gray-300 hover:bg-gray-50'
+                         }`}
+                       >
+                         <List size={18} className={viewMode === 'line' ? 'text-blue-600' : 'text-gray-600'} />
+                       </button>
+                     </div>
+                   </div>
+                 </div>
+   
+                 {/* Projects Content Area */}
+                 <div className="px-3 sm:px-4 md:px-6 py-4 md:py-6">
+                   {filteredProjects.length === 0 ? (
+                     <div className="text-center py-12">
+                       <p className="text-gray-500">No projects found</p>
+                     </div>
+                   ) : (
+                     viewMode === 'tile' ? <TileView /> : <LineView />
+                   )}
+                 </div>
+               </div>
+             </div>
+           </div>
         )}
       </div>
-    </div>
 
-    {/* Chat Component - Conditionally render based on selected assistant */}
-    <div className="flex-1 overflow-hidden">
-      {selectedAssistant === 'client' ? (
-        <AISidebarChat 
-          onClose={toggleChat}
-          onActionClick={handleChatAction}
-          className="w-full h-full"
-        />
-      ) : (
-        <ProjectManagerSidebar 
-          userId={localStorage.getItem('user_id')}
-          projectId={filteredProjects[0]?.id} // You might want to select a specific project
-          assistantName="Project Manager"
-          assistantAvatar="PM"
-          onClose={toggleChat}
-          className="w-full h-full"
-        />
+      {/* Right Side Chat Assistant */}
+      {isChatOpen && (
+        <div className="hidden lg:flex lg:w-96 h-full bg-white border-l border-gray-200 flex-col pt-4">
+          <div className="p-2 pt-10 border-b border-gray-200 flex-shrink-0">
+            <div className="relative">
+              <button
+                onClick={() => setIsDropdownOpen(!isDropdownOpen)}
+                className="w-full flex items-center justify-between px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg hover:bg-gray-100 transition-colors text-sm font-medium text-gray-700"
+              >
+                <span className="flex items-center gap-2">
+                  <Bot size={16} className="text-blue-600" />
+                  {getAssistantName()}
+                </span>
+                <ChevronDown size={16} className={`text-gray-500 transition-transform ${isDropdownOpen ? 'rotate-180' : ''}`} />
+              </button>
+              
+              {isDropdownOpen && (
+                <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg z-10 overflow-hidden">
+                  <button
+                    onClick={() => handleAssistantSelect('client')}
+                    className={`w-full flex items-center gap-2 px-3 py-2.5 text-sm hover:bg-gray-50 transition-colors ${
+                      selectedAssistant === 'client' ? 'bg-blue-50 text-blue-700' : 'text-gray-700'
+                    }`}
+                  >
+                    <Bot size={16} className={selectedAssistant === 'client' ? 'text-blue-600' : 'text-gray-500'} />
+                    <span className="font-medium">Client Assistant</span>
+                    {selectedAssistant === 'client' && (
+                      <CheckCircle size={14} className="ml-auto text-blue-600" />
+                    )}
+                  </button>
+                  <button
+                    onClick={() => handleAssistantSelect('manager')}
+                    className={`w-full flex items-center gap-2 px-3 py-2.5 text-sm hover:bg-gray-50 transition-colors ${
+                      selectedAssistant === 'manager' ? 'bg-blue-50 text-blue-700' : 'text-gray-700'
+                    }`}
+                  >
+                    <Briefcase size={16} className={selectedAssistant === 'manager' ? 'text-blue-600' : 'text-gray-500'} />
+                    <span className="font-medium">Project Manager</span>
+                    {selectedAssistant === 'manager' && (
+                      <CheckCircle size={14} className="ml-auto text-blue-600" />
+                    )}
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="flex-1 overflow-hidden">
+            {selectedAssistant === 'client' ? (
+              <AISidebarChat 
+                onClose={toggleChat}
+                onActionClick={handleChatAction}
+                className="w-full h-full"
+              />
+            ) : (
+              <ProjectManagerSidebar 
+                userId={localStorage.getItem('user_id')}
+                projectId={filteredProjects[0]?.id}
+                assistantName="Project Manager"
+                assistantAvatar="PM"
+                onClose={toggleChat}
+                className="w-full h-full"
+              />
+            )}
+          </div>
+        </div>
       )}
-    </div>
-  </div>
-)}
 
-      {/* Pulsing indicator when FAB is hidden */}
-      {!showFAB && (
+      {/* Pulsing indicator - Hides when Chat is Open */}
+      {!showFAB && !isChatOpen && (
         <div className="fixed bottom-12 right-12 z-40 pointer-events-none">
           <div className="relative w-6 h-6">
             <div className="absolute inset-0 bg-blue-500 rounded-full animate-ping opacity-75"></div>
@@ -1021,27 +918,22 @@ const ProjectDashboard = ({ onSelectProject }) => {
         </div>
       )}
 
-      {/* Chat Toggle FAB - Auto-hides on inactivity */}
+      {/* Chat Toggle FAB - Hides when Chat is Open */}
       <button
         onClick={() => setIsChatOpen(!isChatOpen)}
         onMouseEnter={() => setShowFAB(true)}
         className={`fixed bottom-16 right-16 w-14 h-14 bg-blue-600 rounded-full shadow-lg flex items-center justify-center hover:bg-blue-700 transition-all duration-300 z-50 ${
-          showFAB ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4 pointer-events-none'
+          showFAB && !isChatOpen ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4 pointer-events-none'
         }`}
         aria-label={isChatOpen ? "Close chat" : "Open chat"}
       >
-        {isChatOpen ? (
-          <Bot className="text-white" size={24} />
-        ) : (
-          <Bot className="text-white" size={24} />
-        )}
+        <Bot className="text-white" size={24} />
       </button>
 
       {/* Mobile Chat Overlay */}
       {isChatOpen && (
         <div className="lg:hidden fixed inset-0 bg-black bg-opacity-50 z-50" onClick={() => setIsChatOpen(false)}>
           <div className="absolute right-0 top-0 bottom-0 w-full max-w-sm bg-white flex flex-col" onClick={(e) => e.stopPropagation()}>
-            {/* Mobile Chat Header */}
             <div className="p-4 border-b border-gray-200 flex-shrink-0">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
@@ -1064,7 +956,6 @@ const ProjectDashboard = ({ onSelectProject }) => {
               </div>
             </div>
 
-            {/* Mobile Chat Component */}
             <div className="flex-1 overflow-hidden">
               <AISidebarChat 
                 assistantName="Project Assistant"
