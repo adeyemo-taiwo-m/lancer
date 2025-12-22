@@ -28,6 +28,7 @@ import {
 import AISidebarChat from '../Client Assistant/SideAsssistant';
 import ProjectManagerSidebar from '../Client Assistant/SidePMAgent';
 import { useNavigate } from 'react-router-dom';
+import useAxiosGetRequest from '../../../hooks/services/useAxiosGetRequest';
 
 // --- MODIFIED: EmptyProjectsState now accepts and uses onBack ---
 const EmptyProjectsState = ({ onOpenSidebar, onBack }) => {
@@ -92,11 +93,7 @@ const EmptyProjectsState = ({ onOpenSidebar, onBack }) => {
   );
 };
 
-<<<<<<< HEAD
 const ProjectDashboard = () => {
-=======
-const ProjectDashboard = ({ onSelectProject = () => console.log("Project selected"), onBack }) => {
->>>>>>> 48d90d98bc6ad53b114d228789e3ddf647378e0b
   const [projectsData, setProjectsData] = useState([]);
   const [filteredProjects, setFilteredProjects] = useState([]);
   const [activeTab, setActiveTab] = useState('all');
@@ -111,6 +108,7 @@ const ProjectDashboard = ({ onSelectProject = () => console.log("Project selecte
   const [fabTimeout, setFabTimeout] = useState(null);
   const [selectedAssistant, setSelectedAssistant] = useState('client');
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const {getRequest, errorMessage, isLoading} = useAxiosGetRequest;
 
   const toggleChat = () => setIsChatOpen(prev => !prev);
 
@@ -128,40 +126,47 @@ const ProjectDashboard = ({ onSelectProject = () => console.log("Project selecte
   // Fetch projects data
   const fetchProjectsData = async () => {
     try {
-      setLoading(true);
-      const token = localStorage.getItem('access_jwt');
-      const apiUrl = import.meta.env.VITE_API_URL;
-
-      if (!token || !apiUrl) {
-        setError('Missing authentication or API configuration');
-        return;
-      }
-
-      const response = await fetch(`${apiUrl}/api/projects`, {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`,
-        },
-      });
-
-      if (!response.ok) throw new Error('Failed to fetch projects');
+      const response = await getRequest('projects');
+      console.log(response);
+    } catch (error) {
       
-      const data = await response.json();
-      
-      if (data.well_received && data.projects) {
-        const processedProjects = await processProjectsData(data.projects, token, apiUrl);
-        setProjectsData(processedProjects);
-        setFilteredProjects(processedProjects);
-      }
-      
-      setError(null);
-    } catch (err) {
-      console.error('Error fetching projects:', err);
-      setError('Failed to load projects');
-    } finally {
-      setLoading(false);
     }
+    //correction need to be done here what is coming from backend is different from whaat you are 
+    // try {
+    //   setLoading(true);
+    //   const token = localStorage.getItem('access_jwt');
+    //   const apiUrl = import.meta.env.VITE_API_URL;
+
+    //   if (!token || !apiUrl) {
+    //     setError('Missing authentication or API configuration');
+    //     return;
+    //   }
+
+    //   const response = await fetch(`${apiUrl}/api/projects`, {
+    //     method: 'GET',
+    //     headers: {
+    //       'Content-Type': 'application/json',
+    //       'Authorization': `Bearer ${token}`,
+    //     },
+    //   });
+
+    //   if (!response.ok) throw new Error('Failed to fetch projects');
+      
+    //   const data = await response.json();
+      
+    //   if (data.well_received && data.projects) {
+        const processedProjects = await processProjectsData(data.projects, token, apiUrl);
+    //     setProjectsData(processedProjects);
+    //     setFilteredProjects(processedProjects);
+    //   }
+      
+    //   setError(null);
+    // } catch (err) {
+    //   console.error('Error fetching projects:', err);
+    //   setError('Failed to load projects');
+    // } finally {
+    //   setLoading(false);
+    // }
   };
 
   // Calculate due date (init_date + duration in months)
@@ -491,11 +496,7 @@ const ProjectDashboard = ({ onSelectProject = () => console.log("Project selecte
 
             <div className="flex gap-4 justify-end">
               <button 
-<<<<<<< HEAD
                 // onClick={() => onSelectProject(project.rawProject)}
-=======
-                onClick={() => onSelectProject && onSelectProject(project.rawProject)}
->>>>>>> 48d90d98bc6ad53b114d228789e3ddf647378e0b
                 className="px-2 sm:px-4 lg:px-4 py-2 sm:py-2.5 bg-primary text-white rounded-lg font-medium hover:bg-blue-700 transition-colors text-xs sm:text-sm"
               >
                 View Details
@@ -579,11 +580,7 @@ const ProjectDashboard = ({ onSelectProject = () => console.log("Project selecte
                 </td>
                 <td className="px-6 py-4 text-center">
                   <button 
-<<<<<<< HEAD
                     // onClick={() => onSelectProject(project.rawProject)}
-=======
-                    onClick={() => onSelectProject && onSelectProject(project.rawProject)}
->>>>>>> 48d90d98bc6ad53b114d228789e3ddf647378e0b
                     className="inline-flex items-center justify-center text-blue-600 hover:text-blue-700 transition-colors"
                   >
                     <ChevronRight size={20} />
@@ -656,11 +653,7 @@ const ProjectDashboard = ({ onSelectProject = () => console.log("Project selecte
             </div>
 
             <button 
-<<<<<<< HEAD
               // onClick={() => onSelectProject(project.rawProject)}
-=======
-              onClick={() => onSelectProject && onSelectProject(project.rawProject)}
->>>>>>> 48d90d98bc6ad53b114d228789e3ddf647378e0b
               className="w-full px-4 py-2 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition-colors text-sm"
             >
               View Details
@@ -671,7 +664,7 @@ const ProjectDashboard = ({ onSelectProject = () => console.log("Project selecte
     </div>
   );
 
-  if (loading) {
+  if (isLoading) {
     return (
       <div className="flex items-center justify-center w-full h-screen bg-gray-50">
         <div className="text-center">
@@ -707,7 +700,7 @@ const ProjectDashboard = ({ onSelectProject = () => console.log("Project selecte
            // MODIFIED: Passed onBack so empty state can also go back
            <EmptyProjectsState 
              onOpenSidebar={() => setIsChatOpen(true)} 
-             onBack={onBack}
+            //  onBack={onBack}
            />
 
         ) : (
