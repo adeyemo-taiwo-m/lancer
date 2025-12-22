@@ -22,14 +22,15 @@ import {
   Bot,
   X,
   Sparkles,
-  ChevronDown
+  ChevronDown,
+  ArrowLeft, // Ensure this is imported
 } from 'lucide-react';
 import AISidebarChat from '../Client Assistant/SideAsssistant';
 import ProjectManagerSidebar from '../Client Assistant/SidePMAgent';
 import { useNavigate } from 'react-router-dom';
 
-// EmptyProjectsState Component
-const EmptyProjectsState = ({ onOpenSidebar }) => {
+// --- MODIFIED: EmptyProjectsState now accepts and uses onBack ---
+const EmptyProjectsState = ({ onOpenSidebar, onBack }) => {
   const handleNewProject = () => {
     if (onOpenSidebar) {
       onOpenSidebar();
@@ -39,6 +40,20 @@ const EmptyProjectsState = ({ onOpenSidebar }) => {
   return (
     <div className="w-full h-full bg-gray-50 overflow-y-auto">
       <div className="w-full px-3 sm:px-4 md:px-6 py-4 md:py-6">
+        
+        {/* ADDED: Back Button for Empty State */}
+        {onBack && (
+          <div className="mb-6">
+            <button 
+              onClick={onBack}
+              className="flex items-center gap-2 text-gray-500 hover:text-gray-900 transition-colors"
+            >
+              <ArrowLeft size={20} />
+              <span className="text-sm font-medium">Back to Dashboard</span>
+            </button>
+          </div>
+        )}
+
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between mb-4 md:mb-6 gap-3">
           <div>
             <h1 className="text-xl md:text-2xl font-bold text-gray-900 mb-1">Projects</h1>
@@ -77,7 +92,7 @@ const EmptyProjectsState = ({ onOpenSidebar }) => {
   );
 };
 
-const ProjectDashboard = ({ onSelectProject }) => {
+const ProjectDashboard = ({ onSelectProject = () => console.log("Project selected"), onBack }) => {
   const [projectsData, setProjectsData] = useState([]);
   const [filteredProjects, setFilteredProjects] = useState([]);
   const [activeTab, setActiveTab] = useState('all');
@@ -95,27 +110,15 @@ const ProjectDashboard = ({ onSelectProject }) => {
 
   const toggleChat = () => setIsChatOpen(prev => !prev);
 
-  // Function is now synchronous and only accepts the jobs array.
-  const calculateTaskCompletion = (jobs) => {
-    if (!jobs || jobs.length === 0) {
-      return { completed: 0, total: 0 };
+  const calculateTaskCompletion = (project) => {
+    if (project.tasks && Array.isArray(project.tasks) && project.tasks.length > 0) {
+      const total = project.tasks.length;
+      const completed = project.tasks.filter(task => 
+        task.status === 'completed' || task.is_completed === true || task.completed === true
+      ).length;
+      return { completed, total };
     }
-
-    const totalJobs = jobs.length;
-    const totalTasks = totalJobs * 10;
-    
-    let completedTasks = totalJobs * 5; 
-
-    const projectStatus = jobs[0].project_id === 1 ? 'ongoing' : 'unknown';
-    if (projectStatus === 'ongoing') {
-        completedTasks = Math.floor(totalTasks * 0.45);
-    } else if (projectStatus === 'completed') {
-        completedTasks = totalTasks; 
-    }
-
-    completedTasks = Math.min(completedTasks, totalTasks);
-
-    return { completed: completedTasks, total: totalTasks };
+    return { completed: 0, total: 0 };
   };
 
   // Fetch projects data
@@ -172,11 +175,10 @@ const ProjectDashboard = ({ onSelectProject }) => {
       const projectKey = Object.keys(projectObj)[0];
       const project = projectObj[projectKey];
 
-      const taskCompletion = calculateTaskCompletion(project.jobs || []);
+      const taskCompletion = calculateTaskCompletion(project);
       const totalTasks = taskCompletion.total;
       const completedTasks = taskCompletion.completed;
 
-      // Calculate budget from employed workers
       let budget = 0;
       if (project.jobs) {
         project.jobs.forEach(job => {
@@ -191,7 +193,6 @@ const ProjectDashboard = ({ onSelectProject }) => {
         });
       }
 
-      // Get team members - only employed workers, not potential hires
       const teamMembers = [];
       project.jobs?.forEach(job => {
         job.employed_worker_info?.forEach(worker => {
@@ -201,21 +202,12 @@ const ProjectDashboard = ({ onSelectProject }) => {
         });
       });
 
-      // Calculate due date
       const dueDate = calculateDueDate(project.init_date, project.duration || 3);
-
-      // Determine if project is at risk (deadline approaching and low completion)
       const daysUntilDue = Math.ceil((dueDate - new Date()) / (1000 * 60 * 60 * 24));
       const completionRate = totalTasks > 0 ? (completedTasks / totalTasks) : 0;
       const isAtRisk = daysUntilDue < 30 && completionRate < 0.5 && project.status === 'ongoing';
-
-      // Calculate last activity
       const lastActivity = getLastActivity(project);
-
-      // Get project icon
       const icon = getProjectIcon(project.project_title);
-
-      // Get company name
       const companyName = getCompanyName(project.project_title);
 
       processedProjects.push({
@@ -238,7 +230,6 @@ const ProjectDashboard = ({ onSelectProject }) => {
     return processedProjects;
   };
 
-  // Get project icon based on title
   const getProjectIcon = (title) => {
     const lowerTitle = title.toLowerCase();
     if (lowerTitle.includes('restaurant') || lowerTitle.includes('food')) return 'utensils';
@@ -250,7 +241,6 @@ const ProjectDashboard = ({ onSelectProject }) => {
     return 'briefcase';
   };
 
-  // Get company name
   const getCompanyName = (title) => {
     const titleWords = title.split(' ');
     if (titleWords.length > 2) {
@@ -259,13 +249,11 @@ const ProjectDashboard = ({ onSelectProject }) => {
     return title;
   };
 
-  // Generate description
   const generateDescription = (project) => {
     const jobTitles = project.jobs?.slice(0, 2).map(j => j.title).join(', ') || 'Various tasks';
     return `End-to-end management including ${jobTitles.toLowerCase()}, strategic planning, and delivery optimization.`;
   };
 
-  // Get last activity
   const getLastActivity = (project) => {
     const now = new Date();
     const initDate = new Date(project.init_date);
@@ -279,29 +267,23 @@ const ProjectDashboard = ({ onSelectProject }) => {
     return `${diffWeeks} week${diffWeeks !== 1 ? 's' : ''} ago`;
   };
 
-  // Handle action clicks from chat
   const handleChatAction = (action) => {
     if (action === 'start') {
       console.log('Start new project');
-      // Add your logic here
     } else if (action === 'demo') {
       console.log('Watch demo clicked');
-      // Add your demo logic here
     }
   };
 
-  // Handle assistant selection
   const handleAssistantSelect = (assistant) => {
     setSelectedAssistant(assistant);
     setIsDropdownOpen(false);
   };
 
-  // Get assistant display name
   const getAssistantName = () => {
     return selectedAssistant === 'client' ? 'Client Assistant' : 'Project Manager';
   };
 
-  // Filter projects
   useEffect(() => {
     let filtered = [...projectsData];
 
@@ -323,12 +305,10 @@ const ProjectDashboard = ({ onSelectProject }) => {
     setFilteredProjects(filtered);
   }, [activeTab, searchQuery, projectsData]);
 
-  // Load data on mount
   useEffect(() => {
     fetchProjectsData();
   }, []);
 
-  // Close dropdown when clicking outside
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (isDropdownOpen && !event.target.closest('.relative')) {
@@ -340,24 +320,19 @@ const ProjectDashboard = ({ onSelectProject }) => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [isDropdownOpen]);
 
-  // FAB appearance control
   useEffect(() => {
     const handleMouseMove = () => {
       setShowFAB(true);
-      
       if (fabTimeout) {
         clearTimeout(fabTimeout);
       }
-      
       const timeout = setTimeout(() => {
         setShowFAB(false);
       }, 3000);
-      
       setFabTimeout(timeout);
     };
 
     window.addEventListener('mousemove', handleMouseMove);
-    
     return () => {
       window.removeEventListener('mousemove', handleMouseMove);
       if (fabTimeout) {
@@ -366,7 +341,6 @@ const ProjectDashboard = ({ onSelectProject }) => {
     };
   }, [fabTimeout]);
 
-  // Render project icon
   const renderIcon = (iconType) => {
     const iconProps = { size: 24 };
     switch (iconType) {
@@ -379,7 +353,6 @@ const ProjectDashboard = ({ onSelectProject }) => {
     }
   };
 
-  // Get icon background color
   const getIconBgColor = (iconType) => {
     switch (iconType) {
       case 'utensils': return 'bg-purple-100';
@@ -391,7 +364,6 @@ const ProjectDashboard = ({ onSelectProject }) => {
     }
   };
 
-  // Get status badge
   const getStatusBadge = (project) => {
     if (project.isAtRisk) {
       return (
@@ -417,7 +389,6 @@ const ProjectDashboard = ({ onSelectProject }) => {
     );
   };
 
-  // Format task number with leading zero
   const formatTaskNumber = (num) => {
     return num.toString().padStart(2, '0');
   };
@@ -516,7 +487,7 @@ const ProjectDashboard = ({ onSelectProject }) => {
 
             <div className="flex gap-4 justify-end">
               <button 
-                onClick={() => onSelectProject(project.rawProject)}
+                onClick={() => onSelectProject && onSelectProject(project.rawProject)}
                 className="px-2 sm:px-4 lg:px-4 py-2 sm:py-2.5 bg-primary text-white rounded-lg font-medium hover:bg-blue-700 transition-colors text-xs sm:text-sm"
               >
                 View Details
@@ -528,7 +499,6 @@ const ProjectDashboard = ({ onSelectProject }) => {
     </div>
   );
 
-  // Line View Component
   const LineView = () => (
     <div className="bg-white rounded-lg shadow-sm border border-gray-100 overflow-hidden">
       <div className="hidden lg:block overflow-x-auto">
@@ -601,7 +571,7 @@ const ProjectDashboard = ({ onSelectProject }) => {
                 </td>
                 <td className="px-6 py-4 text-center">
                   <button 
-                    onClick={() => onSelectProject(project.rawProject)}
+                    onClick={() => onSelectProject && onSelectProject(project.rawProject)}
                     className="inline-flex items-center justify-center text-blue-600 hover:text-blue-700 transition-colors"
                   >
                     <ChevronRight size={20} />
@@ -674,7 +644,7 @@ const ProjectDashboard = ({ onSelectProject }) => {
             </div>
 
             <button 
-              onClick={() => onSelectProject(project.rawProject)}
+              onClick={() => onSelectProject && onSelectProject(project.rawProject)}
               className="w-full px-4 py-2 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition-colors text-sm"
             >
               View Details
@@ -717,21 +687,41 @@ const ProjectDashboard = ({ onSelectProject }) => {
       {/* Main Dashboard Content */}
       <div className="flex-1 flex flex-col overflow-hidden pt-10">
         
-        {/* Conditional Content Rendering */}
         {projectsData.length === 0 ? (
-           // RENDER EMPTY STATE IF NO PROJECTS
-           <EmptyProjectsState onOpenSidebar={() => setIsChatOpen(true)} />
+           // MODIFIED: Passed onBack so empty state can also go back
+           <EmptyProjectsState 
+             onOpenSidebar={() => setIsChatOpen(true)} 
+             onBack={onBack}
+           />
+
         ) : (
            // RENDER MAIN DASHBOARD IF PROJECTS EXIST
            <div className="flex-1 overflow-y-auto">
              <div className="w-full px-3 sm:px-4 md:px-6 py-4 md:py-6 pb-24">
-               {/* Header */}
-               <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between mb-4 md:mb-6 gap-3">
-                 <div>
-                   <h1 className="text-xl md:text-2xl font-bold text-gray-900 mb-1">Projects</h1>
-                   <p className="text-xs sm:text-sm text-gray-600">Manage your projects and track their progress.</p>
+               
+               {/* --- ADDED: Header with Back Button --- */}
+               <div className="flex flex-col gap-4 mb-6">
+                 {/* Only show if onBack exists */}
+                 {onBack && (
+                   <div>
+                     <button 
+                       onClick={onBack}
+                       className="flex items-center gap-2 text-gray-500 hover:text-gray-900 transition-colors w-fit"
+                     >
+                       <ArrowLeft size={20} />
+                       <span className="text-sm font-medium">Back to Dashboard</span>
+                     </button>
+                   </div>
+                 )}
+
+                 <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+                   <div>
+                     <h1 className="text-xl md:text-2xl font-bold text-gray-900 mb-1">Projects</h1>
+                     <p className="text-xs sm:text-sm text-gray-600">Manage your projects and track their progress.</p>
+                   </div>
                  </div>
                </div>
+               {/* ------------------------------------- */}
    
                {/* White container with borders */}
                <div className="bg-white rounded-lg shadow-sm border h-full border-gray-100 overflow-hidden">

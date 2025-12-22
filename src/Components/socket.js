@@ -59,47 +59,23 @@ const getUserData = () => {
 
 // FIXED: Function to join user's room with proper error handling
 const joinUserRoom = () => {
-  const userId = getUserData();
+  const userId = localStorage.getItem('user_id');
   
-  if (!userId) {
-    console.warn('⚠️ Cannot join room: No user ID found');
-    return false;
-  }
+  // Combined safety checks
+  if (!userId || !socket?.connected) return false;
+  if (userJoined) return true;
 
-  if (!isConnected || !socket?.connected) {
-    console.warn('⚠️ Cannot join room: Socket not connected');
-    return false;
-  }
-
-  if (userJoined) {
-    console.log('ℹ️ User already joined room, skipping');
-    return true;
-  }
-  
-  const roomData = {
-    room_name: String(userId),
-    user: parseInt(userId)
-  };
-  
-  console.log('🚪 Attempting to join room with data:', roomData);
-  
-  // CRITICAL: Emit with acknowledgment callback
-  socket.emit('join', roomData, (response) => {
+  // Emit join event
+  socket.emit('join', { room_name: String(userId), user: parseInt(userId) }, (response) => {
     if (response?.success) {
-      console.log('✅ Join acknowledged by server:', response);
       userJoined = true;
-    } else {
-      console.error('❌ Join failed:', response);
+      // Manually trigger 'joined' listeners to update UI/Redux
+      socket.listeners('joined').forEach(fn => fn(response));
     }
   });
   
-  // Set a timeout to mark as joined even without server ack
-  setTimeout(() => {
-    if (!userJoined) {
-      console.log('⏱️ Join timeout - marking as joined anyway');
-      userJoined = true;
-    }
-  }, 2000);
+  // Optimistic fallback: mark as joined after 2s if server doesn't respond
+  setTimeout(() => { if (!userJoined) userJoined = true; }, 2000);
   
   return true;
 };
@@ -370,15 +346,10 @@ export const getSocket = () => {
   return socket;
 };
 
-export const getAPIUrl = () => API_URL;
+export const getAPIUrl = () => API_URL
 
-// ============================================================================
 // FILE TRANSFER FUNCTIONALITY
-// ============================================================================
 
-// ============================================================================
-// FILE TRANSFER FUNCTIONALITY - DIAGNOSTIC VERSION
-// ============================================================================
 
 /**
  * Extract file metadata and convert to binary format
@@ -442,160 +413,43 @@ export const extractFileMetadata = async (file, tags = []) => {
  */
 export const sendFileToUser = async (recipientUserId, file, tags = [], additionalData = {}) => {
   return new Promise(async (resolve, reject) => {
-    console.log('🔍 FILE TRANSFER DIAGNOSTIC START');
-    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-    
-    // Step 1: Check socket connection
-    console.log('Step 1: Checking socket connection...');
-    if (!socket) {
-      console.error('❌ Socket is null/undefined');
-      reject(new Error('Socket not initialized'));
-      return;
-    }
-    
-    if (!socket.connected) {
-      console.error('❌ Socket not connected');
-      console.log('Socket state:', {
-        connected: socket.connected,
-        disconnected: socket.disconnected,
-        id: socket.id
-      });
-      reject(new Error('Socket not connected'));
-      return;
-    }
-    
-    console.log('✅ Socket connected:', socket.id);
-    
-    // Step 2: Validate inputs
-    console.log('\nStep 2: Validating inputs...');
-    if (!file) {
-      console.error('❌ No file provided');
-      reject(new Error('No file provided'));
-      return;
-    }
-    
-    if (!recipientUserId) {
-      console.error('❌ No recipient ID provided');
-      reject(new Error('No recipient ID provided'));
-      return;
-    }
-    
-    console.log('✅ Inputs valid:', {
-      recipientUserId,
-      fileName: file.name,
-      fileSize: file.size,
-      fileType: file.type
-    });
-    
+    if (!socket?.connected) return reject(new Error('Socket not connected'));
+    if (!file || !recipientUserId) return reject(new Error('Missing file or recipient ID'));
+
     try {
-      // Step 3: Extract file metadata
-      console.log('\nStep 3: Extracting file metadata...');
       const filePacket = await extractFileMetadata(file, tags);
-      console.log('✅ File metadata extracted');
-      
-      // Step 4: Build message packet per documentation
-      console.log('\nStep 4: Building message packet...');
+
       const messagePacket = {
         recipient_id: recipientUserId,
         file_packet: [
-          filePacket.filename,    // 1. Filename
-          filePacket.raw_file,    // 2. raw_file (byte/pure binary format)
-          filePacket.filetype,    // 3. filetype
-          filePacket.ext,         // 4. ext (with period)
-          filePacket.size_bytes,  // 5. size_bytes
-          filePacket.tags         // 6. tags (list, can be empty)
+          filePacket.filename,
+          filePacket.raw_file,
+          filePacket.filetype,
+          filePacket.ext,
+          filePacket.size_bytes,
+          filePacket.tags
         ],
         ...additionalData
       };
-      
-      console.log('✅ Message packet built:', {
-        recipient_id: messagePacket.recipient_id,
-        file_packet_structure: [
-          typeof messagePacket.file_packet[0], // filename
-          `Array(${messagePacket.file_packet[1].length})`, // raw_file
-          messagePacket.file_packet[2], // filetype
-          messagePacket.file_packet[3], // ext
-          messagePacket.file_packet[4], // size_bytes
-          messagePacket.file_packet[5]  // tags
-        ],
-        additionalData: Object.keys(additionalData)
-      });
-      
-      // Step 5: Check if socket has listeners for responses
-      console.log('\nStep 5: Checking socket event listeners...');
-      const listenerCount = socket.listeners('send_file').length;
-      console.log('Socket "send_file" listeners:', listenerCount);
-      
-      // Step 6: Send file with timeout
-      console.log('\nStep 6: Sending file to server...');
-      console.log('Event name: "send_file"');
-      console.log('Waiting for server acknowledgment...');
-      
-      let responseReceived = false;
-      
-      // Set a timeout
+
+      // Emit with a 30s timeout handling
+      let responded = false;
       const timeout = setTimeout(() => {
-        if (!responseReceived) {
-          console.error('❌ TIMEOUT: No response from server after 30 seconds');
-          console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-          console.log('🔍 DIAGNOSTIC SUMMARY:');
-          console.log('- Socket connected: ✅');
-          console.log('- File packet built: ✅');
-          console.log('- Event emitted: ✅');
-          console.log('- Server response: ❌ (TIMEOUT)');
-          console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-          console.log('\n💡 POSSIBLE ISSUES:');
-          console.log('1. Server not listening for "send_file" event');
-          console.log('2. Server processing file but not sending acknowledgment');
-          console.log('3. Server encountered an error (check server logs)');
-          console.log('4. Binary data too large for socket buffer');
-          console.log('5. Server expecting different event name');
-          reject(new Error('Server response timeout'));
-        }
+        if (!responded) reject(new Error('Server response timeout'));
       }, 30000);
-      
-      // Emit with acknowledgment callback
+
       socket.emit('send_file', messagePacket, (response) => {
-        responseReceived = true;
+        responded = true;
         clearTimeout(timeout);
-        
-        console.log('\n✅ Server response received!');
-        console.log('Response:', JSON.stringify(response, null, 2));
-        console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-        
+
         if (response?.success) {
-          console.log('✅ FILE TRANSFER SUCCESS');
-          console.log('File URL:', response.file_url);
-          resolve({
-            success: true,
-            message_id: response.message_id,
-            file_url: response.file_url,
-            filename: response.filename,
-            filetype: response.filetype,
-            ext: response.ext,
-            size_bytes: response.size_bytes,
-            ...response
-          });
-        } else if (response?.error) {
-          console.error('❌ FILE TRANSFER FAILED');
-          console.error('Error:', response.error);
-          reject(new Error(response.error));
+          resolve({ success: true, ...response });
         } else {
-          console.warn('⚠️ Unexpected response format');
-          // Assume success if we got a response
-          resolve({
-            success: true,
-            ...response
-          });
+          reject(new Error(response?.error || 'File transfer failed'));
         }
       });
-      
-      console.log('📨 File packet emitted to server');
-      console.log('⏳ Waiting for acknowledgment...');
-      
+
     } catch (error) {
-      console.error('❌ Error in file transfer process:', error);
-      console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
       reject(error);
     }
   });

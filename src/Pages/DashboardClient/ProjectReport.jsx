@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { Calendar, DollarSign, Bot, ArrowRight, Briefcase, CheckCircle, Sparkles, X, ChevronDown, Mail, Info, Bell } from 'lucide-react';
+import { Calendar, DollarSign, Bot, ArrowRight, Briefcase, CheckCircle, Sparkles, X, Mail, Bell } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import socket, { isSocketConnected } from '../../Components/socket'; 
+import socket from '../../Components/socket'; 
 import AISidebarChat from '../../Sections/Client Side/Client Assistant/SideAsssistant';
-import ProjectManagerSidebar from '../../Sections/Client Side/Client Assistant/SidePMAgent';
 
-const DynamicDashboard = ({ onViewAllProjects, onSelectProject }) => {
+
+const DynamicDashboard = ({ onViewAllProjects, onSelectProject, onViewAllActivity }) => {
   const [profileData, setProfileData] = useState(null);
   const [projectsData, setProjectsData] = useState([]);
   const [dashboardMetrics, setDashboardMetrics] = useState({
@@ -25,8 +25,6 @@ const DynamicDashboard = ({ onViewAllProjects, onSelectProject }) => {
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [showFAB, setShowFAB] = useState(true);
   const [fabTimeout, setFabTimeout] = useState(null);
-  const [selectedAssistant, setSelectedAssistant] = useState('client');
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
   // --- NOTIFICATION HELPERS ---
   const getNotificationConfig = (type) => {
@@ -59,15 +57,6 @@ const DynamicDashboard = ({ onViewAllProjects, onSelectProject }) => {
   };
 
   const toggleChat = () => setIsChatOpen(prev => !prev);
-
-  const handleAssistantSelect = (assistant) => {
-    setSelectedAssistant(assistant);
-    setIsDropdownOpen(false);
-  };
-
-  const getAssistantName = () => {
-    return selectedAssistant === 'client' ? 'Client Assistant' : 'Project Manager';
-  };
 
   // --- DATA FETCHING ---
   const fetchProfileData = async (token, apiUrl) => {
@@ -171,6 +160,14 @@ const DynamicDashboard = ({ onViewAllProjects, onSelectProject }) => {
       navigate('/project-view');
     }
   };
+  // Add this new function
+  const viewAllActivity = () => {
+  if (onViewAllActivity) {
+    onViewAllActivity(); // Use the parent controller!
+  } else {
+    navigate('/client-dashboard/notifications'); // Fallback to route if prop is missing
+  }
+};
 
   const handleChatAction = (action) => {
     if (action === 'start') {
@@ -209,13 +206,11 @@ const DynamicDashboard = ({ onViewAllProjects, onSelectProject }) => {
       
       const timeProgress = Math.min(Math.max((elapsedMs / totalDurationMs) * 100, 0), 100);
 
-      // --- LOGIC CHANGE HERE: Check if progress >= 75% ---
       if (timeProgress >= 75 && project.status !== 'completed' && project.status !== 'cancelled') {
         highRiskProjects.push({
           ...project,
           timeProgress: Math.round(timeProgress),
           dueDate: dueDate,
-          // We attach the ID here to make mapping easier later
           id: project.id || Object.keys(projectObj)[0] 
         });
         upcomingDeadlinesCount++; 
@@ -318,16 +313,6 @@ const DynamicDashboard = ({ onViewAllProjects, onSelectProject }) => {
       if (fabTimeout) clearTimeout(fabTimeout);
     };
   }, [fabTimeout]);
-
-  useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (isDropdownOpen && !event.target.closest('.relative')) {
-        setIsDropdownOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [isDropdownOpen]);
 
   if (loading) {
     return (
@@ -542,17 +527,17 @@ const DynamicDashboard = ({ onViewAllProjects, onSelectProject }) => {
                           <p className="text-sm text-gray-500 text-center py-8">No recent activity</p>
                         )}
 
-                        <button 
-                          onClick={() => navigate('/notifications')}
-                          className="w-full text-center py-3 text-blue-600 hover:text-blue-700 font-medium flex items-center justify-center gap-2 mt-2"
-                        >
-                          View all activity <ArrowRight size={16} />
-                        </button>
+                     <button 
+                      onClick={viewAllActivity} // Change this from anonymous function to reference the helper
+                      className="w-full text-center py-3 text-blue-600 hover:text-blue-700 font-medium flex items-center justify-center gap-2 mt-2"
+                    >
+                      View all activity <ArrowRight size={16} />
+                    </button>
                       </div>
                     </div>
                   </div>
 
-                  {/* Upcoming Deadlines Section - UPDATED TO USE highRiskProjects */}
+                  {/* Upcoming Deadlines Section */}
                   <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-100">
                     <div className="flex items-center justify-between mb-6">
                       <h2 className="text-xl font-bold text-gray-900">Upcoming Deadlines</h2>
@@ -565,7 +550,6 @@ const DynamicDashboard = ({ onViewAllProjects, onSelectProject }) => {
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {highRiskProjects.slice(0, 2).map((project, index) => {
                             const now = new Date();
-                            // dueDate is already calculated in processProjectsData
                             const daysUntilDue = Math.ceil((project.dueDate - now) / (1000 * 60 * 60 * 24));
                             
                             let timeLabel = '';
@@ -623,89 +607,44 @@ const DynamicDashboard = ({ onViewAllProjects, onSelectProject }) => {
         </div>
       </div>
 
-      {/* Right Side Chat Assistant */}
+      {/* Right Side Chat Assistant - UPDATED: Fixed to Client Assistant */}
       {isChatOpen && (
         <div className="hidden lg:flex lg:w-96 h-full bg-white border-l border-gray-200 flex-col pt-4">
           <div className="p-2 pt-10 border-b border-gray-200 flex-shrink-0">
             <div className="relative">
-              <button
-                onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-                className="w-full flex items-center justify-between px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg hover:bg-gray-100 transition-colors text-sm font-medium text-gray-700"
-              >
-                <span className="flex items-center gap-2">
-                  <Bot size={16} className="text-blue-600" />
-                  {getAssistantName()}
-                </span>
-                <ChevronDown size={16} className={`text-gray-500 transition-transform ${isDropdownOpen ? 'rotate-180' : ''}`} />
-              </button>
-              
-              {isDropdownOpen && (
-                <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg z-10 overflow-hidden">
-                  <button
-                    onClick={() => handleAssistantSelect('client')}
-                    className={`w-full flex items-center gap-2 px-3 py-2.5 text-sm hover:bg-gray-50 transition-colors ${
-                      selectedAssistant === 'client' ? 'bg-blue-50 text-blue-700' : 'text-gray-700'
-                    }`}
-                  >
-                    <Bot size={16} className={selectedAssistant === 'client' ? 'text-blue-600' : 'text-gray-500'} />
-                    <span className="font-medium">Client Assistant</span>
-                    {selectedAssistant === 'client' && (
-                      <CheckCircle size={14} className="ml-auto text-blue-600" />
-                    )}
-                  </button>
-                  <button
-                    onClick={() => handleAssistantSelect('manager')}
-                    className={`w-full flex items-center gap-2 px-3 py-2.5 text-sm hover:bg-gray-50 transition-colors ${
-                      selectedAssistant === 'manager' ? 'bg-blue-50 text-blue-700' : 'text-gray-700'
-                    }`}
-                  >
-                    <Briefcase size={16} className={selectedAssistant === 'manager' ? 'text-blue-600' : 'text-gray-500'} />
-                    <span className="font-medium">Project Manager</span>
-                    {selectedAssistant === 'manager' && (
-                      <CheckCircle size={14} className="ml-auto text-blue-600" />
-                    )}
-                  </button>
-                </div>
-              )}
+              {/* Static Header instead of Dropdown */}
+              <div className="w-full flex items-center gap-2 px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm font-medium text-gray-700">
+                <Bot size={16} className="text-blue-600" />
+                <span>Client Assistant</span>
+              </div>
             </div>
           </div>
 
           <div className="flex-1 overflow-hidden">
-            {selectedAssistant === 'client' ? (
-              <AISidebarChat 
+             {/* Always render Client Assistant */}
+             <AISidebarChat 
                 onClose={toggleChat}
                 onActionClick={handleChatAction}
                 className="w-full h-full"
               />
-            ) : (
-              <ProjectManagerSidebar 
-                userId={localStorage.getItem('user_id')}
-                projectId={projectsData[0]?.id}
-                assistantName="Project Manager"
-                assistantAvatar="PM"
-                onClose={toggleChat}
-                className="w-full h-full"
-              />
-            )}
           </div>
         </div>
       )}
 
-     {/* Only show the pulse if FAB is hidden by timeout AND chat is NOT open */}
-{!showFAB && !isChatOpen && (
-  <div className="fixed bottom-12 right-12 z-40 pointer-events-none">
-    <div className="relative w-6 h-6">
-      <div className="absolute inset-0 bg-blue-500 rounded-full animate-ping opacity-75"></div>
-      <div className="absolute inset-0 bg-blue-500 rounded-full animate-pulse opacity-50"></div>
-      <div className="absolute inset-0 m-auto w-3 h-3 bg-blue-600 rounded-full"></div>
-    </div>
-  </div>
-)}
+     {/* Floating Action Button */}
+     {!showFAB && !isChatOpen && (
+       <div className="fixed bottom-12 right-12 z-40 pointer-events-none">
+         <div className="relative w-6 h-6">
+           <div className="absolute inset-0 bg-blue-500 rounded-full animate-ping opacity-75"></div>
+           <div className="absolute inset-0 bg-blue-500 rounded-full animate-pulse opacity-50"></div>
+           <div className="absolute inset-0 m-auto w-3 h-3 bg-blue-600 rounded-full"></div>
+         </div>
+       </div>
+     )}
 
      <button
       onClick={() => setIsChatOpen(!isChatOpen)}
       onMouseEnter={() => setShowFAB(true)}
-      // LOGIC CHANGE: Added "&& !isChatOpen" to the condition below
       className={`fixed bottom-16 right-16 w-14 h-14 bg-blue-600 rounded-full shadow-lg flex items-center justify-center hover:bg-blue-700 transition-all duration-300 z-50 ${
         showFAB && !isChatOpen 
           ? 'opacity-100 translate-y-0' 
@@ -714,9 +653,9 @@ const DynamicDashboard = ({ onViewAllProjects, onSelectProject }) => {
       aria-label="Open chat"
     >
       <Bot className="text-white" size={24} />
-</button>
+    </button>
 
-      {/* Mobile Chat Overlay */}
+      {/* Mobile Chat Overlay - UPDATED: Fixed to Client Assistant */}
       {isChatOpen && (
         <div className="lg:hidden fixed inset-0 bg-black bg-opacity-50 z-50" onClick={() => setIsChatOpen(false)}>
           <div className="absolute right-0 top-0 bottom-0 w-full max-w-sm bg-white flex flex-col" onClick={(e) => e.stopPropagation()}>
@@ -727,7 +666,7 @@ const DynamicDashboard = ({ onViewAllProjects, onSelectProject }) => {
                     <Sparkles className="text-white" size={20} />
                   </div>
                   <div>
-                    <h3 className="font-semibold text-gray-900">{getAssistantName()}</h3>
+                    <h3 className="font-semibold text-gray-900">Client Assistant</h3>
                     <p className="text-xs text-gray-500">
                       {new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })}
                     </p>
@@ -743,23 +682,12 @@ const DynamicDashboard = ({ onViewAllProjects, onSelectProject }) => {
             </div>
 
             <div className="flex-1 overflow-hidden">
-              {selectedAssistant === 'client' ? (
                 <AISidebarChat 
                   assistantName="Client Assistant"
                   userName={firstName}
                   userAvatar={userInitials}
                   onActionClick={handleChatAction}
                 />
-              ) : (
-                <ProjectManagerSidebar 
-                  userId={localStorage.getItem('user_id')}
-                  projectId={projectsData[0]?.id}
-                  assistantName="Project Manager"
-                  assistantAvatar="PM"
-                  onClose={toggleChat}
-                  className="w-full h-full"
-                />
-              )}
             </div>
           </div>
         </div>
