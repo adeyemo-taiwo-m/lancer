@@ -205,11 +205,11 @@ export default function JobsDashboard() {
   };
 
   // Process jobs data
+ // Process jobs data
   const processJobsData = (jobs) => {
-    return jobs.map(jobObj => {
-      const jobKey = Object.keys(jobObj)[0];
-      const job = jobObj[jobKey];
-
+    return jobs.map(job => {
+      // NOTE: We removed the "unwrapping" logic because the API sends the job object directly.
+      
       // Calculate budget
       let budget = 0;
       if (job.employed_worker_info && job.employed_worker_info.length > 0) {
@@ -229,19 +229,31 @@ export default function JobsDashboard() {
         name: `${worker.firstname} ${worker.lastname}`
       }));
 
-      // Calculate progress (mock for now, can be derived from task completion)
-      const progress = job.status === 'completed' ? 100 : 
-                      job.status === 'ongoing' ? 65 : 
-                      job.status === 'pending' ? 10 : 0;
+      // Calculate progress based on tasks if available
+      let progress = 0;
+      if (job.tasks && job.tasks.length > 0) {
+        const completedTasks = job.tasks.filter(t => t.status === 'completed').length;
+        progress = Math.round((completedTasks / job.tasks.length) * 100);
+      } else {
+        // Fallback status-based progress
+        progress = job.status === 'completed' ? 100 : 
+                   job.status === 'active' ? 65 : 
+                   job.status === 'ongoing' ? 65 : 10;
+      }
 
       // Format duration
       const duration = job.duration ? `${job.duration} week${job.duration > 1 ? 's' : ''}` : '1 week';
 
+      // Fix: Map 'job_title' from API to 'title' for frontend
+      const safeTitle = job.job_title || 'Untitled Job';
+
       return {
         id: job.id,
-        title: job.title,
-        company: job.project_name || 'Project',
-        description: job.description || generateJobDescription(job.title),
+        title: safeTitle,
+        // The API JSON doesn't have 'project_name', so we fall back to a generic name
+        company: `Project #${job.project_id}`, 
+        // Map 'metrics' to description, as it seems to contain the brief
+        description: job.metrics || generateJobDescription(safeTitle),
         price: Math.round(budget),
         duration: duration,
         status: formatStatus(job.status),
@@ -254,7 +266,8 @@ export default function JobsDashboard() {
 
   // Helper function to generate description if not available
   const generateJobDescription = (title) => {
-    return `End-to-end management of ${title.toLowerCase()} including planning, execution, and delivery optimization.`;
+    const safeTitle = title || 'this project';
+    return `End-to-end management of ${safeTitle.toLowerCase()} including planning, execution, and delivery optimization.`;
   };
 
   // Format status for display

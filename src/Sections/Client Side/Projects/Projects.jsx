@@ -12,6 +12,10 @@ import {
   Settings,
   MoreVertical
 } from 'lucide-react';
+
+// Import socket (Adjust path if your file structure is different)
+import socket from '../../../Components/socket';
+
 import TeamManagementDashboard from './TeamManagement';
 import TaskManagementComponent from './TaskManagement';
 import AnalyticsComponent from './Analytics';
@@ -25,6 +29,8 @@ const FullProjectDashboard = ({ project = null, onBack = null }) => {
   const [metrics, setMetrics] = useState(null);
   const [metricsLoading, setMetricsLoading] = useState(false);
   const [error, setError] = useState(null);
+  // NEW: Notification State
+  const [notifications, setNotifications] = useState([]);
 
   useEffect(() => {
     if (project) {
@@ -43,58 +49,35 @@ const FullProjectDashboard = ({ project = null, onBack = null }) => {
   };
 
   // Fetch tasks for a specific job
+const calculateTaskCompletion = (project) => {
+    // Check if the 'tasks' array exists in the backend data
+    if (project.tasks && Array.isArray(project.tasks) && project.tasks.length > 0) {
+      const total = project.tasks.length;
 
+      // Filter for completed tasks
+      // Adjust the condition based on your exact backend boolean/string status
+      const completed = project.tasks.filter(task => 
+        task.status === 'completed' || task.is_completed === true || task.completed === true
+      ).length;
 
-  // Calculate task completion from API using parallel requests
-// Projects.jsx - Refactored calculateTaskCompletion (Synchronous)
+      return { completed, total };
+    }
 
-// Function is now synchronous and only accepts the jobs array.
-const calculateTaskCompletion = (jobs) => {
-  if (!jobs || jobs.length === 0) {
+    // Default requirement: If there are no tasks, return 0/0
     return { completed: 0, total: 0 };
-  }
-
-  // LOGIC: Since the provided JSON data structure does not include a 'tasks' array 
-  // inside the job object, we'll use a simple placeholder calculation based on the 
-  // number of jobs to prevent the UI from showing 0/0 for all projects.
-  
-  // Each job is assumed to represent a significant block of work.
-  // We'll simulate 10 total tasks per job, with 5 completed.
-
-  const totalJobs = jobs.length;
-  const totalTasks = totalJobs * 10;
-  
-  // Set a placeholder completion rate (e.g., 50% complete)
-  let completedTasks = totalJobs * 5; 
-
-  // Optional: Add logic to slightly vary completion based on project status
-  const projectStatus = jobs[0].project_id === 1 ? 'ongoing' : 'unknown'; // Basic guess
-  if (projectStatus === 'ongoing') {
-      completedTasks = Math.floor(totalTasks * 0.45); // ~45% for ongoing
-  } else if (projectStatus === 'completed') {
-      completedTasks = totalTasks; 
-  }
-
-  // Ensure completedTasks is not greater than totalTasks
-  completedTasks = Math.min(completedTasks, totalTasks);
-
-  return { completed: completedTasks, total: totalTasks };
-};
+  };
 
   // Calculate and set metrics asynchronously
-  const calculateAndSetMetrics = async (projectData) => {
+const calculateAndSetMetrics = async (projectData) => {
     setMetricsLoading(true);
     
     try {
-      const token = localStorage.getItem('access_jwt');
-      const apiUrl = import.meta.env.VITE_API_URL;
-
-      // Fetch actual task completion from API
-      const taskCompletion = await calculateTaskCompletion(projectData.jobs || [], token, apiUrl);
+      // CHANGED: Pass the full projectData object to the calculator
+      const taskCompletion = calculateTaskCompletion(projectData);
       const totalTasks = taskCompletion.total;
       const completedTasks = taskCompletion.completed;
 
-      // Calculate budget from employed workers
+      // Calculate budget from employed workers (Kept existing logic)
       let totalBudget = 0;
       if (projectData.jobs) {
         projectData.jobs.forEach(job => {
@@ -109,7 +92,7 @@ const calculateTaskCompletion = (jobs) => {
         });
       }
 
-      // Get team members - only employed workers, not potential hires
+      // Get team members (Kept existing logic)
       const teamMembers = [];
       projectData.jobs?.forEach(job => {
         job.employed_worker_info?.forEach(worker => {

@@ -1,25 +1,6 @@
-import { useEffect, useRef, useCallback } from 'react';
+import { useEffect, useRef, useCallback, useState } from 'react';
 import { SocketMessageHandler } from '../utils/chat/socketMessenger';
-import { StatusManager } from '../utils/chat/statusManager';
 
-/**
- * Custom hook for managing chat socket connections and message handling
- * Works with any chat type (client_assistant, project_manager, etc.)
- * 
- * @param {Object} socket - Socket.io instance
- * @param {Object} config - Configuration object
- * @param {string} config.currentUserId - Current user's ID
- * @param {string} config.recipientId - Recipient ID (e.g., 'client_assistant', 'project_manager_123')
- * @param {string} config.chatType - Chat type ('client_assistant', 'project_manager', etc.)
- * @param {string} config.assistantName - Display name for assistant
- * @param {string} config.userName - Display name for current user
- * @param {Function} config.onMessage - Callback when message received
- * @param {Function} config.onStatusUpdate - Callback when status updates
- * @param {Function} config.onError - Callback when error occurs
- * @param {Function} config.onConnected - Callback when socket connects
- * @param {Function} config.onDisconnected - Callback when socket disconnects
- * @param {Object} config.additionalData - Additional data to include in messages (e.g., projectId)
- */
 export const useChatSocket = (socket, {
   currentUserId,
   recipientId,
@@ -34,29 +15,27 @@ export const useChatSocket = (socket, {
   additionalData = {}
 }) => {
   const handlerRef = useRef(null);
+  
+  // STATE 1: Is the handler class initialized?
+  const [isHandlerReady, setIsHandlerReady] = useState(false);
+  
+  // STATE 2: Is the socket actually connected? (Crucial for UI updates)
+  const [isConnected, setIsConnected] = useState(socket?.connected || false);
+
   const onMessageRef = useRef(onMessage);
   const onStatusUpdateRef = useRef(onStatusUpdate);
   const onErrorRef = useRef(onError);
 
-  // Keep refs updated to avoid stale closures
+  // Keep refs updated
   useEffect(() => {
     onMessageRef.current = onMessage;
     onStatusUpdateRef.current = onStatusUpdate;
     onErrorRef.current = onError;
   }, [onMessage, onStatusUpdate, onError]);
 
-  // Initialize handler
+  // 1. Initialize handler
   useEffect(() => {
-    if (!currentUserId || !recipientId) {
-      console.warn('useChatSocket: missing currentUserId or recipientId');
-      return;
-    }
-
-    console.log(`🔧 Initializing chat handler for ${chatType}:`, {
-      currentUserId,
-      recipientId,
-      chatType
-    });
+    if (!currentUserId || !recipientId) return;
 
     handlerRef.current = new SocketMessageHandler(
       currentUserId,
@@ -66,71 +45,55 @@ export const useChatSocket = (socket, {
       chatType
     );
 
-    // Register callbacks
-    if (onMessage) {
-      handlerRef.current.onMessage((msg) => onMessageRef.current?.(msg));
-    }
-    if (onStatusUpdate) {
-      handlerRef.current.onStatus((status) => onStatusUpdateRef.current?.(status));
-    }
-    if (onError) {
-      handlerRef.current.onError((error) => onErrorRef.current?.(error));
-    }
+    if (onMessage) handlerRef.current.onMessage((msg) => onMessageRef.current?.(msg));
+    if (onStatusUpdate) handlerRef.current.onStatus((status) => onStatusUpdateRef.current?.(status));
+    if (onError) handlerRef.current.onError((error) => onErrorRef.current?.(error));
+
+    setIsHandlerReady(true);
 
     return () => {
-      console.log(`🧹 Cleaning up chat handler for ${chatType}`);
       handlerRef.current = null;
+      setIsHandlerReady(false);
     };
   }, [currentUserId, recipientId, chatType, assistantName, userName]);
 
-  // Setup socket listeners
+  // 2. Setup socket listeners
   useEffect(() => {
-    if (!socket || !handlerRef.current) {
-      console.warn('useChatSocket: socket or handler not ready');
-      return;
-    }
-
-    // Check if socket is actually connected
-    if (!socket.connected) {
-      console.warn(`useChatSocket: socket not connected yet for ${chatType}`);
-    }
-
-    console.log(`🔌 Setting up socket listeners for ${chatType}`);
+    if (!socket || !isHandlerReady || !handlerRef.current) return;
 
     const handleConnect = () => {
       console.log(`✅ Socket connected for ${chatType}`);
+      setIsConnected(true); // Force React to re-render
       onConnected?.();
     };
 
     const handleDisconnect = () => {
       console.log(`❌ Socket disconnected for ${chatType}`);
+      setIsConnected(false); // Force React to re-render
       onDisconnected?.();
     };
 
     const handleConnectError = (error) => {
-      console.error(`❌ Socket connection error for ${chatType}:`, error);
-      onError?.('Connection error. Please try refreshing the page.');
+      console.error(`❌ Connection error:`, error);
+      setIsConnected(false);
+      onError?.('Connection error. Please try refreshing.');
     };
 
     const handleNewMessage = (data, callback) => {
-      console.log(`📨 New message for ${chatType}:`, data);
       handlerRef.current?.handleNewMessage(data);
       if (callback) callback();
     };
 
     const handleStatusUpdate = (data, callback) => {
-      console.log(`📊 Status update for ${chatType}:`, data);
       handlerRef.current?.handleStatusUpdate(data);
       if (callback) callback();
     };
 
     const handleControlInstruction = (data, callback) => {
-      console.log(`🎮 Control instruction for ${chatType}:`, data);
       handlerRef.current?.handleControlInstruction(data);
       if (callback) callback();
     };
 
-    // Register socket listeners
     socket.on('connect', handleConnect);
     socket.on('disconnect', handleDisconnect);
     socket.on('connect_error', handleConnectError);
@@ -138,14 +101,13 @@ export const useChatSocket = (socket, {
     socket.on('status_update', handleStatusUpdate);
     socket.on('control_instruction', handleControlInstruction);
 
-    // If socket is already connected, trigger onConnected immediately
+    // CRITICAL: Sync state immediately on mount if already connected
     if (socket.connected) {
-      console.log(`✅ Socket already connected for ${chatType}`);
-      onConnected?.();
+      setIsConnected(true);
+      onConnected?.(); // Ensure component knows we are ready
     }
 
     return () => {
-      console.log(`🧹 Removing socket listeners for ${chatType}`);
       socket.off('connect', handleConnect);
       socket.off('disconnect', handleDisconnect);
       socket.off('connect_error', handleConnectError);
@@ -153,53 +115,28 @@ export const useChatSocket = (socket, {
       socket.off('status_update', handleStatusUpdate);
       socket.off('control_instruction', handleControlInstruction);
     };
-  }, [socket, chatType, onConnected, onDisconnected, onError]);
+  }, [socket, isHandlerReady, chatType, onConnected, onDisconnected, onError]);
 
   // Send message function
   const sendMessage = useCallback((content, customRecipientId = null) => {
-    if (!socket || !currentUserId) {
-      console.error('Cannot send message: socket or userId not available');
-      return;
-    }
+    if (!socket || !currentUserId) return;
 
     const targetRecipientId = customRecipientId || recipientId;
-
     const messagePayload = {
       message_content: content,
       own_id: parseInt(currentUserId),
       recipient_id: targetRecipientId,
       chat_type: chatType,
-      ...additionalData // Include any additional data (e.g., project_id)
+      ...additionalData
     };
 
-    console.log('📤 Sending message:', messagePayload);
-
-    socket.emit('send_message', messagePayload, (ack) => {
-      console.log('✅ Message acknowledged:', ack);
-    });
+    socket.emit('send_message', messagePayload);
   }, [socket, currentUserId, recipientId, chatType, additionalData]);
-
-  // Send file function
-  const sendFile = useCallback(async (file, metadata = {}) => {
-    if (!socket || !currentUserId || !recipientId) {
-      throw new Error('Cannot send file: missing socket, userId, or recipientId');
-    }
-
-    console.log('📤 Sending file:', file.name);
-
-    // This would typically use your sendFileToUser utility
-    // For now, return a promise that resolves when file is sent
-    return new Promise((resolve, reject) => {
-      // Your file upload logic here
-      // Example: sendFileToUser(recipientId, file, [chatType], { chat_type: chatType, ...metadata })
-      resolve({ success: true });
-    });
-  }, [socket, currentUserId, recipientId, chatType]);
 
   return {
     sendMessage,
-    sendFile,
     handler: handlerRef.current,
-    isReady: !!handlerRef.current
+    // Now this relies on REACTIVE state, not just the object property
+    isReady: isHandlerReady && isConnected 
   };
 };

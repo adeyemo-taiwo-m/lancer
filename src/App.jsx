@@ -1,14 +1,14 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import { useSelector, useDispatch } from 'react-redux';
 import { HelmetProvider } from 'react-helmet-async';
 import { setAuthData } from './store/userSlice';
-// import { initializeSocket, disconnectSocket, getConnectionStatus, isSocketConnected, isSocketConnecting } from './Components/socket';
+import { initializeSocket, disconnectSocket, getConnectionStatus, isSocketConnected, isSocketConnecting } from './Components/socket';
 import Signup from './Components/New users/Signup';
 import Signin from './Components/Platform Users/signin';
 import Landhome from './Components/Landing Page/home';
 import Setup from './Pages/Setup/Setup';
-import Interview from './Pages/Interview/Interview';
+
+
 import DashboardCl from './Pages/DashboardClient/DashboardCL';
 import DashboardFr from './Pages/DashboardLancer/DashboardFr';
 import LancerTaskPage from './Pages/TaskPage/Taskpage';
@@ -257,21 +257,18 @@ const App = () => {
     return (
         <HelmetProvider>
             <Router> 
-                <div>    
+                <Suspense fallback={<PageLoader />}>
                     <Routes>
+                        {/* --- PUBLIC ROUTES --- */}
                         <Route path="/" element={<Landhome />} /> 
                         <Route path="/signup" element={<Signup />} />
                         <Route path="/login" element={<Signin />} />
+                        
+                        {/* Auth-Only Route (Profile Setup) */}
                         <Route path="/profile_setup" element={<Setup/>} />
                         <Route path="/interview" element={<Interview/>}/>
                         <Route path="/task" element={<LancerTaskPage/>}/>
-                        <Route path="/client-dashboard" element={<DashboardCl/>}>
-                            <Route index element={<DynamicDashboard/>}></Route>
-                            <Route path="/client-dashboard/projects" element={<ProjectDashboard />} />
-                            <Route path="/client-dashboard/messages" element={<MessageView />} />
-                            <Route path="/client-dashboard/settings" element={<GeneralSettings />} />
-                        </Route >
-                        
+                        <Route path="/client-dashboard" element={<DashboardCl/>}/>
                         <Route path="/job-interview" element={<Interviewee />} />
                         <Route path="/client-assistant" element={<ClientAssistant />} />
                         <Route path="/assistant-modal" element={<AssistantModal />} />
@@ -281,7 +278,7 @@ const App = () => {
 
                         <Route path="*" element={<Navigate to="/" replace />} />
                     </Routes>
-                </div>
+                </Suspense>
             </Router>
         </HelmetProvider>
     );
