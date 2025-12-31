@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
+import axios from 'axios'; // 1. Import Axios
 import { useSelector } from 'react-redux';
-import { Outlet, NavLink, useLocation, useNavigate } from 'react-router-dom'; // ✅ Router Hooks
+import { Outlet, NavLink, useLocation, useNavigate } from 'react-router-dom'; 
 import { 
     Sidebar, Bell, User, Settings, ChevronDown, X, 
     LucideMessageSquareText, Briefcase, LayoutDashboard, Menu, Bot 
@@ -44,23 +45,22 @@ const DashboardCl = () => {
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, [isProfileMenuOpen]);
 
-    // --- FETCH DATA ---
+    // --- FETCH DATA (UPDATED TO AXIOS) ---
     const fetchProfileData = async () => {
         try {
             setIsLoadingProfile(true);
             const token = localStorage.getItem('access_jwt') || localStorage.getItem('access_token');
             const API_URL = import.meta.env.VITE_API_URL;
             
-            const response = await fetch(`${API_URL}/api/profile`, {
-                method: 'GET',
+            // AXIOS CHANGE: Use axios.get
+            const response = await axios.get(`${API_URL}/api/profile`, {
                 headers: {
-                    'Content-Type': 'application/json',
                     'Authorization': `Bearer ${token}`,
                 },
             });
 
-            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
-            const data = await response.json();
+            // Data is directly in response.data
+            const data = response.data;
             
             if (Array.isArray(data) && data.length > 0 && data[0].well_received) {
                 setProfileData(data[0].profile_data);
@@ -146,7 +146,7 @@ const DashboardCl = () => {
                         </button>
                     )}
                     {/* Navigate to Root Dashboard */}
-                    <button onClick={() => navigate('/client-dashboard')} className="w-full text-left focus:outline-none hover:opacity-80 transition-opacity">
+                    <button onClick={() => navigate('/')} className="w-full text-left focus:outline-none hover:opacity-80 transition-opacity">
                         <img src={SideLogo} className='h-14 w-full object-contain' alt="Lancer-logo" />
                     </button>
                 </div>

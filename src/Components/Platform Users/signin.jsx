@@ -8,8 +8,9 @@ import useAuthService from '../auth';
 import SignupImage from '../../assets/Images/493b666c2098471b92173f16e306301b4206aacd.gif';
 
 /**
- * Helper to clean the role string coming from the backend.
- * Converts "['client']" -> "client"
+ Helper to clean the role string coming from the backend.
+ Converts "['client']" -> "client"
+ 
  */
 const parseUserRole = (rawRole) => {
   if (!rawRole) return null;
@@ -54,13 +55,6 @@ const Signin = () => {
   ];
 
   // Auto-swipe effect
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setCurrentSlide((prev) => (prev + 1) % carouselSlides.length);
-    }, 3000); // Change slide every 3 seconds
-
-    return () => clearInterval(interval);
-  }, [carouselSlides.length]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -419,20 +413,6 @@ const Signin = () => {
                   <p className='text-sm text-center leading-5'>
                     {slide.description}
                   </p>
-
-                  {/* Carousel Dots */}
-                  <div className='flex justify-center gap-2 mt-4'>
-                    {carouselSlides.map((_, dotIndex) => (
-                      <button
-                        key={dotIndex}
-                        onClick={() => setCurrentSlide(dotIndex)}
-                        className={`w-2 h-2 rounded-full transition-all duration-300 cursor-pointer hover:bg-white ${dotIndex === currentSlide ? 'bg-white w-6' : 'bg-white/50'
-                          }`}
-                        aria-label={`Go to slide ${dotIndex + 1}`}
-                        type="button"
-                      />
-                    ))}
-                  </div>
                 </div>
               </div>
             ))}

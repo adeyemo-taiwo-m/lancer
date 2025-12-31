@@ -22,6 +22,7 @@ const ClientSettings = lazy(() => import('./Sections/Client Side/Settings/Genera
 
 // Freelancer Side Views
 const FreelancerHome = lazy(() => import('./Sections/Freelancer Side/DashboardView/DashboardView'));
+const FreelancerMainController = lazy(() => import('./Sections/Freelancer Side/DashboardView/Daashboardmain'));
 const FreelancerJobs = lazy(() => import('./Sections/Jobs/JobDahboard'));
 const FreelancerMessages = lazy(() => import('./Sections/ChatSpace/ConversationList')); 
 const FreelancerSettings = lazy(() => import('./Sections/Profile Settings/Prosettings'));
@@ -71,6 +72,9 @@ const App = () => {
 
                             {/* FREELANCER DASHBOARD (Nested Routes) */}
                             <Route path="/freelancer-dashboard" element={<DashboardFr />}>
+                            <Route index element={<FreelancerMainController />} />
+                                <Route path="jobs" element={<FreelancerMainController />} />
+                                <Route path="notifications" element={<FreelancerMainController />} />
                                 <Route index element={<FreelancerHome />} />
                                 <Route path="jobs" element={<FreelancerJobs />} />
                                 <Route path="messages" element={<FreelancerMessages />} />

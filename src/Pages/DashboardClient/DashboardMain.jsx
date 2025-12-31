@@ -3,26 +3,23 @@ import { ArrowLeft } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom'; 
 
 // --- IMPORTS ---
+// Ensure these match your actual file paths
 import DynamicDashboard from './ProjectReport'; 
-import ProjectDashboard from '../../Sections/Client Side/Projects/ProjectDashboard';
-import FullProjectDashboard from '../../Sections/Client Side/Projects/Projects';
-import Notifications from '../../Pages/Notifications/Notifications'; 
+import JobsDashboard from '../../Sections/Client Side/Projects/ProjectDashboard'; // The List View (File 2)
+import FullJobsDashboard from '../../Sections/Client Side/Projects/Projects'; // The Full Dashboard (File 3)
+import Notifications from '../Notifications/Notifications'; 
 
 const DashboardMain = () => {
   const [viewMode, setViewMode] = useState('overview');
   const [selectedProject, setSelectedProject] = useState(null);
-  
-  // NEW: Keeps track of where we came from ('overview' or 'list')
   const [originView, setOriginView] = useState('overview');
 
   const location = useLocation();
   const navigate = useNavigate();
 
-  // --- 1. SYNC STATE WITH URL ---
+  // --- SYNC STATE WITH URL ---
   useEffect(() => {
     const path = location.pathname;
-    
-    // Logic to set the initial view based on URL
     if (path.endsWith('/projects')) {
       setViewMode('list');
       setSelectedProject(null);
@@ -30,13 +27,15 @@ const DashboardMain = () => {
       setViewMode('notifications');
       setSelectedProject(null);
     } else {
-      setViewMode('overview');
-      setSelectedProject(null);
+      // Only reset to overview if we aren't currently viewing details
+      if(viewMode !== 'detail') {
+          setViewMode('overview');
+          setSelectedProject(null);
+      }
     }
   }, [location.pathname]);
 
   // --- NAVIGATION ACTIONS ---
-
   const handleViewAllProjects = () => {
     navigate('projects', { state: { fromOverview: true } }); 
   };
@@ -45,33 +44,23 @@ const DashboardMain = () => {
     navigate('notifications', { state: { fromOverview: true } });
   };
 
-  // --- 2. MODIFIED: CAPTURE THE SOURCE ---
+  // --- CRITICAL: This switches the view to the Full Dashboard ---
   const handleSelectProject = (project) => {
-    // Before we switch to detail, remember where we are right now!
-    // If viewMode is 'overview', we will return to overview.
-    // If viewMode is 'list', we will return to list.
     setOriginView(viewMode); 
-
     setSelectedProject(project);
-    setViewMode('detail');
+    setViewMode('detail'); // This triggers the FullJobsDashboard render
   };
 
-  // --- 3. MODIFIED: BACK BUTTON LOGIC ---
   const handleBack = () => {
     if (viewMode === 'detail') {
-      // LOGIC: Check where we came from
       if (originView === 'overview') {
-        // Direct return to Dashboard without changing URL
         setViewMode('overview');
         setSelectedProject(null);
       } else {
-        // Return to List View
         setViewMode('list');
         setSelectedProject(null);
       }
-    } 
-    // Handle backing out of the List/Notification views
-    else if (viewMode === 'list' || viewMode === 'notifications') {
+    } else if (viewMode === 'list' || viewMode === 'notifications') {
       if (location.state?.fromOverview) {
         navigate('/client-dashboard');
       }
@@ -80,7 +69,6 @@ const DashboardMain = () => {
 
   return (
     <div className="w-full h-full">
-      
       {/* 1. OVERVIEW VIEW */}
       {viewMode === 'overview' && (
         <DynamicDashboard 
@@ -92,7 +80,8 @@ const DashboardMain = () => {
 
       {/* 2. LIST VIEW */}
       {viewMode === 'list' && (
-        <ProjectDashboard 
+        <JobsDashboard 
+          // Pass the parent's handler down to the list
           onSelectProject={handleSelectProject}
           onBack={location.state?.fromOverview ? handleBack : undefined} 
         />
@@ -103,10 +92,7 @@ const DashboardMain = () => {
         <div className="w-full h-full flex flex-col bg-gray-50">
            {location.state?.fromOverview && (
              <div className="px-6 pt-6 pb-2 flex-shrink-0">
-               <button 
-                 onClick={handleBack} 
-                 className="flex items-center gap-2 text-gray-500 hover:text-gray-900 transition-colors"
-               >
+               <button onClick={handleBack} className="flex items-center gap-2 text-gray-500 hover:text-gray-900 transition-colors">
                   <ArrowLeft size={20} />
                   <span className="text-sm font-medium">Back to Dashboard</span>
                </button>
@@ -118,9 +104,9 @@ const DashboardMain = () => {
         </div>
       )}
 
-      {/* 4. DETAIL VIEW */}
+      {/* 4. DETAIL VIEW (The Full Dashboard) */}
       {viewMode === 'detail' && selectedProject && (
-        <FullProjectDashboard 
+        <FullJobsDashboard 
           project={selectedProject} 
           onBack={handleBack} 
         />
