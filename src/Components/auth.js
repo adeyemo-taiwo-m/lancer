@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 import { useDispatch } from 'react-redux';
-import { clearAuthData, setAuthData } from '../store/userSlice';
+import { clearAuthData, setAuthData } from '../store/slices/userSlice';
 
 const useAuthService = () => {
   const navigate = useNavigate();

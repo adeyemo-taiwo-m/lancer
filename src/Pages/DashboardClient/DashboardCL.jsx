@@ -66,10 +66,9 @@ const DashboardCl = () => {
     }
   };
 
-  // Fetch profile data on mount
-  useEffect(() => {
-    fetchProfileData();
-  }, []);
+    useEffect(() => {
+        fetchProfileData();
+    }, []);
 
   const fullName = (profileData?.firstname && profileData?.lastName) ? `${profileData?.firstName} ${profileData?.lastName}` : 'User';
   const getInitials = (userName) => {
@@ -219,39 +218,30 @@ const DashboardCl = () => {
         </div>
       </aside>
 
-      {/* Main content area */}
-      <div className="flex-1 flex flex-col overflow-hidden">
-        {/* Top Navigation bar */}
-        <nav className="w-full py-3 px-4 flex justify-between items-center border-b border-gray-200 relative z-50 flex-shrink-0 bg-white">
-          {/* Left side - Hamburger and Search */}
-          <div className="flex items-center gap-3 flex-1">
-            <button 
-              onClick={toggleSidebar} 
-              className="p-2 hover:bg-gray-50 text-gray-600 rounded-lg transition-colors"
-              aria-label="Toggle sidebar"
-            >
-              <Menu size={20} />
-            </button>
-            
-            {/* Search input */}
-            <div className="relative max-w-md w-full">
-              <input 
-                type="text" 
-                placeholder="Search" 
-                className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              />
-              <svg 
-                className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" 
-                width="16" 
-                height="16" 
-                fill="none" 
-                stroke="currentColor" 
-                viewBox="0 0 24 24"
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-              </svg>
-            </div>
-          </div>
+            {/* --- MAIN CONTENT AREA --- */}
+            <div className="flex-1 flex flex-col overflow-hidden">
+                
+                {/* Top Navbar */}
+                <nav className="w-full py-3 px-4 flex justify-between items-center border-b border-gray-200 relative z-50 flex-shrink-0 bg-white">
+                    <div className="flex items-center gap-3 flex-1">
+                        <button 
+                            onClick={() => setIsSidebarOpen(!isSidebarOpen)} 
+                            className="p-2 hover:bg-gray-50 text-gray-600 rounded-lg transition-colors"
+                        >
+                            <Menu size={20} />
+                        </button>
+                        
+                        <div className="relative max-w-md w-full">
+                            <input 
+                                type="text" 
+                                placeholder="Search" 
+                                className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            />
+                            <svg className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                            </svg>
+                        </div>
+                    </div>
 
           {/* Right side - Notifications and Profile */}
           <div className="flex items-center gap-3">
@@ -301,14 +291,8 @@ const DashboardCl = () => {
                   </p>
                 </div>
 
-                {/* Chevron with Rotation Logic */}
-                <ChevronDown 
-                  size={16} 
-                  className={`text-gray-400 flex-shrink-0 transition-transform duration-200 ${
-                    isProfileMenuOpen ? 'rotate-180 text-blue-600' : ''
-                  }`} 
-                />
-              </button>
+                                <ChevronDown size={16} className={`text-gray-400 flex-shrink-0 transition-transform duration-200 ${isProfileMenuOpen ? 'rotate-180 text-blue-600' : ''}`} />
+                            </button>
 
               {/* THE DROPDOWN MENU */}
               {isProfileMenuOpen && (
@@ -352,4 +336,4 @@ const DashboardCl = () => {
   )
 }
 
-export default DashboardCl
+export default DashboardCl;

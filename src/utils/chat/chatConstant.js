@@ -1,13 +1,13 @@
 
 
-const CHAT_TYPES = {
+export const CHAT_TYPES = {
   CLIENT_ASSISTANT: 'client_assistant',
   PROJECT_MANAGER: 'project_manager',
   SUPPORT: 'support',
   GENERAL: 'general'
 };
 
-const ASSISTANT_IDS = {
+export const ASSISTANT_IDS = {
   CLIENT_ASSISTANT: 'client_assistant',
   PROJECT_MANAGER: 'project_manager',
   SUPPORT: 'support_assistant',
@@ -70,8 +70,11 @@ export const ASSISTANT_NAMES = {
   [CHAT_TYPES.GENERAL]: 'General Assistant'
 };
 
+export const ASSISTANT_ID = ASSISTANT_IDS.CLIENT_ASSISTANT;
+
 /**
  * Get assistant name for chat type
+ * 
  */
 export const getAssistantName = (chatType) => {
   return ASSISTANT_NAMES[chatType] || 'Assistant';

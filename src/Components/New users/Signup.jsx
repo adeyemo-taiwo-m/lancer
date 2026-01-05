@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import axios from 'axios'; // 1. Import Axios
 import { Mail, Lock, User, AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import SignupImage from '../../assets/Images/493b666c2098471b92173f16e306301b4206aacd.gif'
@@ -27,25 +28,25 @@ const Signup = () => {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
    // Carousel state and data
-    const [currentSlide, setCurrentSlide] = useState(0);
-    
-    const carouselSlides = [
-      {
-        image: SignupImage,
-        title: "Join Lancer - Streamline Your Business Today!",
-        description: "Sign up to use our AI-powered tools and agent to grow your business and people grow theirs. Get started today!"
-      }
-    ];
-  
-    // Auto-swipe effect
-    useEffect(() => {
-      const interval = setInterval(() => {
-        setCurrentSlide((prev) => (prev + 1) % carouselSlides.length);
-      }, 3000); // Change slide every 3 seconds
-  
-      return () => clearInterval(interval);
-    }, [carouselSlides.length]);
-  
+   const [currentSlide, setCurrentSlide] = useState(0);
+   
+   const carouselSlides = [
+     {
+       image: SignupImage,
+       title: "Join Lancer - Streamline Your Business Today!",
+       description: "Sign up to use our AI-powered tools and agent to grow your business and people grow theirs. Get started today!"
+     }
+   ];
+ 
+   // Auto-swipe effect
+   useEffect(() => {
+     const interval = setInterval(() => {
+       setCurrentSlide((prev) => (prev + 1) % carouselSlides.length);
+     }, 3000); // Change slide every 3 seconds
+ 
+     return () => clearInterval(interval);
+   }, [carouselSlides.length]);
+ 
 
   // Update role if preselectedRole changes (in case user navigates back and forth)
   useEffect(() => {
@@ -103,20 +104,22 @@ const Signup = () => {
     return newErrors;
   };
 
+  // ---------------------------------------------------------
+  // UPDATED HANDLESUBMIT WITH AXIOS
+  // ---------------------------------------------------------
   const handleSubmit = async (e) => {
     e.preventDefault();
     setApiError('');
   
-  // CHECK ADMIN PASSWORD FIRST, before any other validation
-  if (formData.password !== ADMIN_SECRET) {
-    setErrors({
-      password: "Contact Admin for access"
-    });
-    return; // Stop form submission if the user does not use lancer_00
-  }
+    // CHECK ADMIN PASSWORD FIRST
+    if (formData.password !== ADMIN_SECRET) {
+      setErrors({
+        password: "Contact Admin for access"
+      });
+      return; 
+    }
   
-  ///Checker Ends
-   const validationErrors = validate();
+    const validationErrors = validate();
 
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
@@ -127,37 +130,20 @@ const Signup = () => {
 
     try {
       const API_URL = import.meta.env.VITE_API_URL;
-      const response = await fetch(`${API_URL}/api/signup`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          email: formData.email,
-          password: formData.password,
-          role: formData.role
-        })
+      
+      // AXIOS CHANGE: Post directly, no JSON.stringify, no headers needed
+      const response = await axios.post(`${API_URL}/api/signup`, {
+        email: formData.email,
+        password: formData.password,
+        role: formData.role
       });
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        if (response.status === 400 && data.culprit && data.error_message) {
-          if (data.culprit === 'email') {
-            setErrors({ email: data.error_message });
-          } else {
-            setApiError(data.error_message);
-          }
-        } else {
-          setApiError(data.error_message || 'Signup failed. Please try again.');
-        }
-        return;
-      }
+      // AXIOS CHANGE: Data is found directly in response.data
+      const data = response.data;
 
       if (data.well_received && data.access_jwt && data.refresh_jwt) {
         console.log('Signup successful:', data);
 
-        // Store tokens and role using formData.role instead of data.role
         try {
           localStorage.setItem('access_token', data.access_jwt);
           localStorage.setItem('refresh_token', data.refresh_jwt);
@@ -180,10 +166,27 @@ const Signup = () => {
       }
 
     } catch (error) {
-      console.error('Network or unexpected error during signup:', error);
-      if (error.name === 'TypeError' && error.message.includes('fetch')) {
+      console.error('Signup error:', error);
+
+      // AXIOS CHANGE: Error handling moved here because Axios throws on 4xx/5xx
+      if (error.response) {
+        // The server responded with a status code other than 2xx
+        const { status, data } = error.response;
+
+        if (status === 400 && data.culprit && data.error_message) {
+          if (data.culprit === 'email') {
+            setErrors({ email: data.error_message });
+          } else {
+            setApiError(data.error_message);
+          }
+        } else {
+          setApiError(data.error_message || 'Signup failed. Please try again.');
+        }
+      } else if (error.request) {
+        // The request was made but no response was received (Network Error)
         setApiError('Unable to connect to server. Please check your internet connection.');
       } else {
+        // Something happened in setting up the request
         setApiError('An unexpected error occurred. Please try again.');
       }
     } finally {
