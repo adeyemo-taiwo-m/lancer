@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { MessageCircle, User } from 'lucide-react';
-import socket from '../../Components/socket'; // Adjust path to your socket
+import {socket} from '../../Components/socket'; // Adjust path to your socket
 
 const MessageList = ({ onOpenChat }) => {
   const [conversations, setConversations] = useState([]);

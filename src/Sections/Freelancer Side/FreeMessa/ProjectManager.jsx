@@ -1,11 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Send, Settings, MessageSquare } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import socket, { 
+import  { 
   isSocketConnected, 
-  joinRoom, 
   getConnectionStatus, 
-  getAPIUrl 
+  API_URL,
+  socket,
+  onsocketeConnection,
+  onsocketDisonnection,
+  onsocketConnectionError
 } from '../../../Components/socket';
 import TextareaAutosize from 'react-textarea-autosize';
 
@@ -46,8 +49,8 @@ const JobsProjectManagerChat = ({
   const fetchJobs = async () => {
     try {
       const token = localStorage.getItem('access_jwt');
-      const API_URL = getAPIUrl();
-      const response = await fetch(`${API_URL}/api/jobs`, {
+      const Base_api = API_URL ;
+      const response = await fetch(`${Base_api}/api/jobs`, {
         headers: {
           Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json',
@@ -85,15 +88,15 @@ const JobsProjectManagerChat = ({
       setIsLoadingQuestion(true);
       setStatusMessage('Initializing chat...');
       const API_URL = getAPIUrl();
-      if (!API_URL) throw new Error('API URL not configured.');
+      // if (!API_URL) throw new Error('API URL not configured.');
 
-      const userId = own_id || localStorage.getItem('user_id') || 'temp_user';
+      const userId = own_id || 'temp_user';
       const queryParams = new URLSearchParams({
         chat_type: chat_type,
         own_id: userId,
         recipient_id: dynamicRecipientId
       });
-
+       // Interceptor will handle this here.
       const headers = { 'Content-Type': 'application/json' };
       const authToken = localStorage.getItem('access_jwt') || localStorage.getItem('access_token');
       if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
@@ -130,7 +133,7 @@ const JobsProjectManagerChat = ({
       
       // Join the project manager chat room using the centralized socket
       const userId_int = parseInt(userId);
-      joinRoom(dynamicRecipientId, userId_int);
+      // joinRoom(dynamicRecipientId, userId_int);
       
       setIsLoadingQuestion(false);
       setStatusMessage('');
@@ -174,14 +177,14 @@ const JobsProjectManagerChat = ({
     setIsConnected(socket.connected);
 
     // Listen for socket connection events
-    const handleConnect = () => {
-      setIsConnected(true);
-      setSocketError(''); // Clear any connection errors
+    const handleConnection = (connectionStatus) => {
+      setIsConnected(connectionStatus);
+      // setSocketError(''); // Clear any connection errors
     };
 
-    const handleDisconnect = () => {
-      setIsConnected(false);
-    };
+    // const handleDisconnect = () => {
+    //   setIsConnected(false);
+    // };
 
     const handleConnectError = (error) => {
       setIsConnected(false);
@@ -189,26 +192,31 @@ const JobsProjectManagerChat = ({
     };
 
     // Add event listeners
-    socket.on('connect', handleConnect);
-    socket.on('disconnect', handleDisconnect);
-    socket.on('connect_error', handleConnectError);
+    onsocketeConnection(handleConnection(true));
+    onsocketDisonnection(handleConnection(false));
+    onsocketConnectionError(handleConnectError);
+    // socket.on('connect', handleConnect);
+    // socket.on('disconnect', handleDisconnect);
+    // socket.on('connect_error', handleConnectError);
 
     // Cleanup function
     return () => {
-      socket.off('connect', handleConnect);
-      socket.off('disconnect', handleDisconnect);
-      socket.off('connect_error', handleConnectError);
+      socket.off('connect');
+      socket.off('disconnect');
+      socket.off('connect_error');
     };
   }, []);
 
   useEffect(() => {
-    const init = async () => {
-      if (checkAuthentication()) {
-        await fetchJobs();
-        setupSocketListeners();
-      }
-    };
-    init();
+    fetchJobs();
+    setupSocketListeners();
+    // const init = async () => {
+    //   if (checkAuthentication()) {
+    //     await fetchJobs();
+    //     setupSocketListeners();
+    //   }
+    // };
+    // init();
     return () => {
       cleanupSocketListeners();
     };
@@ -228,33 +236,35 @@ const JobsProjectManagerChat = ({
     }, delay);
   };
 
-  const checkAuthentication = () => {
-    const token = localStorage.getItem('access_jwt') || localStorage.getItem('access_token');
-    const userId = localStorage.getItem('user_id');
-    const userRole = localStorage.getItem('userRole');
-    if (!userId && !userRole) {
-      handleAuthError('Please complete the signup process first.', '/signup');
-      return false;
-    }
-    if (!token && userRole) {
-      const fromProfileSetup = location.state?.fromProfileSetup;
-      if (!fromProfileSetup) {
-        handleAuthError('Please complete your profile setup first.', '/profile_setup', { state: { role: userRole } });
-        return false;
-      }
-    }
-    if (!userId && userRole) {
-      handleAuthError('Session data incomplete. Please sign in again.', '/signin');
-      return false;
-    }
-    setIsLoadingAuth(false);
-    return true;
-  };
+
+  //This shoud be handled with interceptor, so there will be a general interceptor that will check this 
+  // const checkAuthentication = () => {
+  //   const token = localStorage.getItem('access_jwt') || localStorage.getItem('access_token');
+  //   const userId = localStorage.getItem('user_id');
+  //   const userRole = localStorage.getItem('userRole');
+  //   if (!userId && !userRole) {
+  //     handleAuthError('Please complete the signup process first.', '/signup');
+  //     return false;
+  //   }
+  //   if (!token && userRole) {
+  //     const fromProfileSetup = location.state?.fromProfileSetup;
+  //     if (!fromProfileSetup) {
+  //       handleAuthError('Please complete your profile setup first.', '/profile_setup', { state: { role: userRole } });
+  //       return false;
+  //     }
+  //   }
+  //   if (!userId && userRole) {
+  //     handleAuthError('Session data incomplete. Please sign in again.', '/signin');
+  //     return false;
+  //   }
+  //   setIsLoadingAuth(false);
+  //   return true;
+  // };
 
   // Updated socket listeners using the centralized socket
   const setupSocketListeners = () => {
     socket.on('new_message', (data, callback) => {
-      const userId = own_id || localStorage.getItem('user_id');
+      const userId = own_id ;
       const messageFilter = createProjectManagerMessageFilter(userId, dynamicRecipientId);
       if (!messageFilter(data)) {
         console.log('Message filtered out - not for this chat:', data);

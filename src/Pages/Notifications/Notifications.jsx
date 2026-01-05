@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Mail, CheckCircle, Info, XCircle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import socket, { isSocketConnected } from '../../Components/socket';
+import { isSocketConnected } from '../../Components/socket';
 
 const Notifications = () => {
   const navigate = useNavigate();

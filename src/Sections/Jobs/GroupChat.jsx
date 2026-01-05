@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Send, Users, Circle, Settings, RefreshCw, Smile } from 'lucide-react';
-import socket from '../../Components/socket';
+import {socket }from '../../Components/socket';
 
 const GroupChat = ({ userId, projectId, clientId, className = '' }) => {
   const [messages, setMessages] = useState([]);

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Loader2, MessageSquare, Send, XCircle, CheckCircle } from 'lucide-react';
-import { getSocket, initializeSocket, getConnectionStatus } from '../../Components/socket';
+import {  initializeSocket, getConnectionStatus } from '../../Components/socket';
 import TextareaAutosize from 'react-textarea-autosize';
 
 // Define a map for custom status messages
@@ -99,7 +99,7 @@ const Interview = ({ chat_type = 'platform_interviewer' }) => {
       await initializeSocket();
       
       // Get the socket instance after initialization
-      socketRef.current = getSocket();
+      // socketRef.current = getSocket();
       
       // Verify connection status
       const status = getConnectionStatus();
@@ -109,9 +109,9 @@ const Interview = ({ chat_type = 'platform_interviewer' }) => {
         console.log('✅ Socket fully initialized and room joined');
         setIsConnected(true);
         setSocketError('');
-        return true;
       } else {
-        throw new Error('Socket initialization incomplete');
+        return;
+        // throw new Error('Socket initialization incomplete');
       }
     } catch (error) {
       console.error('❌ Socket initialization failed:', error);
@@ -339,9 +339,10 @@ const Interview = ({ chat_type = 'platform_interviewer' }) => {
 
   // Cleanup socket listeners
   const cleanupSocketListeners = () => {
+    const socket = socketRef.current;
     if (!socketRef.current) return;
 
-    const socket = socketRef.current;
+    
     socket.off('connect');
     socket.off('disconnect');
     socket.off('connect_error');
@@ -400,35 +401,37 @@ const Interview = ({ chat_type = 'platform_interviewer' }) => {
   // Main initialization effect
   useEffect(() => {
     // Prevent double initialization in React 18 strict mode
-    if (initializationAttempted.current) {
-      console.log('⏭️ Skipping duplicate initialization');
-      return;
-    }
-    initializationAttempted.current = true;
-
-    const initialize = async () => {
-      console.log('🚀 Starting Interview component initialization');
+    // if (initializationAttempted.current) {
+    //   console.log('⏭️ Skipping duplicate initialization');
+    //   return;
+    // }
+    // initializationAttempted.current = true;
+     initializeSocketConnection();
+     initializeChat();
+    setupSocketListeners();
+    // const initialize = async () => {
+    //   console.log('🚀 Starting Interview component initialization');
       
-      // Check authentication first
-      if (!checkAuthentication()) {
-        return;
-      }
+    //   // // Check authentication first
+    //   // if (!checkAuthentication()) {
+    //   //   return;
+    //   // }
 
-      // Initialize socket connection
-      const socketReady = await initializeSocketConnection();
-      if (!socketReady) {
-        console.error('❌ Socket initialization failed, aborting');
-        return;
-      }
+    //   // Initialize socket connection
+    //   const socketReady = await initializeSocketConnection();
+    //   if (!socketReady) {
+    //     console.error('❌ Socket initialization failed, aborting');
+    //     return;
+    //   }
 
-      // Setup socket event listeners
-      setupSocketListeners();
+    //   // Setup socket event listeners
+    //   setupSocketListeners();
 
-      // Initialize the chat session
-      await initializeChat();
-    };
+    //   // Initialize the chat session
+    //   await initializeChat();
+    // };
 
-    initialize();
+    // initialize();
 
     // Cleanup function
     return () => {

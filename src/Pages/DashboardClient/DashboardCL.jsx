@@ -1,43 +1,19 @@
 import React, { useState, useEffect, useRef } from 'react'
-import { useSelector } from 'react-redux'
-import { useLocation } from 'react-router-dom'
-import { Sidebar, Bell, User, Settings, Home, 
-        FileText,  MessageCircle, ChevronDown, ChevronRight,
-        Download, X,  LucideMessageSquareText, Briefcase, LayoutDashboard, Menu} from 'lucide-react'
+import { Bell, ChevronDown, X, Menu} from 'lucide-react'
 import SideLogo from '../../assets/Images/DashLogo.jpg'
+import { sidebarComponent, userComponent } from '../../utils/componentUtility'
 
-import ProjectManagement from '../../Sections/Client Side/Projects/Projects'
-import AIAssistantChat from '../../Sections/Client Side/Client Assistant/DashboardClient'
-import GeneralSettings from '../../Sections/Client Side/Settings/General'
-import Notifications from '../Notifications/Notifications'
-import AssociatedJobs from '../../Sections/Client Side/Projects/AssociatedJob'
-import Analytics from '../../Sections/Client Side/Projects/Analytics'
 import LogoutButton from '../../Components/Platform Users/Logout'
-import ProjectReport from '../DashboardClient/ProjectReport'
-import ProjectDashboard from '../../Sections/Client Side/Projects/ProjectDashboard'
-import FullProjectDashboard from '../../Sections/Client Side/Projects/Projects' 
-import PersonalMessages from '../../Sections/Client Side/Projects/PersonalMessages'
-import DynamicDashboard from '../../Pages/DashboardClient/ProjectReport' 
-import ProfilePage from '../profile' // Import the Profile Page
+import { Outlet, useNavigate, useLocation } from 'react-router-dom'
 
 const DashboardCl = () => {
-  // Function to get saved view from localStorage or return default
-  const getSavedView = () => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('dashboardActiveView');
-      return saved || 'dashboard';
-    }
-    return 'dashboard';
-  };
 
   // State declarations
-  const [activeView, setActiveView] = useState(getSavedView)
-  const [selectedProject, setSelectedProject] = useState(null) 
-  const [previousView, setPreviousView] = useState('dashboard'); 
-  const [previousProject, setPreviousProject] = useState(null);
+  const [activeView, setActiveView] = useState('/client-dashboard')
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
   const [isMobile, setIsMobile] = useState(false)
-  const [userRole, setUserRole] = useState('client')
+  const navigate = useNavigate();
+  const location = useLocation()
   
   // Profile Menu State
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
@@ -47,12 +23,11 @@ const DashboardCl = () => {
   const [profileData, setProfileData] = useState(null);
   const [isLoadingProfile, setIsLoadingProfile] = useState(true);
   const [profileError, setProfileError] = useState(null);
-      
-  // Redux user data
-  const userData = useSelector(state => state.user.userData);
-
   // Click Outside Listener for Profile Menu
+
+ 
   useEffect(() => {
+    setActiveView(location.pathname)
     const handleClickOutside = (event) => {
       if (profileMenuRef.current && !profileMenuRef.current.contains(event.target)) {
         setIsProfileMenuOpen(false);
@@ -69,7 +44,6 @@ const DashboardCl = () => {
   const fetchProfileData = async () => {
     try {
       setIsLoadingProfile(true);
-      setProfileError(null);
 
       const token = localStorage.getItem('access_jwt')
       const API_URL = import.meta.env.VITE_API_URL
@@ -81,32 +55,12 @@ const DashboardCl = () => {
         },
         credentials: 'include',
       });
-
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-
-      const data = await response.json();
-      
-      if (Array.isArray(data) && data.length > 0 && data[0].well_received) {
+      if ( data.length > 0 && data[0].well_received) {
         setProfileData(data[0].profile_data);
-      } else if (data.well_received) {
-        setProfileData(data.profile_data);
-      } else {
-        throw new Error('Profile data not well received');
-      }
-      
+      } 
     } catch (error) {
       console.error('Error fetching profile data:', error);
       setProfileError(error.message);
-      if (userData) {
-        setProfileData({
-          firstname: userData.firstname,
-          lastname: userData.lastname,
-          username: userData.username,
-          email: userData.email
-        });
-      }
     } finally {
       setIsLoadingProfile(false);
     }
@@ -117,33 +71,47 @@ const DashboardCl = () => {
     fetchProfileData();
   }, []);
 
-  // Extract user information
-  const firstName = profileData?.firstname || userData?.firstname || '';
-  const lastName = profileData?.lastname || userData?.lastname || '';
-  const username = profileData?.username || userData?.username || 'User';
-  const email = profileData?.email || userData?.email || '';
-
-  const fullName = (firstName && lastName) ? `${firstName} ${lastName}` : 'User';
-
-  const getInitials = (first, last) => {
-    if (first && last) {
-      return `${first.charAt(0)}${last.charAt(0)}`.toUpperCase();
-    } else if (first) {
-      return first.charAt(0).toUpperCase();
-    } else if (last) {
-      return last.charAt(0).toUpperCase();
+  const fullName = (profileData?.firstname && profileData?.lastName) ? `${profileData?.firstName} ${profileData?.lastName}` : 'User';
+  const getInitials = (userName) => {
+    const name = userName.split(',');
+    const firstname = name[0];
+    const lastname = name[1];
+    if(firstname && lastname){
+      return `${firstname.charAt(0)}${lastname.charAt(0)}`.toUpperCase()
     }
-    return 'U';
+    if(firstname){
+      return firstname.charAt(0).toUpperCase();
+    }
   };
 
-  const initials = getInitials(firstName, lastName);
-  
-  // Save active view to localStorage
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('dashboardActiveView', activeView);
+  const onmenuClick = (label, actionStatus) => {
+    handleMenuClick(label);
+    setIsProfileMenuOpen(actionStatus)
+  }
+
+  const initials = getInitials(fullName);
+
+  const setCurrentTab = (appPath)=>{
+    setActiveView(appPath);
+    const defaultPath = '/client-dashboard';
+    switch (appPath) {
+      case `${defaultPath}`:
+        navigate(`${defaultPath}`);
+        break;
+      case `${defaultPath}/projects`:
+        navigate(`${defaultPath}projects`);
+        break;
+      case `${defaultPath}/messages`:
+        navigate(`${defaultPath}/messages`)
+        break;
+      case `${defaultPath}/settings`:
+        navigate(`${defaultPath}/settings`)
+        break;
+      default:
+        defaultPath;
+        break;
     }
-  }, [activeView]);
+  }
 
   // Check screen size
   useEffect(() => {
@@ -180,18 +148,6 @@ const DashboardCl = () => {
     setIsSidebarOpen(!isSidebarOpen)
   }
 
-  const toggleNotifications = () => {
-    if (activeView === 'notifications') {
-      setActiveView(previousView);
-      setSelectedProject(previousProject);
-    } else {
-      setPreviousView(activeView);
-      setPreviousProject(selectedProject);
-      setSelectedProject(null);
-      handleMenuClick('notifications');
-    }
-  };
-
   const handleMenuClick = (view) => {
     setActiveView(view)
     if (isMobile) {
@@ -202,202 +158,6 @@ const DashboardCl = () => {
   const handleOverlayClick = () => {
     if (isMobile) {
       setIsSidebarOpen(false)
-    }
-  }
-
-
-  const DashboardView = () => (
-    <div className="flex flex-col h-full basic-font">
-      <DynamicDashboard
-        onViewAllProjects={() => handleMenuClick('projects')}
-        onSelectProject={(project) => setSelectedProject(project)} 
-      />
-    </div>
-  );
-
-  const ProjectOverview = () => (
-    <div className="p-6 bg-gray-50 min-h-full h-screen overflow-hidden">
-      <ProjectDashboard onSelectProject={setSelectedProject} />
-    </div>
-  );
-
-  const ProjectAnalytics = () => (
-    <div className="p-6 bg-gray-50 min-h-full h-screen overflow-hidden">
-      <Analytics/>
-    </div>
-  );
-
-  const HumanChatView = () => (
-    <div className="p-6 bg-gray-50 min-h-full h-screen overflow-hidden">
-      <AIAssistantChat/>
-    </div>
-  );
-  
-  const UserProfileView = () => (
-    <div className="bg-gray-50 min-h-full w-full h-screen overflow-y-auto">
-      <ProfilePage />
-    </div>
-  );
-  
-  const MessagesDashboardView = () => (
-    <div className="flex flex-col h-full w-full overflow-hidden">
-      <PersonalMessages/>
-    </div>
-  );
-
-  const GroupChatView = () => {
-    const [projectId, setProjectId] = useState(null);
-    const [clientId, setClientId] = useState(null);
-    const [isLoading, setIsLoading] = useState(true);
-
-    useEffect(() => {
-      const fetchProjectInfo = async () => {
-        try {
-          const token = localStorage.getItem('access_jwt');
-          const API_URL = import.meta.env.VITE_API_URL;
-          const response = await fetch(`${API_URL}/api/projects`, {
-            headers: {
-              Authorization: `Bearer ${token}`,
-              'Content-Type': 'application/json',
-            },
-          });
-          
-          const data = await response.json();
-          
-          if (data.well_received && data.projects.length > 0) {
-            let targetProject = null;
-            for (const projectObj of data.projects) {
-              const projectKey = Object.keys(projectObj)[0];
-              const project = projectObj[projectKey];
-              if (project.status === 'ongoing') {
-                targetProject = project;
-                break;
-              }
-            }
-            
-            if (!targetProject) {
-              const firstProjectObj = data.projects[0];
-              const projectKey = Object.keys(firstProjectObj)[0];
-              targetProject = firstProjectObj[projectKey];
-            }
-            
-            setProjectId(targetProject.id);
-            setClientId(targetProject.client_id);
-          }
-        } catch (error) {
-          console.error('Error fetching project info:', error);
-        } finally {
-          setIsLoading(false);
-        }
-      };
-      
-      fetchProjectInfo();
-    }, []);
-
-    if (isLoading) {
-      return (
-        <div className="p-6 bg-gray-50 min-h-full h-screen flex items-center justify-center">
-          <div className="text-center">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-green-500 mx-auto mb-4"></div>
-            <p className="text-gray-600">Loading chat...</p>
-          </div>
-        </div>
-      );
-    }
-
-    if (!projectId || !clientId) {
-      return (
-        <div className="p-6 bg-gray-50 min-h-full h-screen flex items-center justify-center">
-          <p className="text-gray-600">No active projects found</p>
-        </div>
-      );
-    }
-
-    // Note: Assuming GroupChatSpace was meant to be imported if used
-    return (
-       <div className="p-6 bg-gray-50 min-h-full">
-         <p>Group Chat Component Logic</p>
-       </div>
-    );
-  };
-
-  const SettingsView = () => (
-    <div className="bg-gray-50 min-h-full w-full h-screen overflow-hidden">
-     <GeneralSettings/>
-    </div>
-  );
-
-  const HelpView = () => (
-    <div className="p-6 bg-gray-50 min-h-full">
-      <div className="bg-white rounded-lg p-8 shadow-sm">
-        <h3 className="text-xl font-semibold mb-4">Help Center</h3>
-        <p className="text-gray-600">Get help and support here.</p>
-      </div>
-    </div>
-  );
-
-  const NotificationsView = () => (
-    <div className="p-6 bg-gray-50 min-h-full">
-      <div className="bg-white rounded-lg p-8 shadow-sm">
-        <Notifications />
-      </div>
-    </div>
-  );
-
-  const FullProjectView = () => {
-    if (!selectedProject) return <ProjectOverview />;
-    
-    return (
-      <FullProjectDashboard 
-        project={selectedProject} 
-        onBack={() => setSelectedProject(null)}
-      />
-    );
-  };
-
-  // Render view based on state
-  const renderView = () => {
-    if (selectedProject) {
-      return <FullProjectView />;
-    }
-
-    switch(activeView) {
-      case 'dashboard':
-        return <DashboardView />;
-      case 'projects': 
-        return <ProjectOverview />;
-      case 'project-analytics':
-        return <ProjectAnalytics />;
-      case 'group-chat':
-        return <MessagesDashboardView />;
-      case 'personal-chat':
-        return <HumanChatView />;
-      case 'settings':
-        return <SettingsView />;
-      case 'notifications':
-        return <NotificationsView />;
-      case 'profile':
-        return <UserProfileView />;
-      case 'help':
-        return <HelpView />;
-      default:
-        return <DashboardView />;
-    }
-  };
-
-  const getPageTitle = () => {
-    if (selectedProject) return selectedProject.project_title || 'Project Details';
-    
-    switch(activeView) {
-      case 'dashboard': return 'AI Assistant';
-      case 'group-chat': return 'Messages';
-      case 'projects': return 'Projects';
-      case 'project-analytics': return 'Project Analytics';
-      case 'personal-chat': return 'Chat';
-      case 'settings': return 'Settings';
-      case 'profile': return 'My Profile';
-      case 'help': return 'Help Center';
-      default: return 'AI Assistant';
     }
   }
 
@@ -435,71 +195,17 @@ const DashboardCl = () => {
         
         {/* Navigation */}
         <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
-          <a 
-            href="#" 
-            onClick={(e) => {
-              e.preventDefault();
-              handleMenuClick('dashboard');
-            }}
-            className={`flex items-center px-3 py-3 rounded-lg font-medium transition-all duration-200 text-sm ${
-              activeView === 'dashboard' 
+          {sidebarComponent.map((item)=>{
+            const Icon = item.componentIcon;
+            return <div key={item.id}  className={`flex items-center px-3 py-3 rounded-lg font-medium transition-all duration-200 text-sm ${
+              activeView === item.path
                 ? 'bg-blue-50 text-blue-700' 
                 : 'text-gray-700 hover:bg-gray-50'
-            }`}
-          >
-            <LayoutDashboard size={18} className="mr-3" />
-            <span>Dashboard</span>
-          </a>
-
-          {/* Projects - Direct Link */}
-          <a 
-            href="#" 
-            onClick={(e) => {
-              e.preventDefault();
-              handleMenuClick('projects');
-            }}
-            className={`flex items-center px-3 py-3 rounded-lg font-medium transition-all duration-200 text-sm ${
-              activeView === 'projects'
-                ? 'bg-blue-50 text-blue-700' 
-                : 'text-gray-700 hover:bg-gray-50'
-            }`}
-          >
-            <Briefcase size={18} className="mr-3" />
-            <span>Projects</span>
-          </a>
-
-          {/* Messages - Direct Link */}
-          <a 
-            href="#" 
-            onClick={(e) => {
-              e.preventDefault();
-              handleMenuClick('group-chat');
-            }}
-            className={`flex items-center px-3 py-3 rounded-lg font-medium transition-all duration-200 text-sm ${
-              activeView === 'group-chat'
-                ? 'bg-blue-50 text-blue-700' 
-                : 'text-gray-700 hover:bg-gray-50'
-            }`}
-          >
-            <LucideMessageSquareText size={18} className="mr-3" />
-            <span>Messages</span>
-          </a>
-
-          <a 
-            href="#" 
-            onClick={(e) => {
-              e.preventDefault();
-              handleMenuClick('settings');
-            }}
-            className={`flex items-center px-3 py-3 rounded-lg font-medium transition-all duration-200 text-sm ${
-              activeView === 'settings'
-                ? 'bg-blue-50 text-blue-700' 
-                : 'text-gray-700 hover:bg-gray-50'
-            }`}
-          >
-            <Settings size={18} className="mr-3" />
-            <span>Settings</span>
-          </a>
+            }`} onClick={()=> setCurrentTab(item.path)}  >
+              <Icon size={18} className="mr-3" />
+              <span >{item.componentName}</span>
+            </div>
+          })}
         </nav>
         
         {/* Bottom section */}
@@ -556,7 +262,6 @@ const DashboardCl = () => {
                   ? 'bg-blue-50 text-blue-700' 
                   : 'hover:bg-gray-50 text-gray-600' 
               }`}
-              onClick={toggleNotifications}
             >
               <Bell size={20} className={activeView === 'notifications' ? 'text-blue-700' : 'text-gray-600'} />
               
@@ -568,8 +273,7 @@ const DashboardCl = () => {
             {/* Profile section with Dropdown */}
             <div className="relative pl-3 border-l border-gray-200" ref={profileMenuRef}>
               <button 
-                onClick={(e) => {
-                  e.preventDefault();
+                onClick={() => {
                   setIsProfileMenuOpen(!isProfileMenuOpen);
                 }}
                 className={`flex items-center gap-2 rounded-lg p-1 transition-all duration-200 ${
@@ -593,7 +297,7 @@ const DashboardCl = () => {
                     {isLoadingProfile ? 'Loading...' : fullName}
                   </p>
                   <p className="text-xs text-gray-500 truncate max-w-[150px]">
-                    {email}
+                    {profileData?.email}
                   </p>
                 </div>
 
@@ -613,33 +317,16 @@ const DashboardCl = () => {
                   {/* Menu Header (Mobile only) */}
                   <div className="px-4 py-2 border-b border-gray-100 md:hidden">
                     <p className="text-sm font-medium text-gray-900">{fullName}</p>
-                    <p className="text-xs text-gray-500 truncate">{email}</p>
+                    <p className="text-xs text-gray-500 truncate">{profileData?.email}</p>
                   </div>
 
                   {/* View Profile Option */}
-                  <button
-                    onClick={() => {
-                      handleMenuClick('profile');
-                      setIsProfileMenuOpen(false);
-                    }}
-                    className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-blue-50 hover:text-blue-700 flex items-center gap-2 transition-colors"
-                  >
-                    <User size={16} />
-                    View Profile
-                  </button>
-
-                  {/* Settings Option */}
-                  <button
-                    onClick={() => {
-                      handleMenuClick('settings');
-                      setIsProfileMenuOpen(false);
-                    }}
-                    className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-blue-50 hover:text-blue-700 flex items-center gap-2 transition-colors"
-                  >
-                    <Settings size={16} />
-                    Settings
-                  </button>
-
+                  {userComponent.map((item)=>{
+                    const Icons = item.componentIcon;
+                    return <button onClick={()=> onmenuClick(item.label, false) } className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-blue-50 hover:text-blue-700 flex items-center gap-2 transition-colors">
+                      <Icons size={16} /> {item.componentName}
+                    </button>
+                  })}
                   <div className="h-px bg-gray-100 my-1"></div>
 
                   {/* Logout Option */}
@@ -658,7 +345,7 @@ const DashboardCl = () => {
         
         {/* Content area */}
         <div className="flex-1 overflow-hidden">
-          {renderView()}
+          <Outlet/>
         </div>
       </div>
     </div>

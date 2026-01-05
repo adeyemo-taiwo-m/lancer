@@ -3,7 +3,7 @@ import { Send, Loader2, CheckCircle, X, Paperclip, File, Download, Image, FileTe
 import { useNavigate } from 'react-router-dom';
 import TextareaAutosize from 'react-textarea-autosize';
 import {
-  getSocket,
+  
   initializeSocket,
   getConnectionStatus,
   sendFileToUser,
@@ -281,7 +281,7 @@ const ProjectManagerSidebar = ({
       console.log('🔌 Starting socket initialization for ProjectManager...');
 
       await initializeSocket();
-      socketRef.current = getSocket();
+      // socketRef.current = getSocket();
 
       const status = getConnectionStatus();
       console.log('📊 Socket status:', status);

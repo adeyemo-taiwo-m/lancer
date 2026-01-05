@@ -1,10 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Mail, Lock, AlertCircle, User } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import {useDispatch} from 'react-redux'
-import { setUserData, setAuthData } from '../../store/userSlice';
 import useAuthService from '../auth'
 import SignupImage from '../../assets/Images/493b666c2098471b92173f16e306301b4206aacd.gif'
+import { axiosInstance } from '../axios/axios';
 
 
 
@@ -18,8 +17,6 @@ const Signin = () => {
   const [apiError, setApiError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
-  const { setTokens } = useAuthService();
-  const dispatch = useDispatch()
 
   // Carousel state and data
   const [currentSlide, setCurrentSlide] = useState(0);
@@ -48,157 +45,44 @@ const Signin = () => {
       ...formData,
       [name]: value
     });
-
-    // Clear error when user starts typing
-    if (errors[name]) {
-      setErrors({
-        ...errors,
-        [name]: ''
-      });
-    }
-    // Clear API error when user starts typing
-    if (apiError) {
-      setApiError('');
-    }
+    validate();
   };
 
   const validate = () => {
-    const newErrors = {};
-
-    if (!formData.email || !formData.email.trim()) {
-      newErrors.email = 'Email is required';
-    } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
-      newErrors.email = 'Email is invalid';
+    const emailPattern = /\S+@\S+\.\S+/;
+    if (!emailPattern.test(formData.email)) {
+      setErrors({email: 'Email is invalid'})
+    }else{
+      setErrors({email: ''});
     }
-
-    if (!formData.password) {
-      newErrors.password = 'Password is required';
-    }
-
-    return newErrors;
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setApiError('');
-    const validationErrors = validate();
-
-    if (Object.keys(validationErrors).length > 0) {
-      setErrors(validationErrors);
-      return;
-    }
-    console.log('Setting isLoading to true');
     setIsLoading(true);
-
-    try {
-      const API_URL = import.meta.env.VITE_API_URL;
-      {/*Added for debugging purpose*/}
-      console.log('Sending login data:', { email: formData.email, password: '***' });
-
-      const response = await fetch(`${API_URL}/api/login`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          email: formData.email,
-          password: formData.password
-        })
-      });
-
-      console.log('HTTP Status Code:', response.status);
-      console.log('Response is OK:', response.ok);
-
-      const data = await response.json();
-
-      // Add debugging to see the actual response structure
-      console.log('Login response:', data);
-
-      if (!response.ok || !data?.well_received) {
-        // Handle login failure (401 or other errors)
-        setApiError(data?.error_message || 'Login failed. Please check your credentials.');
+    for(let key in formData){
+      if(formData[key].length === 0){
+        setIsLoading(false);
         return;
       }
-
-      // Dispatch user data to Redux store
-      
-           
-      // Login successful - store tokens and user info with safe access
-      const accessJwt = data?.access_jwt;
-      const refreshJwt = data?.refresh_jwt;
-      const userId = data?.user_id; 
-      const role = data?.role; // Safely access role
-      const firstname = data?.firstname;
-      const lastname = data?.lastname;
-      const username = data?.username;
-      
-dispatch(setUserData(data));
-
-// Now dispatch auth data (variables are declared above)
-dispatch(setAuthData({
-  user_id: userId,
-  tokens: { 
-    access: accessJwt, 
-    refresh: refreshJwt 
-  },
-  isAuthenticated: true
-}));
-      // Validate required fields
-      if (!accessJwt || !refreshJwt || !userId) {
-        setApiError('Invalid response from server. Missing required authentication data.');
-        return;
-      }
-
-      // Store tokens using the auth service
-      setTokens(accessJwt, refreshJwt, userId);
-
-      // Store user data in localStorage with error handling
       try {
-        localStorage.setItem('user_id', String(userId));
-        
-        // Store additional user info if available
-        if (role) {
-          localStorage.setItem('user_role', role);
+        const response = await axiosInstance.post('login', formData);
+        if(response.status === 200){
+          const {role} = response.data;
+          console.log(typeof(role))
+          if(role[0] === 'freelancer'){
+            navigate('/freelancer-dashboard', { replace: true });
+          }else{
+            navigate('/client-dashboard', { replace: true });
+          }
         }
-        if (firstname) {
-          localStorage.setItem('user_firstname', firstname);
-        }
-        if (lastname) {
-          localStorage.setItem('user_lastname', lastname);
-        }
-        if (username) {
-          localStorage.setItem('user_username', username);
-        }
-      } catch (e) {
-        console.error('Failed to save user data to localStorage:', e);
+      } catch (error) {
+        const {message} = error.response.data;
+        setApiError(message);
+      } finally {
+        setIsLoading(false);
+        setFormData({email: '', password: ''})
       }
-
-      console.log('Login successful:', data);
-
-      // Navigate based on the user's role
-      if (role === 'freelancer') {
-        navigate('/freelancer-dashboard', { replace: true });
-      } else if (role === 'client') {
-        navigate('/client-dashboard', { replace: true });
-      } else if (role) {
-        // Handle any other roles
-        console.warn('Unknown role:', role);
-        navigate('/default-dashboard', { replace: true });
-      } else {
-        // If no role is provided, you might need to fetch it separately
-        console.warn('No role provided in login response');
-        // You could either:
-        // 1. Navigate to a default page
-        navigate('/dashboard', { replace: true });
-        // 2. Or fetch user profile to get the role
-        // fetchUserProfile();
-      }
-
-    } catch (error) {
-      console.error('Network or unexpected error during login:', error);
-      setApiError('An unexpected error occurred. Please check your internet connection and try again.');
-    } finally {
-      setIsLoading(false);
     }
   };
 

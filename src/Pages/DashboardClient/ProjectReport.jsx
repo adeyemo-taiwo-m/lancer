@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { Calendar, DollarSign, Bot, ArrowRight, Briefcase, CheckCircle, Sparkles, X, ChevronDown, Mail, Info, Bell } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import socket, { isSocketConnected } from '../../Components/socket'; 
+import  { isSocketConnected, socket } from '../../Components/socket'; 
 import AISidebarChat from '../../Sections/Client Side/Client Assistant/SideAsssistant';
 import ProjectManagerSidebar from '../../Sections/Client Side/Client Assistant/SidePMAgent';
 
-const DynamicDashboard = ({ onViewAllProjects, onSelectProject }) => {
+const DynamicDashboard = () => {
   const [profileData, setProfileData] = useState(null);
   const [projectsData, setProjectsData] = useState([]);
   const [dashboardMetrics, setDashboardMetrics] = useState({
@@ -165,11 +165,12 @@ const DynamicDashboard = ({ onViewAllProjects, onSelectProject }) => {
 
   // Navigation Logic
   const viewAllProjects = () => {
-    if (onViewAllProjects) {
-      onViewAllProjects();
-    } else {
-      navigate('/project-view');
-    }
+     navigate('/project-view');
+    // if (onViewAllProjects) {
+    //   // onViewAllProjects();
+    // } else {
+     
+    // }
   };
 
   const handleChatAction = (action) => {
@@ -298,10 +299,9 @@ const DynamicDashboard = ({ onViewAllProjects, onSelectProject }) => {
             return updated.slice(0, 5);
         });
     };
-
-    socket.on('client_notification', handleClientNotification);
+    if(socket) socket.on('client_notification', handleClientNotification);
     return () => {
-        socket.off('client_notification', handleClientNotification);
+        if(socket) socket.off('client_notification', handleClientNotification);
     };
   }, []);
 
@@ -465,7 +465,7 @@ const DynamicDashboard = ({ onViewAllProjects, onSelectProject }) => {
                           return (
                             <div 
                               key={project.id || index} 
-                              onClick={() => onSelectProject && onSelectProject(fullProjectData)}
+                              // onClick={() => onSelectProject && onSelectProject(fullProjectData)}
                               className={`border-t border-gray-100 p-4 hover:bg-blue-50 cursor-pointer transition-colors ${isLast ? 'border-b border-gray-100' : ''}`}
                             >
                               <div className="flex items-center justify-between mb-3">
@@ -594,7 +594,7 @@ const DynamicDashboard = ({ onViewAllProjects, onSelectProject }) => {
                             return (
                             <div 
                                 key={project.id || index} 
-                                onClick={() => onSelectProject && onSelectProject(project)}
+                                // onClick={() => onSelectProject && onSelectProject(project)}
                                 className="flex items-center justify-between p-4 border border-gray-200 rounded-lg cursor-pointer hover:bg-gray-50 transition-colors"
                             >
                                 <div className="flex-1 min-w-0 mr-4">

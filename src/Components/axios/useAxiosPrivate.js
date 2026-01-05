@@ -1,0 +1,43 @@
+import React, { useEffect, useState } from 'react'
+import useRefreshToken from './useRefreshToken'
+import { axiosPrivateInstance } from './axios';
+
+
+//call this use axio private for request that has been authenticated
+const useAxiosPrivate = () => {
+    const refresh = useRefreshToken();
+    const [authToken, setauthToken] = useState("");
+
+    useEffect(()=>{
+        const requestIntercept = axiosPrivateInstance.interceptors.request.use(
+            (config)=> {
+                if (!config?.headers['Authorization']){
+                    const token = localStorage.getItem('token');
+                    setauthToken(token);
+                    config?.headers.set({'Authorization': `Bearer ${authToken}`})
+                }
+            }, (error)=> Promise.reject(error)
+        )
+
+        const responseIntercept = axiosPrivateInstance.interceptors.response.use(
+            response => response, async (error) => {
+                const prevRequest = error?.config;
+                if(error?.config?.status === 403 && !prevRequest.sent){
+                    prevRequest.sent = true;
+                    const newAccessToken = await refresh();
+                    prevRequest?.headers.set({'Authorization': `Bearer ${newAccessToken}`});
+                    return axiosPrivateInstance(prevRequest);
+                }
+                return Promise.reject(error); 
+            }
+        )
+
+        return ()=>{
+            axiosPrivateInstance.interceptors.request.eject(requestIntercept);
+            axiosPrivateInstance.interceptors.response.eject(responseIntercept);
+        }
+    }, [refresh, authToken])
+  return axiosPrivateInstance;
+}
+
+export default useAxiosPrivate

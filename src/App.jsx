@@ -3,7 +3,7 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 import { useSelector, useDispatch } from 'react-redux';
 import { HelmetProvider } from 'react-helmet-async';
 import { setAuthData } from './store/userSlice';
-import { initializeSocket, disconnectSocket, getConnectionStatus, isSocketConnected, isSocketConnecting } from './Components/socket';
+// import { initializeSocket, disconnectSocket, getConnectionStatus, isSocketConnected, isSocketConnecting } from './Components/socket';
 import Signup from './Components/New users/Signup';
 import Signin from './Components/Platform Users/signin';
 import Landhome from './Components/Landing Page/home';
@@ -17,6 +17,9 @@ import Interviewee from './Sections/Freelancer Side/Interview/jobInterview';
 import ProjectDashboard from './Sections/Client Side/Projects/Projects';
 import AssistantModal from './Sections/Client Side/Client Assistant/AssistantModal';
 import ProjectOverview from './Sections/Client Side/Projects/ProjectDashboard';
+import DynamicDashboard from './Pages/DashboardClient/ProjectReport';
+import MessageView from './Sections/Client Side/Projects/PersonalMessages';
+import GeneralSettings from './Sections/Client Side/Settings/General';
 
 const App = () => {
     const dispatch = useDispatch();
@@ -31,232 +34,225 @@ const App = () => {
     
     // ✅ CHANGE #1: Rehydrate Redux from localStorage on mount
     // This runs ONCE when app loads and syncs localStorage auth data to Redux
-    useEffect(() => {
-        console.log('🚀 App mounted - Rehydrating auth from localStorage');
+    // useEffect(() => {
+    //     console.log('🚀 App mounted - Rehydrating auth from localStorage');
         
-        const accessToken = localStorage.getItem('access_jwt') || localStorage.getItem('access_token');
-        const refreshToken = localStorage.getItem('refresh_jwt') || localStorage.getItem('refresh_token');
-        const userId = localStorage.getItem('user_id');
+    //     const accessToken = localStorage.getItem('access_jwt') || localStorage.getItem('access_token');
+    //     const refreshToken = localStorage.getItem('refresh_jwt') || localStorage.getItem('refresh_token');
+    //     const userId = localStorage.getItem('user_id');
 
-        if (accessToken && userId) {
-            console.log('✅ Found auth data in localStorage, updating Redux');
-            dispatch(setAuthData({
-                user_id: userId,
-                tokens: {
-                    access: accessToken,
-                    refresh: refreshToken
-                },
-                isAuthenticated: true
-            }));
-        } else {
-            console.log('ℹ️ No auth data in localStorage');
-        }
-    }, []); // Run ONCE on mount
+    //     if (accessToken && userId) {
+    //         console.log('✅ Found auth data in localStorage, updating Redux');
+    //         dispatch(setAuthData({
+    //             user_id: userId,
+    //             tokens: {
+    //                 access: accessToken,
+    //                 refresh: refreshToken
+    //             },
+    //             isAuthenticated: true
+    //         }));
+    //     } else {
+    //         console.log('ℹ️ No auth data in localStorage');
+    //     }
+    // }, []); // Run ONCE on mount
     
     // ✅ FIXED: Debounced socket initialization with race condition prevention
-    useEffect(() => {
-        // Create a stable auth state identifier
-        const currentAuthState = {
-            isAuthenticated: auth.isAuthenticated,
-            userId: auth.user_id,
-            hasToken: !!auth.tokens.access
-        };
+    // useEffect(() => {
+    //     // Create a stable auth state identifier
+    //     const currentAuthState = {
+    //         isAuthenticated: auth.isAuthenticated,
+    //         userId: auth.user_id,
+    //         hasToken: !!auth.tokens.access
+    //     };
+
+    //     //Auth should be retrieved not stringify again
         
-        const authStateKey = JSON.stringify(currentAuthState);
-        const lastAuthStateKey = JSON.stringify(lastAuthStateRef.current || {});
+    //     const authStateKey = JSON.stringify(currentAuthState);
         
-        // Skip if auth state hasn't actually changed
-        if (authStateKey === lastAuthStateKey) {
-            console.log('⏭️ Auth state unchanged, skipping socket initialization');
-            return;
-        }
         
-        console.log('🔄 Auth state changed:', currentAuthState);
-        lastAuthStateRef.current = currentAuthState;
+    //     // Clear any pending initialization timeout
+    //     if (initTimeoutRef.current) {
+    //         console.log('🧹 Clearing pending initialization timeout');
+    //         clearTimeout(initTimeoutRef.current);
+    //         initTimeoutRef.current = null;
+    //     }
         
-        // Clear any pending initialization timeout
-        if (initTimeoutRef.current) {
-            console.log('🧹 Clearing pending initialization timeout');
-            clearTimeout(initTimeoutRef.current);
-            initTimeoutRef.current = null;
-        }
-        
-        // Case 1: User is authenticated - initialize socket
-        if (auth.isAuthenticated && auth.user_id && auth.tokens.access) {
-            console.log('✅ User authenticated, scheduling socket initialization');
+    //     // Case 1: User is authenticated - initialize socket
+    //     // if (auth && auth.tokens.access) {
+    //     //     console.log('✅ User authenticated, scheduling socket initialization');
             
-            // Debounce initialization by 100ms to handle rapid state changes
-            initTimeoutRef.current = setTimeout(() => {
-                initTimeoutRef.current = null;
+    //     //     // // Debounce initialization by 100ms to handle rapid state changes
+    //     //     // initTimeoutRef.current = setTimeout(() => {
+    //     //     //     initTimeoutRef.current = null;
                 
-                // Check if already connected or connecting
-                if (isSocketConnected()) {
-                    console.log('✅ Socket already connected');
-                    setSocketInitialized(true);
-                    return;
-                }
+    //     //     //     // Check if already connected or connecting
+    //     //     //     if (isSocketConnected()) {
+    //     //     //         console.log('✅ Socket already connected');
+    //     //     //         setSocketInitialized(true);
+    //     //     //         return;
+    //     //     //     }
                 
-                if (isSocketConnecting() || isInitializingRef.current) {
-                    console.log('⏳ Socket initialization already in progress');
+    //     //     //     if (isSocketConnecting() || isInitializingRef.current) {
+    //     //     //         console.log('⏳ Socket initialization already in progress');
                     
-                    // Wait for existing promise if available
-                    if (socketInitPromiseRef.current) {
-                        socketInitPromiseRef.current
-                            .then(() => {
-                                console.log('✅ Existing socket initialization completed');
-                                setSocketInitialized(true);
-                            })
-                            .catch((error) => {
-                                console.error('❌ Existing socket initialization failed:', error);
-                                setSocketInitialized(false);
-                            });
-                    }
-                    return;
-                }
+    //     //     //         // Wait for existing promise if available
+    //     //     //         if (socketInitPromiseRef.current) {
+    //     //     //             socketInitPromiseRef.current
+    //     //     //                 .then(() => {
+    //     //     //                     console.log('✅ Existing socket initialization completed');
+    //     //     //                     setSocketInitialized(true);
+    //     //     //                 })
+    //     //     //                 .catch((error) => {
+    //     //     //                     console.error('❌ Existing socket initialization failed:', error);
+    //     //     //                     setSocketInitialized(false);
+    //     //     //                 });
+    //     //     //         }
+    //     //     //         return;
+    //     //     //     }
                 
-                console.log('🔌 Starting socket initialization for user:', auth.user_id);
-                isInitializingRef.current = true;
+    //     //     //     console.log('🔌 Starting socket initialization for user:', auth.user_id);
+    //     //     //     isInitializingRef.current = true;
                 
-                // Store the promise to prevent duplicate calls
-                socketInitPromiseRef.current = initializeSocket()
-                    .then(() => {
-                        console.log('✅ Socket initialized successfully');
-                        setSocketInitialized(true);
-                        isInitializingRef.current = false;
+    //     //     //     // Store the promise to prevent duplicate calls
+    //     //     //     socketInitPromiseRef.current = initializeSocket()
+    //     //     //         .then(() => {
+    //     //     //             console.log('✅ Socket initialized successfully');
+    //     //     //             setSocketInitialized(true);
+    //     //     //             isInitializingRef.current = false;
                         
-                        // Log connection status
-                        const status = getConnectionStatus();
-                        console.log('📊 Socket status:', status);
+    //     //     //             // Log connection status
+    //     //     //             const status = getConnectionStatus();
+    //     //     //             console.log('📊 Socket status:', status);
                         
-                        socketInitPromiseRef.current = null;
-                    })
-                    .catch((error) => {
-                        console.error('❌ Socket initialization failed:', error);
-                        setSocketInitialized(false);
-                        isInitializingRef.current = false;
-                        socketInitPromiseRef.current = null;
+    //     //     //             socketInitPromiseRef.current = null;
+    //     //     //         })
+    //     //     //         .catch((error) => {
+    //     //     //             console.error('❌ Socket initialization failed:', error);
+    //     //     //             setSocketInitialized(false);
+    //     //     //             isInitializingRef.current = false;
+    //     //     //             socketInitPromiseRef.current = null;
                         
-                        // Optional: Retry logic
-                        console.log('🔄 Will retry socket initialization in 3s...');
-                        setTimeout(() => {
-                            if (auth.isAuthenticated && auth.user_id) {
-                                console.log('🔄 Retrying socket initialization');
-                                isInitializingRef.current = false;
-                                socketInitPromiseRef.current = null;
-                                // Trigger re-initialization by updating a dummy state
-                                lastAuthStateRef.current = null;
-                            }
-                        }, 3000);
-                    });
-            }, 100); // 100ms debounce
-        } 
-        // Case 2: User is NOT authenticated - disconnect socket
-        else {
-            console.log('❌ User not authenticated, disconnecting socket');
+    //     //     //             // Optional: Retry logic
+    //     //     //             console.log('🔄 Will retry socket initialization in 3s...');
+    //     //     //             setTimeout(() => {
+    //     //     //                 if (auth.isAuthenticated && auth.user_id) {
+    //     //     //                     console.log('🔄 Retrying socket initialization');
+    //     //     //                     isInitializingRef.current = false;
+    //     //     //                     socketInitPromiseRef.current = null;
+    //     //     //                     // Trigger re-initialization by updating a dummy state
+    //     //     //                     lastAuthStateRef.current = null;
+    //     //     //                 }
+    //     //     //             }, 3000);
+    //     //     //         });
+    //     //     // }, 100); // 100ms debounce
+    //     // } 
+    //     // Case 2: User is NOT authenticated - disconnect socket
+    //     // else {
+    //     //     console.log('❌ User not authenticated, disconnecting socket');
             
-            // Cancel any pending initialization
-            if (socketInitPromiseRef.current) {
-                console.log('🛑 Cancelling pending socket initialization');
-                socketInitPromiseRef.current = null;
-            }
+    //     //     // Cancel any pending initialization
+    //     //     if (socketInitPromiseRef.current) {
+    //     //         console.log('🛑 Cancelling pending socket initialization');
+    //     //         socketInitPromiseRef.current = null;
+    //     //     }
             
-            isInitializingRef.current = false;
-            disconnectSocket();
-            setSocketInitialized(false);
-        }
+    //     //     isInitializingRef.current = false;
+    //     //     disconnectSocket();
+    //     //     setSocketInitialized(false);
+    //     // }
         
-        // Cleanup function
-        return () => {
-            if (initTimeoutRef.current) {
-                console.log('🧹 Cleanup: Clearing initialization timeout');
-                clearTimeout(initTimeoutRef.current);
-                initTimeoutRef.current = null;
-            }
-        };
-    }, [auth.isAuthenticated, auth.user_id, auth.tokens.access]);
+    //     // Cleanup function
+    //     return () => {
+    //         if (initTimeoutRef.current) {
+    //             console.log('🧹 Cleanup: Clearing initialization timeout');
+    //             clearTimeout(initTimeoutRef.current);
+    //             initTimeoutRef.current = null;
+    //         }
+    //     };
+    // }, [auth.isAuthenticated, auth.user_id, auth.tokens.access]);
     
     // ✅ NEW: Separate cleanup effect for app unmount
-    useEffect(() => {
-        return () => {
-            console.log('🧹 App unmounting - final cleanup');
+    // useEffect(() => {
+    //     return () => {
+    //         console.log('🧹 App unmounting - final cleanup');
             
-            // Clear timeout
-            if (initTimeoutRef.current) {
-                clearTimeout(initTimeoutRef.current);
-            }
+    //         // Clear timeout
+    //         if (initTimeoutRef.current) {
+    //             clearTimeout(initTimeoutRef.current);
+    //         }
             
-            // Disconnect socket
-            disconnectSocket();
+    //         // Disconnect socket
+    //         disconnectSocket();
             
-            // Clear refs
-            socketInitPromiseRef.current = null;
-            isInitializingRef.current = false;
-            lastAuthStateRef.current = null;
-        };
-    }, []); // Run only on unmount
+    //         // Clear refs
+    //         socketInitPromiseRef.current = null;
+    //         isInitializingRef.current = false;
+    //         lastAuthStateRef.current = null;
+    //     };
+    // }, []); // Run only on unmount
 
     // ✅ IMPROVED: Visibility change handler with better checks
-    useEffect(() => {
-        const handleVisibilityChange = () => {
-            if (document.visibilityState === 'visible' && auth.isAuthenticated) {
-                console.log('👁️ Tab became visible, checking socket connection...');
+    // useEffect(() => {
+    //     const handleVisibilityChange = () => {
+    //         if (document.visibilityState === 'visible' && auth.isAuthenticated) {
+    //             console.log('👁️ Tab became visible, checking socket connection...');
                 
-                // Prevent race condition - don't reconnect if already initializing
-                if (isInitializingRef.current || socketInitPromiseRef.current) {
-                    console.log('⏳ Socket initialization in progress, skipping reconnect');
-                    return;
-                }
+    //             // Prevent race condition - don't reconnect if already initializing
+    //             if (isInitializingRef.current || socketInitPromiseRef.current) {
+    //                 console.log('⏳ Socket initialization in progress, skipping reconnect');
+    //                 return;
+    //             }
                 
-                const status = getConnectionStatus();
-                console.log('📊 Socket status on visibility:', status);
+    //             const status = getConnectionStatus();
+    //             console.log('📊 Socket status on visibility:', status);
                 
-                if (!status.isConnected && !status.isConnecting) {
-                    console.log('🔄 Socket disconnected while away, reinitializing...');
+    //             if (!status.isConnected && !status.isConnecting) {
+    //                 console.log('🔄 Socket disconnected while away, reinitializing...');
                     
-                    // Reset the last auth state to trigger reinitialization
-                    lastAuthStateRef.current = null;
-                    isInitializingRef.current = false;
-                    socketInitPromiseRef.current = null;
+    //                 // Reset the last auth state to trigger reinitialization
+    //                 lastAuthStateRef.current = null;
+    //                 isInitializingRef.current = false;
+    //                 socketInitPromiseRef.current = null;
                     
-                    // Small delay to avoid collision with other effects
-                    setTimeout(() => {
-                        if (!isSocketConnected() && !isInitializingRef.current) {
-                            initializeSocket()
-                                .then(() => {
-                                    console.log('✅ Socket reconnected on visibility change');
-                                    setSocketInitialized(true);
-                                })
-                                .catch(err => {
-                                    console.error('❌ Failed to reconnect on visibility change:', err);
-                                    setSocketInitialized(false);
-                                });
-                        }
-                    }, 200);
-                }
-            }
-        };
+    //                 // Small delay to avoid collision with other effects
+    //                 setTimeout(() => {
+    //                     if (!isSocketConnected() && !isInitializingRef.current) {
+    //                         initializeSocket()
+    //                             .then(() => {
+    //                                 console.log('✅ Socket reconnected on visibility change');
+    //                                 setSocketInitialized(true);
+    //                             })
+    //                             .catch(err => {
+    //                                 console.error('❌ Failed to reconnect on visibility change:', err);
+    //                                 setSocketInitialized(false);
+    //                             });
+    //                     }
+    //                 }, 200);
+    //             }
+    //         }
+    //     };
 
-        document.addEventListener('visibilitychange', handleVisibilityChange);
+    //     document.addEventListener('visibilitychange', handleVisibilityChange);
         
-        return () => {
-            document.removeEventListener('visibilitychange', handleVisibilityChange);
-        };
-    }, [auth.isAuthenticated]);
+    //     return () => {
+    //         document.removeEventListener('visibilitychange', handleVisibilityChange);
+    //     };
+    // }, [auth.isAuthenticated]);
     
     // ✅ NEW: Optional debug logging effect
-    useEffect(() => {
-        const interval = setInterval(() => {
-            const status = getConnectionStatus();
-            console.log('🔍 Periodic status check:', {
-                socketInitialized,
-                isInitializing: isInitializingRef.current,
-                hasPendingPromise: !!socketInitPromiseRef.current,
-                connectionStatus: status
-            });
-        }, 10000); // Every 10 seconds
+    // useEffect(() => {
+    //     const interval = setInterval(() => {
+    //         const status = getConnectionStatus();
+    //         console.log('🔍 Periodic status check:', {
+    //             socketInitialized,
+    //             isInitializing: isInitializingRef.current,
+    //             hasPendingPromise: !!socketInitPromiseRef.current,
+    //             connectionStatus: status
+    //         });
+    //     }, 10000); // Every 10 seconds
         
-        return () => clearInterval(interval);
-    }, [socketInitialized]);
+    //     return () => clearInterval(interval);
+    // }, [socketInitialized]);
 
     return (
         <HelmetProvider>
@@ -269,7 +265,13 @@ const App = () => {
                         <Route path="/profile_setup" element={<Setup/>} />
                         <Route path="/interview" element={<Interview/>}/>
                         <Route path="/task" element={<LancerTaskPage/>}/>
-                        <Route path="/client-dashboard" element={<DashboardCl/>}/>
+                        <Route path="/client-dashboard" element={<DashboardCl/>}>
+                            <Route index element={<DynamicDashboard/>}></Route>
+                            <Route path="/client-dashboard/projects" element={<ProjectDashboard />} />
+                            <Route path="/client-dashboard/messages" element={<MessageView />} />
+                            <Route path="/client-dashboard/settings" element={<GeneralSettings />} />
+                        </Route >
+                        
                         <Route path="/job-interview" element={<Interviewee />} />
                         <Route path="/client-assistant" element={<ClientAssistant />} />
                         <Route path="/assistant-modal" element={<AssistantModal />} />

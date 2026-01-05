@@ -95,7 +95,7 @@ const Hero = ({ onExplore }) => {
         </div>
       </div>
 
-      <style jsx>{`
+      <style jsx="true">{`
         @keyframes float {
           0%, 100% {
             transform: translateY(0px);

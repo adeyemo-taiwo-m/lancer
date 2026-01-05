@@ -77,7 +77,7 @@ const EmptyProjectsState = ({ onOpenSidebar }) => {
   );
 };
 
-const ProjectDashboard = ({ onSelectProject }) => {
+const ProjectDashboard = () => {
   const [projectsData, setProjectsData] = useState([]);
   const [filteredProjects, setFilteredProjects] = useState([]);
   const [activeTab, setActiveTab] = useState('all');
@@ -516,7 +516,7 @@ const ProjectDashboard = ({ onSelectProject }) => {
 
             <div className="flex gap-4 justify-end">
               <button 
-                onClick={() => onSelectProject(project.rawProject)}
+                // onClick={() => onSelectProject(project.rawProject)}
                 className="px-2 sm:px-4 lg:px-4 py-2 sm:py-2.5 bg-primary text-white rounded-lg font-medium hover:bg-blue-700 transition-colors text-xs sm:text-sm"
               >
                 View Details
@@ -601,7 +601,7 @@ const ProjectDashboard = ({ onSelectProject }) => {
                 </td>
                 <td className="px-6 py-4 text-center">
                   <button 
-                    onClick={() => onSelectProject(project.rawProject)}
+                    // onClick={() => onSelectProject(project.rawProject)}
                     className="inline-flex items-center justify-center text-blue-600 hover:text-blue-700 transition-colors"
                   >
                     <ChevronRight size={20} />
@@ -674,7 +674,7 @@ const ProjectDashboard = ({ onSelectProject }) => {
             </div>
 
             <button 
-              onClick={() => onSelectProject(project.rawProject)}
+              // onClick={() => onSelectProject(project.rawProject)}
               className="w-full px-4 py-2 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition-colors text-sm"
             >
               View Details
