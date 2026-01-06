@@ -91,6 +91,8 @@ const PlatformTask = ({ task_type = 'platform_interviewer' }) => {
       const formData = new FormData();
       formData.append('status', 'initiation');
       formData.append('start_time', start_time);
+      
+      formData.append('task_title', task_type || 'Platform Interviewer Task');
 
       console.log('Sending initiation request (POST) to:', `${API_URL}/api/task/${task_type}`);
       console.log('FormData fields:', { 
