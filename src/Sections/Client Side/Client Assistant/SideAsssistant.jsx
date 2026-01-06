@@ -4,7 +4,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useSelector } from 'react-redux'; // <--- NEW IMPORT
 import { Send, Paperclip, Loader2, CheckCircle, Bot, X, FileText } from 'lucide-react';
-import socket, { sendFileToUser, setupFileTransferHandlers, removeFileTransferHandlers } from '../../../Components/socket';
+import  { socket,sendFileToUser, setupFileTransferHandlers, removeFileTransferHandlers } from '../../../Components/socket';
 import TextareaAutosize from 'react-textarea-autosize';
 import { useChatSocket } from '../../../hooks/useChatSocket';
 import { MessageProcessor } from '../../../utils/chat/messageProcessor';

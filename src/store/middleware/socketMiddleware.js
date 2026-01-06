@@ -1,6 +1,4 @@
-import { 
-  getSocket, 
-  connectSocket, 
+import { socket, 
   disconnectSocket,
   hasJoinedRoom // <--- NEW IMPORT
 } from '../../Components/socket'; 
@@ -19,7 +17,6 @@ export const socketMiddleware = (store) => {
     if (action.type === 'user/setAuthData' && action.payload?.user_id) {
       console.log('🔌 Middleware: Auth detected, initializing socket...');
       store.dispatch(connectionStarted());
-      connectSocket(); 
     }
 
     if (action.type === 'user/clearAuthData') {
@@ -28,7 +25,6 @@ export const socketMiddleware = (store) => {
     }
 
     // 2. ATTACH LISTENERS
-    const socket = getSocket();
     
     if (socket && !listenersAttached) {
       listenersAttached = true;
