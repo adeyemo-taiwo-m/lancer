@@ -24,11 +24,16 @@ import {
   Sparkles,
   ChevronDown,
   ArrowLeft, // Ensure this is imported
+  ChevronDown,
+  ArrowLeft, // Ensure this is imported
 } from 'lucide-react';
 import AISidebarChat from '../Client Assistant/SideAsssistant';
 import ProjectManagerSidebar from '../Client Assistant/SidePMAgent';
 import { useNavigate } from 'react-router-dom';
+import useAxiosGetRequest from '../../../hooks/services/useAxiosGetRequest';
 
+// --- MODIFIED: EmptyProjectsState now accepts and uses onBack ---
+const EmptyProjectsState = ({ onOpenSidebar, onBack }) => {
 // --- MODIFIED: EmptyProjectsState now accepts and uses onBack ---
 const EmptyProjectsState = ({ onOpenSidebar, onBack }) => {
   const handleNewProject = () => {
@@ -40,6 +45,20 @@ const EmptyProjectsState = ({ onOpenSidebar, onBack }) => {
   return (
     <div className="w-full h-full bg-gray-50 overflow-y-auto">
       <div className="w-full px-3 sm:px-4 md:px-6 py-4 md:py-6">
+        
+        {/* ADDED: Back Button for Empty State */}
+        {onBack && (
+          <div className="mb-6">
+            <button 
+              onClick={onBack}
+              className="flex items-center gap-2 text-gray-500 hover:text-gray-900 transition-colors"
+            >
+              <ArrowLeft size={20} />
+              <span className="text-sm font-medium">Back to Dashboard</span>
+            </button>
+          </div>
+        )}
+
         
         {/* ADDED: Back Button for Empty State */}
         {onBack && (
@@ -107,9 +126,19 @@ const ProjectDashboard = () => {
   const [fabTimeout, setFabTimeout] = useState(null);
   const [selectedAssistant, setSelectedAssistant] = useState('client');
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const {getRequest, errorMessage, isLoading} = useAxiosGetRequest;
 
   const toggleChat = () => setIsChatOpen(prev => !prev);
 
+  const calculateTaskCompletion = (project) => {
+    if (project.tasks && Array.isArray(project.tasks) && project.tasks.length > 0) {
+      const total = project.tasks.length;
+      const completed = project.tasks.filter(task => 
+        task.status === 'completed' || task.is_completed === true || task.completed === true
+      ).length;
+      return { completed, total };
+    }
+    return { completed: 0, total: 0 };
   const calculateTaskCompletion = (project) => {
     if (project.tasks && Array.isArray(project.tasks) && project.tasks.length > 0) {
       const total = project.tasks.length;
@@ -124,40 +153,47 @@ const ProjectDashboard = () => {
   // Fetch projects data
   const fetchProjectsData = async () => {
     try {
-      setLoading(true);
-      const token = localStorage.getItem('access_jwt');
-      const apiUrl = import.meta.env.VITE_API_URL;
-
-      if (!token || !apiUrl) {
-        setError('Missing authentication or API configuration');
-        return;
-      }
-
-      const response = await fetch(`${apiUrl}/api/projects`, {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`,
-        },
-      });
-
-      if (!response.ok) throw new Error('Failed to fetch projects');
+      const response = await getRequest('projects');
+      console.log(response);
+    } catch (error) {
       
-      const data = await response.json();
-      
-      if (data.well_received && data.projects) {
-        const processedProjects = await processProjectsData(data.projects, token, apiUrl);
-        setProjectsData(processedProjects);
-        setFilteredProjects(processedProjects);
-      }
-      
-      setError(null);
-    } catch (err) {
-      console.error('Error fetching projects:', err);
-      setError('Failed to load projects');
-    } finally {
-      setLoading(false);
     }
+    //correction need to be done here what is coming from backend is different from whaat you are 
+    // try {
+    //   setLoading(true);
+    //   const token = localStorage.getItem('access_jwt');
+    //   const apiUrl = import.meta.env.VITE_API_URL;
+
+    //   if (!token || !apiUrl) {
+    //     setError('Missing authentication or API configuration');
+    //     return;
+    //   }
+
+    //   const response = await fetch(`${apiUrl}/api/projects`, {
+    //     method: 'GET',
+    //     headers: {
+    //       'Content-Type': 'application/json',
+    //       'Authorization': `Bearer ${token}`,
+    //     },
+    //   });
+
+    //   if (!response.ok) throw new Error('Failed to fetch projects');
+      
+    //   const data = await response.json();
+      
+    //   if (data.well_received && data.projects) {
+        const processedProjects = await processProjectsData(data.projects, token, apiUrl);
+    //     setProjectsData(processedProjects);
+    //     setFilteredProjects(processedProjects);
+    //   }
+      
+    //   setError(null);
+    // } catch (err) {
+    //   console.error('Error fetching projects:', err);
+    //   setError('Failed to load projects');
+    // } finally {
+    //   setLoading(false);
+    // }
   };
 
   // Calculate due date (init_date + duration in months)
@@ -175,6 +211,7 @@ const ProjectDashboard = () => {
       const projectKey = Object.keys(projectObj)[0];
       const project = projectObj[projectKey];
 
+      const taskCompletion = calculateTaskCompletion(project);
       const taskCompletion = calculateTaskCompletion(project);
       const totalTasks = taskCompletion.total;
       const completedTasks = taskCompletion.completed;
@@ -655,7 +692,7 @@ const ProjectDashboard = () => {
     </div>
   );
 
-  if (loading) {
+  if (isLoading) {
     return (
       <div className="flex items-center justify-center w-full h-screen bg-gray-50">
         <div className="text-center">
@@ -698,6 +735,30 @@ const ProjectDashboard = () => {
            // RENDER MAIN DASHBOARD IF PROJECTS EXIST
            <div className="flex-1 overflow-y-auto">
              <div className="w-full px-3 sm:px-4 md:px-6 py-4 md:py-6 pb-24">
+               
+               {/* --- ADDED: Header with Back Button --- */}
+               <div className="flex flex-col gap-4 mb-6">
+                 {/* Only show if onBack exists */}
+                 {onBack && (
+                   <div>
+                     <button 
+                       onClick={onBack}
+                       className="flex items-center gap-2 text-gray-500 hover:text-gray-900 transition-colors w-fit"
+                     >
+                       <ArrowLeft size={20} />
+                       <span className="text-sm font-medium">Back to Dashboard</span>
+                     </button>
+                   </div>
+                 )}
+
+                 <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+                   <div>
+                     <h1 className="text-xl md:text-2xl font-bold text-gray-900 mb-1">Projects</h1>
+                     <p className="text-xs sm:text-sm text-gray-600">Manage your projects and track their progress.</p>
+                   </div>
+                 </div>
+               </div>
+               {/* ------------------------------------- */}
                
                {/* --- ADDED: Header with Back Button --- */}
                <div className="flex flex-col gap-4 mb-6">

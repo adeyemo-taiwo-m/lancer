@@ -50,6 +50,9 @@ const Signin = () => {
     }
   };
 
+  // ---------------------------------------------------------
+  // UPDATED HANDLESUBMIT WITH AXIOS
+  // ---------------------------------------------------------
   const handleSubmit = async (e) => {
     e.preventDefault();
     setIsLoading(true);
