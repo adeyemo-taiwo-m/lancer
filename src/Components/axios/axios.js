@@ -9,5 +9,6 @@ export const axiosInstance = axios.create({
 
 export const  axiosPrivateInstance = axios.create({
     baseURL: BASE_URL,
+    headers: {'Content-Type': 'application/json'},
     withCredentials: true
 })

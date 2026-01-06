@@ -20,7 +20,7 @@ import FileManager from './DocumentsManagement';
 import ProjectSettings from './Settings';
 import MessagesComponent from './MessagesComponent';
 
-const FullProjectDashboard = ({ project = null, onBack = null }) => {
+const FullProjectDashboard = () => {
   const [activeTab, setActiveTab] = useState('overview');
   const [projectData, setProjectData] = useState(null);
   const [metrics, setMetrics] = useState(null);
@@ -29,15 +29,7 @@ const FullProjectDashboard = ({ project = null, onBack = null }) => {
   // NEW: Notification State
   const [notifications, setNotifications] = useState([]);
 
-  useEffect(() => {
-    if (project) {
-      setProjectData(project);
-      setError(null);
-      calculateAndSetMetrics(project);
-    } else {
-      setError('No project data provided');
-    }
-  }, [project]);
+ 
 
   const calculateDueDate = (initDate, durationMonths) => {
     const date = new Date(initDate);
@@ -135,14 +127,14 @@ const calculateAndSetMetrics = async (projectData) => {
       <div className="flex items-center justify-center w-full h-full bg-gray-50">
         <div className="text-center">
           <p className="text-red-600 mb-4">{error || 'Project not found'}</p>
-          {onBack && (
+          {/* {onBack && (
             <button
               onClick={onBack}
               className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
             >
               Go Back
             </button>
-          )}
+          )} */}
         </div>
       </div>
     );

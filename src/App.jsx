@@ -9,13 +9,21 @@ import Setup from './Pages/Setup/Setup';
 
 import DashboardCl from './Pages/DashboardClient/DashboardCL';
 import DashboardFr from './Pages/DashboardLancer/DashboardFr';
+import DynamicDashboard from './Pages/DashboardClient/ProjectReport';
+import LancerTaskPage from './Pages/TaskPage/Taskpage';
+import ClientAssistant from './Sections/Client Side/Client Assistant/DashboardClient';
+import Interviewee from './Sections/Freelancer Side/Interview/jobInterview';
+import ProjectDashboard from './Sections/Client Side/Projects/Projects';
+import AssistantModal from './Sections/Client Side/Client Assistant/AssistantModal';
+import ProjectOverview from './Sections/Client Side/Projects/ProjectDashboard';
+import MessageView from './Sections/Client Side/Projects/PersonalMessages';
+import GeneralSettings from './Sections/Client Side/Settings/General';
 
 
 // Client Side Views
 const ClientHome = lazy(() => import('./Pages/DashboardClient/ProjectReport'));
 const ClientProjects = lazy(() => import('./Pages/DashboardClient/DashboardMain'));
 const ClientMessages = lazy(() => import('./Sections/Client Side/Projects/PersonalMessages'));
-const ClientAssistant = lazy(() => import('./Sections/Client Side/Client Assistant/DashboardClient'));
 const ClientSettings = lazy(() => import('./Sections/Client Side/Settings/General'));
 
 // Freelancer Side Views
@@ -30,7 +38,6 @@ const FreelancerHelp = lazy(() => import('./Sections/Gethelp/Help'));
 const Notifications = lazy(() => import('./Pages/Notifications/Notifications'));
 const ProfilePage = lazy(() => import('./Pages/profile'));
 const Interview = lazy(() => import('./Pages/Interview/Interview'));
-const LancerTaskPage = lazy(() => import('./Pages/TaskPage/Taskpage'));
 
 
 // --- LOADING SPINNER ---
@@ -57,50 +64,19 @@ const App = () => {
                         <Route path="/profile_setup" element={<Setup/>} />
                         <Route path="/interview" element={<Interview/>}/>
                         <Route path="/task" element={<LancerTaskPage/>}/>
-                        <Route path="/client-dashboard" element={<DashboardCl/>}/>
+                        <Route path="/client-dashboard" element={<DashboardCl/>}>
+                            <Route index element={<DynamicDashboard/>}></Route>
+                            <Route path="/client-dashboard/projects" element={<ProjectDashboard />} />
+                            <Route path="/client-dashboard/messages" element={<MessageView />} />
+                            <Route path="/client-dashboard/settings" element={<GeneralSettings />} />
+                        </Route >
+                        
                         <Route path="/job-interview" element={<Interviewee />} />
                         <Route path="/client-assistant" element={<ClientAssistant />} />
                         <Route path="/assistant-modal" element={<AssistantModal />} />
                         <Route path='/freelancer-dashboard' element={<DashboardFr/>}/>
                         <Route path='/full-project' element={<ProjectDashboard/>}/>
                         <Route path='/project-view' element={<ProjectOverview/>}/>
-
-                        {/* --- PROTECTED ROUTES --- */}
-                        <Route element={<ProtectedRoute />}>
-                            
-                            {/* CLIENT DASHBOARD (Nested Routes) */}
-                            <Route path="/client-dashboard" element={<DashboardCl />}>
-                                <Route index element={<ClientProjects />} />
-                                <Route path="projects" element={<ClientProjects />} />
-                                <Route path="messages" element={<ClientMessages />} />
-                                <Route path="assistant" element={<ClientAssistant />} />
-                                <Route path="settings" element={<ClientSettings />} />
-                                <Route path="notifications" element={<Notifications />} />
-                                <Route path="profile" element={<ProfilePage />} />
-                            </Route>
-
-                            {/* FREELANCER DASHBOARD (Nested Routes) */}
-                            <Route path="/freelancer-dashboard" element={<DashboardFr />}>
-                            <Route index element={<FreelancerMainController />} />
-                                <Route path="jobs" element={<FreelancerMainController />} />
-                                <Route path="notifications" element={<FreelancerMainController />} />
-                                <Route index element={<FreelancerHome />} />
-                                <Route path="jobs" element={<FreelancerJobs />} />
-                                <Route path="messages" element={<FreelancerMessages />} />
-                                <Route path="settings" element={<FreelancerSettings />} />
-                                <Route path="help" element={<FreelancerHelp />} />
-                                <Route path="notifications" element={<Notifications />} />
-                                <Route path="profile" element={<ProfilePage />} />
-                            </Route>
-
-                            {/* Standalone Protected Pages */}
-                            <Route path="/interview" element={<Interview/>}/>
-                            <Route path="/task" element={<LancerTaskPage/>}/>
-
-                        </Route>
-
-                        {/* --- FALLBACK --- */}
-                        <Route path="*" element={<Navigate to="/" replace />} />
                     </Routes>
                 </Suspense>
             </Router>

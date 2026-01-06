@@ -11,9 +11,10 @@ const useAxiosGetRequest = () => {
         try {
         isLoading = true;
         const response  = await request.get(link);
-         if(response.statusCode === 200){
+         if(response.status === 200){
             isLoading = false
             responseData = response?.data;
+            return responseData;
         }
         } catch (error) {
             console.log(error);
@@ -24,7 +25,7 @@ const useAxiosGetRequest = () => {
         }
     }
     
-  return {getRequest, responseData, errorMessage, isLoading}
+  return {getRequest, errorMessage, isLoading}
 }
 
 export default useAxiosGetRequest

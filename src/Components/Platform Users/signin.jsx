@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import useAuthService from '../auth'
 import SignupImage from '../../assets/Images/493b666c2098471b92173f16e306301b4206aacd.gif'
 import { axiosInstance } from '../axios/axios';
+import useAuth from '../../utils/useAuth';
 
 
 
@@ -20,6 +21,7 @@ const Signin = () => {
 
   // Carousel state and data
   const [currentSlide, setCurrentSlide] = useState(0);
+  const setAuth = useAuth();
 
   const carouselSlides = [
     {
@@ -65,7 +67,7 @@ const Signin = () => {
         const response = await axiosInstance.post('login', formData);
         if(response.status === 200){
           const {role} = response.data;
-          console.log(typeof(role))
+          setAuth(response.data)
           if(role[0] === 'freelancer'){
             navigate('/freelancer-dashboard', { replace: true });
           }else{
@@ -73,6 +75,7 @@ const Signin = () => {
           }
         }
       } catch (error) {
+        console.log(error)
         const {message} = error.response.data;
         setApiError(message);
       } finally {
@@ -86,6 +89,10 @@ const Signin = () => {
     console.log('Google sign-in initiated');
     // This would typically involve redirecting to a Google OAuth flow
   };
+
+  useEffect(()=> {
+    localStorage.clear();
+  }, [])
 
   return (
     <div className='flex justify-center items-center bg-[#F9FAFB] min-h-screen w-full p-4 sm:p-6 md:p-8'>

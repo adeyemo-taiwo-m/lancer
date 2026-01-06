@@ -24,8 +24,6 @@ import {
   Sparkles,
   ChevronDown,
   ArrowLeft, // Ensure this is imported
-  ChevronDown,
-  ArrowLeft, // Ensure this is imported
 } from 'lucide-react';
 import AISidebarChat from '../Client Assistant/SideAsssistant';
 import ProjectManagerSidebar from '../Client Assistant/SidePMAgent';
@@ -33,8 +31,7 @@ import { useNavigate } from 'react-router-dom';
 import useAxiosGetRequest from '../../../hooks/services/useAxiosGetRequest';
 
 // --- MODIFIED: EmptyProjectsState now accepts and uses onBack ---
-const EmptyProjectsState = ({ onOpenSidebar, onBack }) => {
-// --- MODIFIED: EmptyProjectsState now accepts and uses onBack ---
+
 const EmptyProjectsState = ({ onOpenSidebar, onBack }) => {
   const handleNewProject = () => {
     if (onOpenSidebar) {
@@ -138,17 +135,8 @@ const ProjectDashboard = () => {
       ).length;
       return { completed, total };
     }
-    return { completed: 0, total: 0 };
-  const calculateTaskCompletion = (project) => {
-    if (project.tasks && Array.isArray(project.tasks) && project.tasks.length > 0) {
-      const total = project.tasks.length;
-      const completed = project.tasks.filter(task => 
-        task.status === 'completed' || task.is_completed === true || task.completed === true
-      ).length;
-      return { completed, total };
-    }
-    return { completed: 0, total: 0 };
-  };
+    return { completed: 0, total: 0 };}
+ 
 
   // Fetch projects data
   const fetchProjectsData = async () => {
@@ -211,7 +199,6 @@ const ProjectDashboard = () => {
       const projectKey = Object.keys(projectObj)[0];
       const project = projectObj[projectKey];
 
-      const taskCompletion = calculateTaskCompletion(project);
       const taskCompletion = calculateTaskCompletion(project);
       const totalTasks = taskCompletion.total;
       const completedTasks = taskCompletion.completed;

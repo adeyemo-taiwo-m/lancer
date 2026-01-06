@@ -1,21 +1,23 @@
 import React, { useEffect, useState } from 'react'
 import useRefreshToken from './useRefreshToken'
 import { axiosPrivateInstance } from './axios';
+import useGetAuth from '../../utils/useGetAuth';
 
 
 //call this use axio private for request that has been authenticated
 const useAxiosPrivate = () => {
     const refresh = useRefreshToken();
-    const [authToken, setauthToken] = useState("");
+    const getAuth = useGetAuth();
 
     useEffect(()=>{
         const requestIntercept = axiosPrivateInstance.interceptors.request.use(
             (config)=> {
                 if (!config?.headers['Authorization']){
-                    const token = localStorage.getItem('token');
-                    setauthToken(token);
-                    config?.headers.set({'Authorization': `Bearer ${authToken}`})
+                    const getAuthData = getAuth();
+                    config?.headers.set({'Authorization': `Bearer ${getAuthData.access_jwt}`})
                 }
+                
+                return config;
             }, (error)=> Promise.reject(error)
         )
 
@@ -36,7 +38,7 @@ const useAxiosPrivate = () => {
             axiosPrivateInstance.interceptors.request.eject(requestIntercept);
             axiosPrivateInstance.interceptors.response.eject(responseIntercept);
         }
-    }, [refresh, authToken])
+    }, [refresh, getAuth.access_jwt])
   return axiosPrivateInstance;
 }
 

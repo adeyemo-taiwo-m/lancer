@@ -5,6 +5,7 @@ import { sidebarComponent, userComponent } from '../../utils/componentUtility'
 
 import LogoutButton from '../../Components/Platform Users/Logout'
 import { Outlet, useNavigate, useLocation } from 'react-router-dom'
+import useAxiosGetRequest from '../../hooks/services/useAxiosGetRequest'
 
 const DashboardCl = () => {
 
@@ -23,6 +24,7 @@ const DashboardCl = () => {
   const [profileData, setProfileData] = useState(null);
   const [isLoadingProfile, setIsLoadingProfile] = useState(true);
   const [profileError, setProfileError] = useState(null);
+  const {getRequest, errorMesage, isLoading} = useAxiosGetRequest();
   // Click Outside Listener for Profile Menu
 
  
@@ -43,26 +45,9 @@ const DashboardCl = () => {
   // Fetch profile data from API
   const fetchProfileData = async () => {
     try {
-      setIsLoadingProfile(true);
-
-      const token = localStorage.getItem('access_jwt')
-      const API_URL = import.meta.env.VITE_API_URL
-      const response = await fetch(`${API_URL}/api/profile`, {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`,
-        },
-        credentials: 'include',
-      });
-      if ( data.length > 0 && data[0].well_received) {
-        setProfileData(data[0].profile_data);
-      } 
+      const response = await getRequest('profile');
+      setProfileData(response?.profile_data)
     } catch (error) {
-      console.error('Error fetching profile data:', error);
-      setProfileError(error.message);
-    } finally {
-      setIsLoadingProfile(false);
     }
   };
 
@@ -70,7 +55,7 @@ const DashboardCl = () => {
         fetchProfileData();
     }, []);
 
-  const fullName = (profileData?.firstname && profileData?.lastName) ? `${profileData?.firstName} ${profileData?.lastName}` : 'User';
+  const fullName = profileData !== undefined ? `${profileData?.firstname} ${profileData?.lastname}` : 'User';
   const getInitials = (userName) => {
     const name = userName.split(',');
     const firstname = name[0];
@@ -95,19 +80,19 @@ const DashboardCl = () => {
     const defaultPath = '/client-dashboard';
     switch (appPath) {
       case `${defaultPath}`:
-        navigate(`${defaultPath}`);
+        navigate(appPath);
         break;
       case `${defaultPath}/projects`:
-        navigate(`${defaultPath}projects`);
+        navigate(appPath);
         break;
       case `${defaultPath}/messages`:
-        navigate(`${defaultPath}/messages`)
+        navigate(appPath)
         break;
       case `${defaultPath}/settings`:
-        navigate(`${defaultPath}/settings`)
+        navigate(appPath)
         break;
       default:
-        defaultPath;
+        appPath;
         break;
     }
   }
@@ -272,7 +257,7 @@ const DashboardCl = () => {
               >
                 {/* Avatar */}
                 <div className="w-9 h-9 rounded-full bg-gradient-to-br from-purple-500 to-blue-500 flex items-center justify-center flex-shrink-0">
-                  {isLoadingProfile ? (
+                  {isLoading ? (
                     <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
                   ) : (
                     <span className="text-white font-semibold text-sm">
@@ -284,7 +269,7 @@ const DashboardCl = () => {
                 {/* Name and Email */}
                 <div className="text-left min-w-0 hidden md:block">
                   <p className="text-sm font-medium text-gray-900 truncate max-w-[150px]">
-                    {isLoadingProfile ? 'Loading...' : fullName}
+                    {isLoading ? 'Loading...' : fullName}
                   </p>
                   <p className="text-xs text-gray-500 truncate max-w-[150px]">
                     {profileData?.email}

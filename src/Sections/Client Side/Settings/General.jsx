@@ -1,71 +1,40 @@
 import React, { useState, useEffect } from 'react';
 import { useSelector } from 'react-redux';
 import { User, Bell, Lock, CreditCard, Globe, Shield, HelpCircle, ChevronRight } from 'lucide-react';
+import useAxiosGetRequest from '../../../hooks/services/useAxiosGetRequest';
 
 const GeneralSettings = () => {
-  const userData = useSelector(state => state.user.userData);
+  
   
   const [profileData, setProfileData] = useState(null);
-  const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [activeTab, setActiveTab] = useState('profile');
   const [formData, setFormData] = useState({
-    fullName: '',
+    fullname: '',
     email: '',
     phone: '',
     location: '',
     bio: ''
   });
 
+  const {getRequest, isLoading} = useAxiosGetRequest();
+
   // Fetch profile data
   useEffect(() => {
     const fetchProfileData = async () => {
       try {
-        setIsLoading(true);
-        const token = localStorage.getItem('access_jwt');
-        const API_URL = import.meta.env.VITE_API_URL;
-        
-        const response = await fetch(`${API_URL}/api/profile`, {
-          method: 'GET',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`,
-          },
-          credentials: 'include',
-        });
-
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-
-        const data = await response.json();
-        
-        if (Array.isArray(data) && data.length > 0 && data[0].well_received) {
-          setProfileData(data[0].profile_data);
-          populateFormData(data[0].profile_data);
-        } else if (data.well_received) {
-          setProfileData(data.profile_data);
-          populateFormData(data.profile_data);
-        }
+        const response = await getRequest('profile');
+        console.log(response)
+        const {email} = response.profile_data;
+        setProfileData(response.profile_data);
+        // setFormData({email});
       } catch (error) {
-        console.error('Error fetching profile data:', error);
-        if (userData) {
-          const fallbackData = {
-            firstname: userData.firstname,
-            lastname: userData.lastname,
-            username: userData.username,
-            email: userData.email
-          };
-          setProfileData(fallbackData);
-          populateFormData(fallbackData);
-        }
-      } finally {
-        setIsLoading(false);
+        
       }
     };
 
     fetchProfileData();
-  }, [userData]);
+  }, []);
 
   const populateFormData = (data) => {
     setFormData({
