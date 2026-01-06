@@ -1,12 +1,12 @@
-import React, { useState, useEffect } from 'react';
-import axios from 'axios'; // 1. Import Axios
+import { useState, useEffect } from 'react';
 import { Mail, Lock, AlertCircle, User } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useDispatch } from 'react-redux';
-import { setUserData, setAuthData } from '../../store/slices/userSlice';
-import useAuthService from '../auth';
-import SignupImage from '../../assets/Images/493b666c2098471b92173f16e306301b4206aacd.gif';
+import useAuthService from '../auth'
+import SignupImage from '../../assets/Images/493b666c2098471b92173f16e306301b4206aacd.gif'
+import { axiosInstance } from '../axios/axios';
 
+<<<<<<< HEAD
+=======
 /**
  Helper to clean the role string coming from the backend.
  Converts "['client']" -> "client"
@@ -19,15 +19,8 @@ const parseUserRole = (rawRole) => {
   if (Array.isArray(rawRole)) {
     return rawRole[0];
   }
+>>>>>>> 48d90d9 (gitignore edited)
 
-  // 2. If it's a string looking like "['...']", clean it
-  if (typeof rawRole === 'string' && rawRole.startsWith("['") && rawRole.endsWith("']")) {
-    return rawRole.replace(/\['|'\]/g, "");
-  }
-
-  // 3. Return as is if it's a normal string
-  return rawRole;
-};
 
 const Signin = () => {
   const [formData, setFormData] = useState({
@@ -39,8 +32,6 @@ const Signin = () => {
   const [apiError, setApiError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
-  const { setTokens } = useAuthService();
-  const dispatch = useDispatch();
 
   // Carousel state and data
   const [currentSlide, setCurrentSlide] = useState(0);
@@ -62,34 +53,16 @@ const Signin = () => {
       ...formData,
       [name]: value
     });
-
-    // Clear error when user starts typing
-    if (errors[name]) {
-      setErrors({
-        ...errors,
-        [name]: ''
-      });
-    }
-    // Clear API error when user starts typing
-    if (apiError) {
-      setApiError('');
-    }
+    validate();
   };
 
   const validate = () => {
-    const newErrors = {};
-
-    if (!formData.email || !formData.email.trim()) {
-      newErrors.email = 'Email is required';
-    } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
-      newErrors.email = 'Email is invalid';
+    const emailPattern = /\S+@\S+\.\S+/;
+    if (!emailPattern.test(formData.email)) {
+      setErrors({email: 'Email is invalid'})
+    }else{
+      setErrors({email: ''});
     }
-
-    if (!formData.password) {
-      newErrors.password = 'Password is required';
-    }
-
-    return newErrors;
   };
 
   // ---------------------------------------------------------
@@ -97,138 +70,30 @@ const Signin = () => {
   // ---------------------------------------------------------
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setApiError('');
-    const validationErrors = validate();
-
-    if (Object.keys(validationErrors).length > 0) {
-      setErrors(validationErrors);
-      return;
-    }
-    
     setIsLoading(true);
-
-    try {
-      const API_URL = import.meta.env.VITE_API_URL;
-      
-      // AXIOS CHANGE: Post directly, no JSON.stringify
-      const response = await axios.post(`${API_URL}/api/login`, {
-        email: formData.email,
-        password: formData.password
-      });
-
-      console.log('HTTP Status Code:', response.status);
-
-      // AXIOS CHANGE: Data is directly in response.data
-      const data = response.data;
-
-      // Add debugging to see the actual response structure
-      console.log('Login response:', data);
-
-      if (!data?.well_received) {
-        // Handle logic failure (API returned 200 but said success: false)
-        setApiError(data?.error_message || 'Login failed. Please check your credentials.');
+    for(let key in formData){
+      if(formData[key].length === 0){
+        setIsLoading(false);
         return;
       }
-
-      // Login successful - store tokens and user info with safe access
-      const accessJwt = data?.access_jwt;
-      const refreshJwt = data?.refresh_jwt;
-      const userId = data?.user_id;
-
-      // --- FIX STARTS HERE ---
-      // We process the role immediately to handle the "['client']" format
-      const rawRole = data?.role; 
-      const role = parseUserRole(rawRole);
-      // --- FIX ENDS HERE ---
-      
-      const firstname = data?.firstname;
-      const lastname = data?.lastname;
-      const username = data?.username;
-
-      // Update the data object with the cleaned role before dispatching
-      const cleanData = { ...data, role: role };
-
-      dispatch(setUserData(cleanData));
-
-      // Now dispatch auth data (variables are declared above)
-      dispatch(setAuthData({
-        user_id: userId,
-        tokens: {
-          access: accessJwt,
-          refresh: refreshJwt
-        },
-        isAuthenticated: true
-      }));
-      // Validate required fields
-      if (!accessJwt || !refreshJwt || !userId) {
-        setApiError('Invalid response from server. Missing required authentication data.');
-        return;
-      }
-
-      // Store tokens using the auth service
-      setTokens(accessJwt, refreshJwt, userId);
-
-      // Store user data in localStorage with error handling
       try {
-        localStorage.setItem('user_id', String(userId));
-
-        localStorage.setItem('profileCompleted', 'true');
-
-        // Store additional user info if available
-        if (role) {
-          localStorage.setItem('user_role', role);
+        const response = await axiosInstance.post('login', formData);
+        if(response.status === 200){
+          const {role} = response.data;
+          console.log(typeof(role))
+          if(role[0] === 'freelancer'){
+            navigate('/freelancer-dashboard', { replace: true });
+          }else{
+            navigate('/client-dashboard', { replace: true });
+          }
         }
-        if (firstname) {
-          localStorage.setItem('user_firstname', firstname);
-        }
-        if (lastname) {
-          localStorage.setItem('user_lastname', lastname);
-        }
-        if (username) {
-          localStorage.setItem('user_username', username);
-        }
-      } catch (e) {
-        console.error('Failed to save user data to localStorage:', e);
+      } catch (error) {
+        const {message} = error.response.data;
+        setApiError(message);
+      } finally {
+        setIsLoading(false);
+        setFormData({email: '', password: ''})
       }
-
-      console.log('Login successful. Role parsed as:', role);
-
-      // Navigate based on the user's role
-      if (role === 'freelancer') {
-        navigate('/freelancer-dashboard', { replace: true });
-      } else if (role === 'client') {
-        navigate('/client-dashboard', { replace: true });
-      } else if (role) {
-        // Handle any other roles
-        console.warn('Unknown role:', role);
-        navigate('/default-dashboard', { replace: true });
-      } else {
-        // If no role is provided, you might need to fetch it separately
-        console.warn('No role provided in login response');
-        // You could either:
-        // 1. Navigate to a default page
-        navigate('/dashboard', { replace: true });
-        // 2. Or fetch user profile to get the role
-        // fetchUserProfile();
-      }
-
-    } catch (error) {
-      console.error('Network or unexpected error during login:', error);
-      
-      // AXIOS CHANGE: Detailed error handling
-      if (error.response) {
-        // Server responded with a status code other than 2xx (e.g., 401 Unauthorized)
-        const serverMsg = error.response.data?.error_message;
-        setApiError(serverMsg || 'Login failed. Please check your credentials.');
-      } else if (error.request) {
-        // Request was made but no response received
-        setApiError('Unable to connect to server. Please check your internet connection.');
-      } else {
-        // Something happened in setting up the request
-        setApiError('An unexpected error occurred. Please try again.');
-      }
-    } finally {
-      setIsLoading(false);
     }
   };
 

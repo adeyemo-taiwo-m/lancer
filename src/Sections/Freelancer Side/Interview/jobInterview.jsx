@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Loader2, MessageSquare, Send, XCircle, ArrowLeft, CheckCircle } from 'lucide-react';
-import socket from '../../../Components/socket';
+import {socket} from '../../../Components/socket';
 import TextareaAutosize from 'react-textarea-autosize';
 
 const STATUS_MESSAGE_MAP = {

@@ -1,6 +1,6 @@
 // hooks/useP2PChat.js
 import { useState, useEffect, useCallback, useRef } from 'react';
-import socket, { getAPIUrl } from '../../Components/socket';
+import { API_URL , socket} from '../../Components/socket';
 
 const useP2PChat = (recipientId) => {
     
@@ -33,8 +33,8 @@ const useP2PChat = (recipientId) => {
     setError(null);
 
     try {
-      const API_URL = getAPIUrl();
-      const response = await fetch(`${API_URL}/api/chat?chat_type=human&own_id=${currentUserId}&recipient_id=${recipientId}`, {
+      const Base_api = API_URL;
+      const response = await fetch(`${Base_api}/api/chat?chat_type=human&own_id=${currentUserId}&recipient_id=${recipientId}`, {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',

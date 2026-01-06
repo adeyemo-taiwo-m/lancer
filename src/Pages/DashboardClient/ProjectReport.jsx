@@ -2,10 +2,14 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios'; // 1. Import Axios
 import { Calendar, DollarSign, Bot, ArrowRight, Briefcase, CheckCircle, Sparkles, X, Mail, Bell } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import socket from '../../Components/socket'; 
+import  { isSocketConnected, socket } from '../../Components/socket'; 
 import AISidebarChat from '../../Sections/Client Side/Client Assistant/SideAsssistant';
 
+<<<<<<< HEAD
+const DynamicDashboard = () => {
+=======
 const DynamicDashboard = ({ onViewAllProjects, onSelectProject, onViewAllActivity }) => {
+>>>>>>> 48d90d9 (gitignore edited)
   const [profileData, setProfileData] = useState(null);
   const [projectsData, setProjectsData] = useState([]);
   const [dashboardMetrics, setDashboardMetrics] = useState({
@@ -148,12 +152,15 @@ const DynamicDashboard = ({ onViewAllProjects, onSelectProject, onViewAllActivit
 
   // Navigation Logic
   const viewAllProjects = () => {
-    if (onViewAllProjects) {
-      onViewAllProjects();
-    } else {
-      navigate('/project-view');
-    }
+     navigate('/project-view');
+    // if (onViewAllProjects) {
+    //   // onViewAllProjects();
+    // } else {
+     
+    // }
   };
+<<<<<<< HEAD
+=======
   
   const viewAllActivity = () => {
   if (onViewAllActivity) {
@@ -162,6 +169,7 @@ const DynamicDashboard = ({ onViewAllProjects, onSelectProject, onViewAllActivit
     navigate('/client-dashboard/notifications'); 
   }
 };
+>>>>>>> 48d90d9 (gitignore edited)
 
   const handleChatAction = (action) => {
     if (action === 'start') {
@@ -288,10 +296,9 @@ const DynamicDashboard = ({ onViewAllProjects, onSelectProject, onViewAllActivit
             return updated.slice(0, 5);
         });
     };
-
-    socket.on('client_notification', handleClientNotification);
+    if(socket) socket.on('client_notification', handleClientNotification);
     return () => {
-        socket.off('client_notification', handleClientNotification);
+        if(socket) socket.off('client_notification', handleClientNotification);
     };
   }, []);
 
@@ -445,7 +452,7 @@ const DynamicDashboard = ({ onViewAllProjects, onSelectProject, onViewAllActivit
                           return (
                             <div 
                               key={project.id || index} 
-                              onClick={() => onSelectProject && onSelectProject(fullProjectData)}
+                              // onClick={() => onSelectProject && onSelectProject(fullProjectData)}
                               className={`border-t border-gray-100 p-4 hover:bg-blue-50 cursor-pointer transition-colors ${isLast ? 'border-b border-gray-100' : ''}`}
                             >
                               <div className="flex items-center justify-between mb-3">
@@ -573,7 +580,7 @@ const DynamicDashboard = ({ onViewAllProjects, onSelectProject, onViewAllActivit
                             return (
                             <div 
                                 key={project.id || index} 
-                                onClick={() => onSelectProject && onSelectProject(project)}
+                                // onClick={() => onSelectProject && onSelectProject(project)}
                                 className="flex items-center justify-between p-4 border border-gray-200 rounded-lg cursor-pointer hover:bg-gray-50 transition-colors"
                             >
                                 <div className="flex-1 min-w-0 mr-4">
