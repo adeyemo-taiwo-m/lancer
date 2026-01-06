@@ -40,7 +40,7 @@ const Hero = ({ onExplore }) => {
       >
         <div className='relative'>
           <div className='bg-[#1E293B] text-white px-5 py-2.5 rounded-tr-xl rounded-br-xl rounded-bl-xl shadow-lg font-medium text-base'>
-            Kelvin
+            Kevino
           </div>
 
         </div>
