@@ -276,6 +276,7 @@ const DashboardView = () => {
                           {job.status || 'Active'}
                         </span>
                       </div>
+                      <div className='border-b '></div>
                       
                       <div className="mt-4">
                         <div className="flex items-center justify-between text-sm mb-2">
@@ -293,6 +294,7 @@ const DashboardView = () => {
                       <div className="mt-4 text-sm text-gray-600">
                         <span>Due: {dueDate}</span>
                       </div>
+                       <div className='border-b '></div>
                       
                       {job.tasks && job.tasks.length > 0 && (
                         <div className="mt-4 flex -space-x-2">
@@ -323,6 +325,7 @@ const DashboardView = () => {
           {/* Recent Activity Card */}
           <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
             <h2 className="text-lg font-semibold text-gray-900 mb-6">Recent Activity</h2>
+             <div className='border-b '></div>
             
             {activities.length > 0 ? (
               <div className="space-y-4">

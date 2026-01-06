@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import axios from 'axios'; // 1. Import Axios
 import { Calendar, DollarSign, Bot, ArrowRight, Briefcase, CheckCircle, Sparkles, X, Mail, Bell } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import  { isSocketConnected, socket } from '../../Components/socket'; 
@@ -58,21 +59,18 @@ const DynamicDashboard = () => {
 
   const toggleChat = () => setIsChatOpen(prev => !prev);
 
-  // --- DATA FETCHING ---
+  // --- DATA FETCHING  ---
   const fetchProfileData = async (token, apiUrl) => {
     try {
-      const response = await fetch(`${apiUrl}/api/profile`, {
-        method: 'GET',
+      const response = await axios.get(`${apiUrl}/api/profile`, {
         headers: {
-          'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`,
         },
-        credentials: 'include',
       });
 
-      if (!response.ok) throw new Error('Failed to fetch profile');
+      // Axios returns data in response.data directly
+      const data = response.data;
       
-      const data = await response.json();
       if (Array.isArray(data) && data.length > 0) {
         return data[0].profile_data || data[0];
       }
@@ -85,17 +83,14 @@ const DynamicDashboard = () => {
 
   const fetchProjectsData = async (token, apiUrl) => {
     try {
-      const response = await fetch(`${apiUrl}/api/projects`, {
-        method: 'GET',
+      const response = await axios.get(`${apiUrl}/api/projects`, {
         headers: {
-          'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`,
         },
       });
-
-      if (!response.ok) throw new Error('Failed to fetch projects');
       
-      const data = await response.json();
+      const data = response.data;
+
       if (data.well_received && data.projects) {
         return data.projects;
       }
@@ -249,17 +244,18 @@ const DynamicDashboard = () => {
 
         const fetchNotifications = async () => {
             try {
-              const res = await fetch(`${apiUrl}/api/notifications`, {
+              // Updated to Axios
+              const res = await axios.get(`${apiUrl}/api/notifications`, {
                 headers: { 'Authorization': `Bearer ${token}` }
               });
-              if (res.ok) {
-                const data = await res.json();
-                const transformed = (data.notifications || []).slice(0, 5).map(n => ({
-                    ...n,
-                    time: n.time || 'Just now'
-                }));
-                setNotifications(transformed);
-              }
+              
+              const data = res.data;
+              const transformed = (data.notifications || []).slice(0, 5).map(n => ({
+                  ...n,
+                  time: n.time || 'Just now'
+              }));
+              setNotifications(transformed);
+              
             } catch (e) {
               console.error("Error fetching notifications", e);
             }
@@ -520,7 +516,7 @@ const DynamicDashboard = () => {
                         )}
 
                      <button 
-                      onClick={viewAllActivity} // Change this from anonymous function to reference the helper
+                      onClick={viewAllActivity} 
                       className="w-full text-center py-3 text-blue-600 hover:text-blue-700 font-medium flex items-center justify-center gap-2 mt-2"
                     >
                       View all activity <ArrowRight size={16} />
@@ -615,10 +611,10 @@ const DynamicDashboard = () => {
           <div className="flex-1 overflow-hidden">
              {/* Always render Client Assistant */}
              <AISidebarChat 
-                onClose={toggleChat}
-                onActionClick={handleChatAction}
-                className="w-full h-full"
-              />
+               onClose={toggleChat}
+               onActionClick={handleChatAction}
+               className="w-full h-full"
+             />
           </div>
         </div>
       )}
