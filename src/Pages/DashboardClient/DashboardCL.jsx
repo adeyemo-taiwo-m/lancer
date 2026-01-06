@@ -1,7 +1,18 @@
+<<<<<<< HEAD
 import React, { useState, useEffect, useRef } from 'react'
 import { Bell, ChevronDown, X, Menu} from 'lucide-react'
 import SideLogo from '../../assets/Images/DashLogo.jpg'
 import { sidebarComponent, userComponent } from '../../utils/componentUtility'
+=======
+import React, { useState, useEffect, useRef } from 'react';
+import axios from 'axios'; // 1. Import Axios
+import { useSelector } from 'react-redux';
+import { Outlet, NavLink, useLocation, useNavigate } from 'react-router-dom'; 
+import { 
+    Sidebar, Bell, User, Settings, ChevronDown, X, 
+    LucideMessageSquareText, Briefcase, LayoutDashboard, Menu, Bot 
+} from 'lucide-react';
+>>>>>>> 48d90d9 (gitignore edited)
 
 import LogoutButton from '../../Components/Platform Users/Logout'
 import { Outlet, useNavigate, useLocation } from 'react-router-dom'
@@ -25,6 +36,7 @@ const DashboardCl = () => {
   const [profileError, setProfileError] = useState(null);
   // Click Outside Listener for Profile Menu
 
+<<<<<<< HEAD
  
   useEffect(() => {
     setActiveView(location.pathname)
@@ -32,6 +44,54 @@ const DashboardCl = () => {
       if (profileMenuRef.current && !profileMenuRef.current.contains(event.target)) {
         setIsProfileMenuOpen(false);
       }
+=======
+    // --- EFFECT: Click Outside Profile Menu ---
+    useEffect(() => {
+        const handleClickOutside = (event) => {
+            if (isProfileMenuOpen && profileMenuRef.current && !profileMenuRef.current.contains(event.target)) {
+                setIsProfileMenuOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, [isProfileMenuOpen]);
+
+    // --- FETCH DATA (UPDATED TO AXIOS) ---
+    const fetchProfileData = async () => {
+        try {
+            setIsLoadingProfile(true);
+            const token = localStorage.getItem('access_jwt') || localStorage.getItem('access_token');
+            const API_URL = import.meta.env.VITE_API_URL;
+            
+            // AXIOS CHANGE: Use axios.get
+            const response = await axios.get(`${API_URL}/api/profile`, {
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                },
+            });
+
+            // Data is directly in response.data
+            const data = response.data;
+            
+            if (Array.isArray(data) && data.length > 0 && data[0].well_received) {
+                setProfileData(data[0].profile_data);
+            } else if (data.well_received) {
+                setProfileData(data.profile_data);
+            }
+        } catch (error) {
+            console.error('Error fetching profile:', error);
+            if (userData) {
+                setProfileData({
+                    firstname: userData.firstname,
+                    lastname: userData.lastname,
+                    username: userData.username,
+                    email: userData.email
+                });
+            }
+        } finally {
+            setIsLoadingProfile(false);
+        }
+>>>>>>> 48d90d9 (gitignore edited)
     };
 
     document.addEventListener('mousedown', handleClickOutside);
@@ -178,6 +238,7 @@ const DashboardCl = () => {
         ${isMobile ? 'shadow-2xl h-full' : 'h-full'}
       `}>
         
+<<<<<<< HEAD
         {/* Logo Section */}
         <div className="px-4 py-3 border-b border-gray-200 flex-shrink-0">
           {isMobile && (
@@ -217,6 +278,107 @@ const DashboardCl = () => {
             />
         </div>
       </aside>
+=======
+        checkScreenSize();
+        window.addEventListener('resize', checkScreenSize);
+        return () => window.removeEventListener('resize', checkScreenSize);
+    }, []);
+
+    // --- HELPERS ---
+    const firstName = profileData?.firstname || userData?.firstname || '';
+    const lastName = profileData?.lastname || userData?.lastname || '';
+    const email = profileData?.email || userData?.email || '';
+    const fullName = (firstName && lastName) ? `${firstName} ${lastName}` : 'User';
+
+    const getInitials = (first, last) => {
+        if (first && last) return `${first.charAt(0)}${last.charAt(0)}`.toUpperCase();
+        if (first) return first.charAt(0).toUpperCase();
+        return 'U';
+    };
+    const initials = getInitials(firstName, lastName);
+
+    // Dynamic Link Styling Helper
+    const navLinkClasses = ({ isActive }) => `
+        flex items-center px-3 py-3 rounded-lg font-medium transition-all duration-200 text-sm 
+        ${isActive ? 'bg-blue-50 text-blue-700' : 'text-gray-700 hover:bg-gray-50'}
+    `;
+
+    return (
+        <div className="flex w-full h-screen overflow-hidden bg-white third-font">
+            
+            {/* Mobile Overlay */}
+            {isMobile && isSidebarOpen && (
+                <div 
+                    className="fixed inset-0 bg-black bg-opacity-20 z-30"
+                    onClick={() => setIsSidebarOpen(false)}
+                />
+            )}
+
+            {/* --- SIDEBAR --- */}
+            <aside className={`
+                ${isMobile ? 'fixed left-0 z-40' : 'relative'} 
+                ${isSidebarOpen ? 'w-64' : 'w-0'} 
+                border-r border-gray-200 flex flex-col transition-all duration-300 overflow-hidden bg-white
+                ${isMobile ? 'shadow-2xl h-full' : 'h-full'}
+            `}>
+                
+                {/* Logo Section */}
+                <div className="px-4 py-3 border-b border-gray-200 flex-shrink-0 flex items-center gap-2">
+                    {isMobile && (
+                        <button onClick={() => setIsSidebarOpen(false)} className="p-2 hover:bg-gray-50 text-gray-600 rounded-lg">
+                            <X size={20} />
+                        </button>
+                    )}
+                    {/* Navigate to Root Dashboard */}
+                    <button onClick={() => navigate('/')} className="w-full text-left focus:outline-none hover:opacity-80 transition-opacity">
+                        <img src={SideLogo} className='h-14 w-full object-contain' alt="Lancer-logo" />
+                    </button>
+                </div>
+                
+                {/* Navigation Links */}
+                <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+                    
+                    {/* 1. Dashboard (The 'index' route) */}
+                    <NavLink to="" end className={navLinkClasses}>
+                        <LayoutDashboard size={18} className="mr-3" />
+                        <span>Dashboard</span>
+                    </NavLink>
+
+                    {/* 2. Projects */}
+                    <NavLink to="projects" className={navLinkClasses}>
+                        <Briefcase size={18} className="mr-3" />
+                        <span>Projects</span>
+                    </NavLink>
+
+                    {/* 3. Messages */}
+                    <NavLink to="messages" className={navLinkClasses}>
+                        <LucideMessageSquareText size={18} className="mr-3" />
+                        <span>Messages</span>
+                    </NavLink>
+
+                    {/* 4. Assistant (Previously 'personal-chat') */}
+                    <NavLink to="assistant" className={navLinkClasses}>
+                        <Bot size={18} className="mr-3" />
+                        <span>Assistant</span>
+                    </NavLink>
+
+                    {/* 5. Settings */}
+                    <NavLink to="settings" className={navLinkClasses}>
+                        <Settings size={18} className="mr-3" />
+                        <span>Settings</span>
+                    </NavLink>
+                </nav>
+                
+                {/* Logout */}
+                <div className="p-3 border-t border-gray-200 flex-shrink-0">
+                    <LogoutButton 
+                        className="w-full justify-start px-4 py-3 rounded-lg font-medium text-red-600 hover:bg-red-50 transition-all duration-200"
+                        text="Log Out"
+                        showIcon={true}
+                    />
+                </div>
+            </aside>
+>>>>>>> 48d90d9 (gitignore edited)
 
             {/* --- MAIN CONTENT AREA --- */}
             <div className="flex-1 flex flex-col overflow-hidden">

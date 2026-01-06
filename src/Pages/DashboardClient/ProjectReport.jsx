@@ -5,7 +5,11 @@ import { useNavigate } from 'react-router-dom';
 import  { isSocketConnected, socket } from '../../Components/socket'; 
 import AISidebarChat from '../../Sections/Client Side/Client Assistant/SideAsssistant';
 
+<<<<<<< HEAD
 const DynamicDashboard = () => {
+=======
+const DynamicDashboard = ({ onViewAllProjects, onSelectProject, onViewAllActivity }) => {
+>>>>>>> 48d90d9 (gitignore edited)
   const [profileData, setProfileData] = useState(null);
   const [projectsData, setProjectsData] = useState([]);
   const [dashboardMetrics, setDashboardMetrics] = useState({
@@ -155,6 +159,17 @@ const DynamicDashboard = () => {
      
     // }
   };
+<<<<<<< HEAD
+=======
+  
+  const viewAllActivity = () => {
+  if (onViewAllActivity) {
+    onViewAllActivity(); 
+  } else {
+    navigate('/client-dashboard/notifications'); 
+  }
+};
+>>>>>>> 48d90d9 (gitignore edited)
 
   const handleChatAction = (action) => {
     if (action === 'start') {

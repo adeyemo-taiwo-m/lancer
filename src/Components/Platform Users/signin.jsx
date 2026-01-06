@@ -5,6 +5,21 @@ import useAuthService from '../auth'
 import SignupImage from '../../assets/Images/493b666c2098471b92173f16e306301b4206aacd.gif'
 import { axiosInstance } from '../axios/axios';
 
+<<<<<<< HEAD
+=======
+/**
+ Helper to clean the role string coming from the backend.
+ Converts "['client']" -> "client"
+ 
+ */
+const parseUserRole = (rawRole) => {
+  if (!rawRole) return null;
+  
+  // 1. If it's already an array, return the first item
+  if (Array.isArray(rawRole)) {
+    return rawRole[0];
+  }
+>>>>>>> 48d90d9 (gitignore edited)
 
 
 const Signin = () => {
