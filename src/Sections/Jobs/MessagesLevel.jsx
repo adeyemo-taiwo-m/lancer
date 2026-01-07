@@ -11,7 +11,7 @@ import {
   Wifi,
   WifiOff
 } from 'lucide-react';
-import socket from '../../Components/socket';
+import {socket} from '../../Components/socket';
 
 // Lazy load chat component
 const DirectMessageChat = lazy(() => import('./PersonalChat')); 

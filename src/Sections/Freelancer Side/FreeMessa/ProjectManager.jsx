@@ -2,8 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Send, Settings, MessageSquare } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import  { 
-  isSocketConnected, 
-  getConnectionStatus, 
+  // isSocketConnected, 
+  // getConnectionStatus, 
   API_URL,
   socket,
   onsocketeConnection,

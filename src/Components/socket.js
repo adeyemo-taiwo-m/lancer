@@ -270,7 +270,7 @@ export const hasJoinedRoom = () => userJoined;
 //   return socket;
 // };
 
-// export const getAPIUrl = () => API_URL;
+export const getAPIUrl = () => API_URL;
 
 // FILE TRANSFER FUNCTIONALITY
 

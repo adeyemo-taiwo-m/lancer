@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { Send, User, Circle, Phone, Video, MoreVertical, Smile , Paperclip} from 'lucide-react';
-import socket, { 
+import  { socket,
   isSocketConnected, 
   getConnectionStatus, 
   getAPIUrl

@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Send, User, Circle, Phone, Video, MoreVertical, Smile, Paperclip } from 'lucide-react';
 import TextareaAutosize from 'react-textarea-autosize';
-import socket, { 
+import { socket,
   isSocketConnected, 
   getConnectionStatus, 
   getAPIUrl
