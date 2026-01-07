@@ -18,6 +18,8 @@ const DynamicDashboard = () => {
   const [notifications, setNotifications] = useState([]);
   const [highRiskProjects, setHighRiskProjects] = useState([]);
   const [error, setError] = useState(null);
+  const [activeProjects, setActiveProjects] = useState(0);
+  const [completedProjects, setCompletedProjects] = useState(0);
   
   const navigate = useNavigate();
   
@@ -142,54 +144,72 @@ const DynamicDashboard = () => {
     }
   };
 
-  const processProjectsData = (projects) => {
-    let activeCount = 0;
-    let completedCount = 0;
-    let totalBudget = 0;
-    let upcomingDeadlinesCount = 0; 
-    const highRiskProjects = [];
-    const now = new Date();
+  // const processProjectsData = (projects) => {
+  //   let activeCount = 0;
+  //   let completedCount = 0;
+  //   let totalBudget = 0;
+  //   let upcomingDeadlinesCount = 0; 
+  //   const highRiskProjects = [];
+  //   const now = new Date();
+  //   console.log(projects)
 
-    projects.forEach((projectObj) => {
-      const projectKey = Object.keys(projectObj)[0];
-      const project = projectObj[projectKey];
+  //   projects.forEach((projectObj) => {
+  //     console.log(projectObj)
+  //     const projectKey = Object.keys(projectObj)[0];
+  //     const project = projectObj[projectKey];
 
-      if (project.status === 'ongoing' || project.status === 'active') {
-        activeCount++;
-      } else if (project.status === 'completed') {
-        completedCount++;
-      }
+  //     if (project.status === 'ongoing' || project.status === 'active') {
+  //       activeCount++;
+  //     } else if (project.status === 'completed') {
+  //       completedCount++;
+  //     }
 
-      if (project.budget && typeof project.budget === 'number') {
-        totalBudget += project.budget;
-      } 
+  //     if (project.budget && typeof project.budget === 'number') {
+  //       totalBudget += project.budget;
+  //     } 
 
-      const initDate = new Date(project.init_date);
-      const dueDate = calculateDueDate(project.init_date, project.duration);
-      const totalDurationMs = dueDate - initDate;
-      const elapsedMs = now - initDate;
+  //     const initDate = new Date(project.init_date);
+  //     const dueDate = calculateDueDate(project.init_date, project.duration);
+  //     const totalDurationMs = dueDate - initDate;
+  //     const elapsedMs = now - initDate;
       
-      const timeProgress = Math.min(Math.max((elapsedMs / totalDurationMs) * 100, 0), 100);
+  //     const timeProgress = Math.min(Math.max((elapsedMs / totalDurationMs) * 100, 0), 100);
 
-      if (timeProgress >= 75 && project.status !== 'completed' && project.status !== 'cancelled') {
-        highRiskProjects.push({
-          ...project,
-          timeProgress: Math.round(timeProgress),
-          dueDate: dueDate,
-          id: project.id || Object.keys(projectObj)[0] 
-        });
-        upcomingDeadlinesCount++; 
+  //     if (timeProgress >= 75 && project.status !== 'completed' && project.status !== 'cancelled') {
+  //       highRiskProjects.push({
+  //         ...project,
+  //         timeProgress: Math.round(timeProgress),
+  //         dueDate: dueDate,
+  //         id: project.id || Object.keys(projectObj)[0] 
+  //       });
+  //       upcomingDeadlinesCount++; 
+  //     }
+  //   });
+
+  //   return {
+  //     activeProjects: activeCount,
+  //     completedProjects: completedCount,
+  //     budgetSpent: Math.round(totalBudget),
+  //     upcomingDeadlines: upcomingDeadlinesCount, 
+  //     highRiskProjects: highRiskProjects 
+  //   };
+  // };
+  const projects = (p)=>{
+    p?.forEach((project)=>{
+      for(let [key, _] of Object.entries(project)){
+        if (_.status !== 'completed'){
+          let count = 0;
+          setActiveProjects(count+=1);
+        }else{
+          let completed = 0;
+          setCompletedProjects(completed+=1);
+        }
       }
-    });
-
-    return {
-      activeProjects: activeCount,
-      completedProjects: completedCount,
-      budgetSpent: Math.round(totalBudget),
-      upcomingDeadlines: upcomingDeadlinesCount, 
-      highRiskProjects: highRiskProjects 
-    };
-  };
+    })
+  }
+  useEffect(()=>{
+    projects(projectsData?.projects);
+  }, [projectsData?.projects])
 
   // --- EFFECTS ---
   useEffect(() => {
@@ -349,7 +369,7 @@ const DynamicDashboard = () => {
                         </div>
                       </div>
                       <h3 className="text-gray-600 text-sm font-medium mb-1">Active Projects</h3>
-                      <p className="text-3xl font-bold text-gray-900">{dashboardMetrics.activeProjects}</p>
+                      <p className="text-3xl font-bold text-gray-900">{ activeProjects > 9 ? activeProjects : `0${activeProjects}` }</p>
                     </div>
 
                     {/* Completed Projects Metric */}
@@ -360,7 +380,7 @@ const DynamicDashboard = () => {
                         </div>
                       </div>
                       <h3 className="text-gray-600 text-sm font-medium mb-1">Completed Projects</h3>
-                      <p className="text-3xl font-bold text-gray-900">{dashboardMetrics.completedProjects}</p>
+                      <p className="text-3xl font-bold text-gray-900">{completedProjects > 9 ? completedProjects : `0${completedProjects}`}</p>
                     </div>
 
                     {/* Budget Metric */}

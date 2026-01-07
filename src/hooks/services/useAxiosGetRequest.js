@@ -18,6 +18,7 @@ const useAxiosGetRequest = (link) => {
         setIsLoading(true);
         const response  = await request.get(link);
          if(response.status === 200){
+            console.log(response.data)
              setResoponseData(response?.data);
         }
         } catch (error) {
