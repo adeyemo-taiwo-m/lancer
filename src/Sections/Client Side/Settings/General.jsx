@@ -17,23 +17,7 @@ const GeneralSettings = () => {
     bio: ''
   });
 
-  const {getRequest, isLoading} = useAxiosGetRequest();
-
-  // Fetch profile data
-  useEffect(() => {
-    const fetchProfileData = async () => {
-      try {
-        const response = await getRequest('profile');
-        const {email} = response.profile_data;
-        setProfileData(response.profile_data);
-        // setFormData({email});
-      } catch (error) {
-        
-      }
-    };
-
-    fetchProfileData();
-  }, []);
+  const {responseData, isLoading} = useAxiosGetRequest('profile');
 
   const populateFormData = (data) => {
     setFormData({
@@ -75,14 +59,15 @@ const GeneralSettings = () => {
   };
 
   const handleCancel = () => {
-    if (profileData) {
-      populateFormData(profileData);
+    if (responseData) {
+      populateFormData(responseData?.profile_data);
     }
   };
 
   const getInitials = () => {
-    if (profileData?.firstname && profileData?.lastname) {
-      return `${profileData.firstname.charAt(0)}${profileData.lastname.charAt(0)}`.toUpperCase();
+    const {firstname, lastname }= responseData?.profil_data;
+    if (firstname && lastname) {
+      return `${firstname.charAt(0)}${lastname.charAt(0)}`.toUpperCase();
     }
     return 'AK';
   };

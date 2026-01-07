@@ -1,32 +1,34 @@
 
+import { useEffect, useState } from 'react';
 import useAxiosPrivate from '../../Components/axios/useAxiosPrivate'
 
 //Global get request is handled here.
-const useAxiosGetRequest = () => {
+const useAxiosGetRequest = (link) => {
     const request = useAxiosPrivate();
-    let responseData;
-    let errorMessage = {};
-    let isLoading = false;
-    const getRequest = async(link) => {
+    const [errorMessage, setErrorMessage] = useState({});
+    const [responseData, setResoponseData] = useState();
+    const [isLoading, setIsLoading] = useState(false);
+
+    useEffect(()=>{
+        getRequest();
+    }, [link])
+
+    const getRequest = async() => {
         try {
-        isLoading = true;
+        setIsLoading(true);
         const response  = await request.get(link);
          if(response.status === 200){
-            responseData = response?.data;
-            return responseData;
+            console.log(response.data)
+             setResoponseData(response?.data);
         }
         } catch (error) {
-            console.log(error);
-            isLoading = true;
-            if(error){
-                errorMessage = error;
-            } 
+            setErrorMessage(error);
         } finally{
-            isLoading = false;
+            setIsLoading(false);
         }
     }
     
-  return {getRequest, errorMessage, isLoading}
+  return {responseData, errorMessage, isLoading}
 }
 
 export default useAxiosGetRequest

@@ -4,11 +4,10 @@ import { Calendar, DollarSign, Bot, ArrowRight, Briefcase, CheckCircle, Sparkles
 import { useNavigate } from 'react-router-dom';
 import  { isSocketConnected, socket } from '../../Components/socket'; 
 import AISidebarChat from '../../Sections/Client Side/Client Assistant/SideAsssistant';
+import useAxiosGetRequest from '../../hooks/services/useAxiosGetRequest';
 
 
 const DynamicDashboard = () => {
-  const [profileData, setProfileData] = useState(null);
-  const [projectsData, setProjectsData] = useState([]);
   const [dashboardMetrics, setDashboardMetrics] = useState({
     activeProjects: 0,
     completedProjects: 0,
@@ -18,7 +17,6 @@ const DynamicDashboard = () => {
   
   const [notifications, setNotifications] = useState([]);
   const [highRiskProjects, setHighRiskProjects] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   
   const navigate = useNavigate();
@@ -26,7 +24,8 @@ const DynamicDashboard = () => {
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [showFAB, setShowFAB] = useState(true);
   const [fabTimeout, setFabTimeout] = useState(null);
-
+  const {responseData: profileData, isLoading} = useAxiosGetRequest('profile');
+  const {responseData: projectsData} = useAxiosGetRequest('projects');
   // --- NOTIFICATION HELPERS ---
   const getNotificationConfig = (type) => {
     switch (type) {
@@ -59,46 +58,24 @@ const DynamicDashboard = () => {
 
   const toggleChat = () => setIsChatOpen(prev => !prev);
 
-  // --- DATA FETCHING  ---
-  const fetchProfileData = async (token, apiUrl) => {
-    try {
-      const response = await axios.get(`${apiUrl}/api/profile`, {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-        },
-      });
-
-      // Axios returns data in response.data directly
-      const data = response.data;
-      
-      if (Array.isArray(data) && data.length > 0) {
-        return data[0].profile_data || data[0];
-      }
-      return data.profile_data || data;
-    } catch (err) {
-      console.error('Error fetching profile:', err);
-      return null;
-    }
-  };
-
   const fetchProjectsData = async (token, apiUrl) => {
-    try {
-      const response = await axios.get(`${apiUrl}/api/projects`, {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-        },
-      });
+    // try {
+    //   const response = await axios.get(`${apiUrl}/api/projects`, {
+    //     headers: {
+    //       'Authorization': `Bearer ${token}`,
+    //     },
+    //   });
       
-      const data = response.data;
+    //   const data = response.data;
 
-      if (data.well_received && data.projects) {
-        return data.projects;
-      }
-      return [];
-    } catch (err) {
-      console.error('Error fetching projects:', err);
-      return [];
-    }
+    //   if (data.well_received && data.projects) {
+    //     return data.projects;
+    //   }
+    //   return [];
+    // } catch (err) {
+    //   console.error('Error fetching projects:', err);
+    //   return [];
+    // }
   };
 
   // --- HELPERS ---
@@ -218,7 +195,6 @@ const DynamicDashboard = () => {
   useEffect(() => {
     const fetchAllData = async () => {
       try {
-        setLoading(true);
         const token = localStorage.getItem('access_jwt');
         const apiUrl = import.meta.env.VITE_API_URL;
 
@@ -227,11 +203,6 @@ const DynamicDashboard = () => {
           return;
         }
 
-        const profile = await fetchProfileData(token, apiUrl);
-        const projects = await fetchProjectsData(token, apiUrl);
-
-        setProfileData(profile);
-        setProjectsData(projects);
 
         const result = processProjectsData(projects);
         setDashboardMetrics({
@@ -267,7 +238,6 @@ const DynamicDashboard = () => {
         console.error('Error fetching dashboard data:', err);
         setError('Failed to load dashboard data');
       } finally {
-        setLoading(false);
       }
     };
 
@@ -302,7 +272,7 @@ const DynamicDashboard = () => {
     };
   }, [fabTimeout]);
 
-  if (loading) {
+  if (isLoading) {
     return (
       <div className="flex items-center justify-center w-full h-full bg-gray-50">
         <div className="text-center">
@@ -313,7 +283,7 @@ const DynamicDashboard = () => {
     );
   }
 
-  const firstName = profileData?.firstname || 'User';
+  const firstName = profileData?.profile_data?.firstname || 'User';
   const userInitials = firstName.charAt(0).toUpperCase();
 
   return (
@@ -328,18 +298,21 @@ const DynamicDashboard = () => {
               <div className="flex flex-col md:flex-row justify-between md:items-start mb-8 gap-4 bg-[#2255D7] px-8 py-10 rounded-xl">
                 <div>
                   <h1 className="text-xl md:text-xl font-semibold text-white mb-2">
-                    Welcome, {firstName}
+                    Welcome back, {firstName}
                   </h1>
                   <p className="text-white text-sm">Here's what's happening with your project today.</p>
                 </div>
                 <div className="flex gap-3 flex-shrink-0">
+                  <button className="px-6 py-3 bg-gray-900 text-white rounded-lg font-medium hover:bg-gray-800 transition-colors whitespace-nowrap">
+                    New Project
+                  </button>
                   <button className="px-6 py-3 bg-gray-900 text-white rounded-lg font-medium hover:bg-gray-800 transition-colors whitespace-nowrap">
                     Invite Team
                   </button>
                 </div>
               </div>
 
-              {projectsData.length === 0 ? (
+              {projectsData?.projects?.length === 0 ? (
                 /* Empty UI */
                 <div className="p-16 shadow-sm border third-font h-[70vh] flex items-center justify-center border-gray-100">
                   <div className="flex flex-col items-center justify-center text-center max-w-md mx-auto">
@@ -424,7 +397,7 @@ const DynamicDashboard = () => {
                       </div>
 
                       <div className="space-y-0">
-                        {projectsData.slice(0, 2).map((projectObj, index) => {
+                        {projectsData && projectsData?.projects?.slice(0, 2).map((projectObj, index) => {
                           const projectKey = Object.keys(projectObj)[0];
                           const project = projectObj[projectKey];
                           
@@ -433,7 +406,8 @@ const DynamicDashboard = () => {
 
                           const progress = calculateProgress(project);
                           const dueDate = calculateDueDate(project.init_date, project.duration);
-                          const isLast = index === projectsData.slice(0, 2).length - 1;
+                          const{projects} = projectsData;
+                          const isLast = index === projects.slice(0, 2).length - 1;
 
                           return (
                             <div 
@@ -516,7 +490,7 @@ const DynamicDashboard = () => {
                         )}
 
                      <button 
-                      onClick={viewAllActivity} 
+                      // onClick={viewAllActivity} 
                       className="w-full text-center py-3 text-blue-600 hover:text-blue-700 font-medium flex items-center justify-center gap-2 mt-2"
                     >
                       View all activity <ArrowRight size={16} />
