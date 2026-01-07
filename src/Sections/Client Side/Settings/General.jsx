@@ -24,7 +24,6 @@ const GeneralSettings = () => {
     const fetchProfileData = async () => {
       try {
         const response = await getRequest('profile');
-        console.log(response)
         const {email} = response.profile_data;
         setProfileData(response.profile_data);
         // setFormData({email});

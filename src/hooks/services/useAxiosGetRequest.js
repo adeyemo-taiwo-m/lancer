@@ -12,16 +12,17 @@ const useAxiosGetRequest = () => {
         isLoading = true;
         const response  = await request.get(link);
          if(response.status === 200){
-            isLoading = false
             responseData = response?.data;
             return responseData;
         }
         } catch (error) {
             console.log(error);
-            isLoading = false;
+            isLoading = true;
             if(error){
                 errorMessage = error;
             } 
+        } finally{
+            isLoading = false;
         }
     }
     

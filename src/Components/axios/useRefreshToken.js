@@ -1,14 +1,14 @@
-import React from 'react'
+
+import useAuth from '../../utils/useAuth';
 import { axiosInstance } from './axios'
+const setAuth = useAuth();
 
 function useRefreshToken() {
     const refresh = async () => {
-        //change the url to default refresh token url
         const response = await axiosInstance.get('/token_refresh');
-        //replace setauthData with function tht stores token;
-        setAuthData(prev, ()=>{
+        setAuth(prev, ()=>{
             const refreshToken = response.data.refresh_jwt;
-             return {...prev, refresh_jwt: refreshToken };
+             return {...prev, access_jwt: refreshToken };
         });
         return response.data.refresh_jwt;
     }
