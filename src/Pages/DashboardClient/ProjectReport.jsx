@@ -61,26 +61,6 @@ const DynamicDashboard = () => {
 
   const toggleChat = () => setIsChatOpen(prev => !prev);
 
-  const fetchProjectsData = async (token, apiUrl) => {
-    // try {
-    //   const response = await axios.get(`${apiUrl}/api/projects`, {
-    //     headers: {
-    //       'Authorization': `Bearer ${token}`,
-    //     },
-    //   });
-      
-    //   const data = response.data;
-
-    //   if (data.well_received && data.projects) {
-    //     return data.projects;
-    //   }
-    //   return [];
-    // } catch (err) {
-    //   console.error('Error fetching projects:', err);
-    //   return [];
-    // }
-  };
-
   // --- HELPERS ---
   const getTimeAgo = (dateInput) => {
     const date = new Date(dateInput);
@@ -144,58 +124,6 @@ const DynamicDashboard = () => {
       console.log('Watch demo clicked');
     }
   };
-
-  // const processProjectsData = (projects) => {
-  //   let activeCount = 0;
-  //   let completedCount = 0;
-  //   let totalBudget = 0;
-  //   let upcomingDeadlinesCount = 0; 
-  //   const highRiskProjects = [];
-  //   const now = new Date();
-  //   console.log(projects)
-
-  //   projects.forEach((projectObj) => {
-  //     console.log(projectObj)
-  //     const projectKey = Object.keys(projectObj)[0];
-  //     const project = projectObj[projectKey];
-
-  //     if (project.status === 'ongoing' || project.status === 'active') {
-  //       activeCount++;
-  //     } else if (project.status === 'completed') {
-  //       completedCount++;
-  //     }
-
-  //     if (project.budget && typeof project.budget === 'number') {
-  //       totalBudget += project.budget;
-  //     } 
-
-  //     const initDate = new Date(project.init_date);
-  //     const dueDate = calculateDueDate(project.init_date, project.duration);
-  //     const totalDurationMs = dueDate - initDate;
-  //     const elapsedMs = now - initDate;
-      
-  //     const timeProgress = Math.min(Math.max((elapsedMs / totalDurationMs) * 100, 0), 100);
-
-  //     if (timeProgress >= 75 && project.status !== 'completed' && project.status !== 'cancelled') {
-  //       highRiskProjects.push({
-  //         ...project,
-  //         timeProgress: Math.round(timeProgress),
-  //         dueDate: dueDate,
-  //         id: project.id || Object.keys(projectObj)[0] 
-  //       });
-  //       upcomingDeadlinesCount++; 
-  //     }
-  //   });
-
-  //   return {
-  //     activeProjects: activeCount,
-  //     completedProjects: completedCount,
-  //     budgetSpent: Math.round(totalBudget),
-  //     upcomingDeadlines: upcomingDeadlinesCount, 
-  //     highRiskProjects: highRiskProjects 
-  //   };
-  // };
-
   
   const projects = (p)=>{
     p?.forEach((project)=>{
@@ -234,29 +162,7 @@ const DynamicDashboard = () => {
     projects(projectsData?.projects);
   }, [projectsData?.projects])
 
-  // --- EFFECTS ---
-  useEffect(() => {
-    const fetchAllData = async () => {
-      try {
-        const token = localStorage.getItem('access_jwt');
-        const apiUrl = import.meta.env.VITE_API_URL;
-
-        if (!token || !apiUrl) {
-          setError('Missing authentication or API configuration');
-          return;
-        }
-
-
-        const result = processProjectsData(projects);
-        setDashboardMetrics({
-          activeProjects: result.activeProjects,
-          completedProjects: result.completedProjects,
-          budgetSpent: result.budgetSpent,
-          upcomingDeadlines: result.upcomingDeadlines
-        });
-        setHighRiskProjects(result.highRiskProjects);
-
-        const fetchNotifications = async () => {
+   const fetchNotifications = async () => {
             try {
               // Updated to Axios
               const res = await axios.get(`${apiUrl}/api/notifications`, {
@@ -273,19 +179,7 @@ const DynamicDashboard = () => {
             } catch (e) {
               console.error("Error fetching notifications", e);
             }
-        };
-        
-        await fetchNotifications();
-        setError(null);
-      } catch (err) {
-        console.error('Error fetching dashboard data:', err);
-        setError('Failed to load dashboard data');
-      } finally {
-      }
-    };
-
-    fetchAllData();
-  }, []);
+        };  
 
   useEffect(() => {
     const handleClientNotification = (newNotification) => {
