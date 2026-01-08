@@ -20,6 +20,7 @@ const DynamicDashboard = () => {
   const [error, setError] = useState(null);
   const [activeProjects, setActiveProjects] = useState(0);
   const [completedProjects, setCompletedProjects] = useState(0);
+  const [upcomingDeadline, setUpcomingDeadline] = useState(0);
   
   const navigate = useNavigate();
   
@@ -194,12 +195,34 @@ const DynamicDashboard = () => {
   //     highRiskProjects: highRiskProjects 
   //   };
   // };
+
+  
   const projects = (p)=>{
     p?.forEach((project)=>{
       for(let [key, _] of Object.entries(project)){
         if (_.status !== 'completed'){
           let count = 0;
           setActiveProjects(count+=1);
+          let upcomingDeadline = 0;
+          const initiationDate = new Date(_.init_date).toLocaleDateString();
+          const dateNow = new Date();
+          let initdateFormatted = initiationDate.split("/");
+          const month = initdateFormatted[0];
+          const year = +initdateFormatted[2];
+          const day = +initdateFormatted[1];
+          let formattedYear = year;
+          let formattedMonth = +month + _.duration;
+          if(formattedMonth > 12){
+            // formattedMonth - 1 is used because js month is 0 based i.e 0 - jannuary 
+            formattedYear += Math.floor((formattedMonth - 1)/ 12);
+            formattedMonth = ((formattedMonth - 1) % 12) + 1;
+          }
+          const finalDate = new Date(formattedYear, formattedMonth - 1, day);
+          const diffMs = finalDate - dateNow;
+          const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+          if(diffDays <= 7){
+            setUpcomingDeadline(upcomingDeadline += 1);
+          }
         }else{
           let completed = 0;
           setCompletedProjects(completed+=1);
@@ -402,7 +425,7 @@ const DynamicDashboard = () => {
                         </div>
                       </div>
                       <h3 className="text-gray-600 text-sm font-medium mb-1">Upcoming Deadlines</h3>
-                      <p className="text-3xl font-bold text-gray-900">{dashboardMetrics.upcomingDeadlines}</p>
+                      <p className="text-3xl font-bold text-gray-900">{upcomingDeadline > 9 ? upcomingDeadline : `0${upcomingDeadline}`}</p>
                     </div>
                   </div>
 
