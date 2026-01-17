@@ -6,7 +6,7 @@ import useAxiosGetRequest from '../../../hooks/services/useAxiosGetRequest';
 const GeneralSettings = () => {
   
   
-  const [profileData, setProfileData] = useState(null);
+  const [profileName, setProfileName] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [activeTab, setActiveTab] = useState('profile');
   const [formData, setFormData] = useState({
@@ -18,7 +18,6 @@ const GeneralSettings = () => {
   });
 
   const {responseData, isLoading} = useAxiosGetRequest('profile');
-
   const populateFormData = (data) => {
     setFormData({
       fullName: `${data.firstname || ''} ${data.lastname || ''}`.trim(),
@@ -65,12 +64,18 @@ const GeneralSettings = () => {
   };
 
   const getInitials = () => {
-    const {firstname, lastname }= responseData?.profil_data;
-    if (firstname && lastname) {
+    if (responseData?.profile_data) {
+      const {firstname, lastname} = responseData.profile_data;
       return `${firstname.charAt(0)}${lastname.charAt(0)}`.toUpperCase();
+    }else{
+      return 'AK';
     }
-    return 'AK';
+ 
   };
+
+  useEffect(()=>{
+    setProfileName(getInitials());
+  }, [responseData?.profile_data])
 
   const settingsTabs = [
     { id: 'profile', label: 'Profile Settings', icon: User },
@@ -151,7 +156,7 @@ const GeneralSettings = () => {
                     <h3 className="text-sm font-medium text-gray-700 mb-4">Profile Picture</h3>
                     <div className="flex items-center gap-4">
                       <div className="w-20 h-20 rounded-full bg-gradient-to-br from-pink-400 to-purple-500 flex items-center justify-center flex-shrink-0">
-                        <span className="text-white font-semibold text-2xl">{getInitials()}</span>
+                        <span className="text-white font-semibold text-2xl">{profileName}</span>
                       </div>
                       <div className="flex gap-2">
                         <button className="px-4 py-2 bg-gray-900 text-white text-sm font-medium rounded-lg hover:bg-gray-800 transition-colors">
@@ -176,7 +181,7 @@ const GeneralSettings = () => {
                           type="text"
                           id="fullName"
                           name="fullName"
-                          value={formData.fullName}
+                          value={formData.fullname}
                           onChange={handleInputChange}
                           className="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                           placeholder="Enter your full name"

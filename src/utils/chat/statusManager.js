@@ -32,7 +32,9 @@ export class StatusManager {
    * Mark the last incomplete status message as complete
    */
   static markLastStatusComplete(messages) {
-    const lastStatusIndex = messages.reduceRight((acc, msg, idx) => {
+    console.log(messages)
+    const lastStatusIndex = messages?.reduceRight((acc, msg, idx) => {
+      console.log(msg, acc, idx)
       if (acc === -1 && msg.isStatus && !msg.isComplete) return idx;
       return acc;
     }, -1);

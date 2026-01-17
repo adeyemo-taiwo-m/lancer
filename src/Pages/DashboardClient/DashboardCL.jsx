@@ -260,8 +260,8 @@ const DashboardCl = () => {
                   </p>
                 </div>
 
-                                <ChevronDown size={16} className={`text-gray-400 flex-shrink-0 transition-transform duration-200 ${isProfileMenuOpen ? 'rotate-180 text-blue-600' : ''}`} />
-                            </button>
+                  <ChevronDown size={16} className={`text-gray-400 flex-shrink-0 transition-transform duration-200 ${isProfileMenuOpen ? 'rotate-180 text-blue-600' : ''}`} />
+              </button>
 
               {/* THE DROPDOWN MENU */}
               {isProfileMenuOpen && (
@@ -276,7 +276,7 @@ const DashboardCl = () => {
                   {/* View Profile Option */}
                   {userComponent.map((item)=>{
                     const Icons = item.componentIcon;
-                    return <button onClick={()=> onmenuClick(item.label, false) } className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-blue-50 hover:text-blue-700 flex items-center gap-2 transition-colors">
+                    return <button key={item.id} onClick={()=> onmenuClick(item.label, false) } className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-blue-50 hover:text-blue-700 flex items-center gap-2 transition-colors">
                       <Icons size={16} /> {item.componentName}
                     </button>
                   })}

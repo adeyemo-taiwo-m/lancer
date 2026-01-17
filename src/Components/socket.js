@@ -1,5 +1,6 @@
 
 import { io } from "socket.io-client";
+import useGetAuth from "../utils/useGetAuth";
 
 export const API_URL = import.meta.env.VITE_API_URL;
 
@@ -8,17 +9,17 @@ let isConnected = false;
 let userJoined = false;
 let connectionPromise = null;
 let isConnecting = false;
+let newConnection = null;
+export let hasJoined = false;
 export let socket;
+const getAuth = useGetAuth();
+
 
 // FIXED: Function to create socket instance (called only once)
 const createSocket = () => {
-  // if (socket) {
-  //   console.log('⚠️ Socket already exists, reusing instance');
-  //   return socket;
-  // }
-
-  console.log('🏗️ Creating new socket instance');
-  const newConnection = io(API_URL, {
+  const {access_jwt, user_id} = getAuth();
+  if(access_jwt && user_id){
+    newConnection = io(API_URL, {
     autoConnect: false,
     path: "/socket.io/",
     transports: ['websocket', 'polling'],
@@ -28,22 +29,24 @@ const createSocket = () => {
     reconnectionDelay: 1000,
     reconnectionDelayMax: 10000,
     
-    auth: (cb) => {
-      const token = localStorage.getItem('access_jwt') || localStorage.getItem('access_token');
-      const userId = localStorage.getItem('user_id');
-      
-      console.log('🔐 Socket auth callback - Token:', token ? 'Present' : 'Missing', 'UserId:', userId);
-      
-      cb({
-        token: token,
-        user_id: userId
-      });
+    auth: {
+      token: access_jwt,
+      user_id: user_id
     }
   });
+  }
+
 
   setupBaseHandlers();
   
-  return newConnection;
+  
+  return newConnection.connect();
+};
+
+export const initializeSocket = () => {
+  if(socket) return socket;
+  socket = createSocket();
+  return socket;
 };
 
 // Function to get user ID
@@ -52,18 +55,6 @@ const getUserData = () => {
   return userId;
 };
 
-// FIXED: Function to join user's room with proper error handling
-const joinUserRoom = () => {
-  const userId = getUserData();
-  if(userId && isConnected){
-  const roomData = {
-    room_name: String(userId),
-    user: parseInt(userId)
-  };
-  const clientSocket = initializeSocket();
-  clientSocket.emit('join', roomData);
-  }
-};
 
 // FIXED: Setup base handlers with proper room joining
 const setupBaseHandlers = () => {
@@ -78,7 +69,7 @@ const setupBaseHandlers = () => {
   socket.removeAllListeners('reconnecting');
 
   socket.on('disconnect', (reason) => {
-    console.log('❌ Disconnected from server:', reason);
+    // console.log('❌ Disconnected from server:', reason);
     isConnected = false;
     userJoined = false;
     isConnecting = false;
@@ -92,7 +83,7 @@ const setupBaseHandlers = () => {
   });
 
     socket.on('reconnecting', () => {
-        console.log('🔌 Reconnection attempt started...');
+        // console.log('🔌 Reconnection attempt started...');
         isConnecting = true; // Crucial: Set this flag
         isConnected = false;
         userJoined = false;
@@ -100,7 +91,7 @@ const setupBaseHandlers = () => {
 
 
 socket.on('reconnect', () => {
-    console.log('🔄 Reconnected to server');
+    // console.log('🔄 Reconnected to server');
     isConnected = true;
     isConnecting = false; // Connection is successful
     userJoined = false; // Must rejoin room
@@ -114,18 +105,14 @@ socket.on('reconnect', () => {
     
     // Retry once after 1 second
     setTimeout(() => {
-      console.log('🔄 Retrying room join...');
+      // console.log('🔄 Retrying room join...');
       joinUserRoom();
     }, 1000);
   });
 };
 
 // FIXED: Initialize socket connection with better promise handling
-export const initializeSocket = () => {
-  if(socket) return socket;
-  socket = createSocket();
-  return socket;
-};
+
 
     
 //     //   // const connectTimeout = setTimeout(() => {
@@ -219,24 +206,26 @@ export function handleoffRconnect(handlecloseReconnection){
   return socket.off('re-connect', handlecloseReconnection);
 }
 
-export const onNewMessage =(message_content, sender_tag, own_id, recipient_id)=>{
-  return initializeSocket().on('new_message', {message_content, sender_tag,own_id,recipient_id} );
+export const onNewMessage =()=>{
+  return socket.on('new_message', (dt)=>{
+    console.log(dt)
+  } );
 }
 // Ai intsruction
 export const onInstructionControl = (command, data)=>{
-  return initializeSocket().on('control_instruction', {command, data});
+  return socket.on('control_instruction', {command, data});
 }
 
 export const onNotification = (message, sender, type, anc)=>{
-  return initializeSocket().on('notification', {message, sender, type, anc});
+  return socket.on('notification', {message, sender, type, anc});
 }
 
 export const onStatusUpdate = (update)=>{
-  return initializeSocket().on('status_update', {update});
+  return socket.on('status_update', {update});
 }
 
 export const onSendMessage = (message_content ,own_id, recipient_id)=>{
-  return initializeSocket().on('send_message', {message_content, own_id, recipient_id});
+  return socket.on('send_message', {message_content, own_id, recipient_id});
 }
 
 
@@ -306,14 +295,14 @@ export const extractFileMetadata = async (file, tags = []) => {
         tags: tags
       };
       
-      console.log('📦 File packet created:', {
-        filename: fileName,
-        ext: ext,
-        size_bytes: file.size,
-        raw_file_length: filePacket.raw_file.length,
-        first_bytes: filePacket.raw_file.slice(0, 10),
-        tags: tags
-      });
+      // console.log('📦 File packet created:', {
+      //   filename: fileName,
+      //   ext: ext,
+      //   size_bytes: file.size,
+      //   raw_file_length: filePacket.raw_file.length,
+      //   first_bytes: filePacket.raw_file.slice(0, 10),
+      //   tags: tags
+      // });
       
       resolve(filePacket);
     };
@@ -384,8 +373,8 @@ export const sendFileToUser = async (recipientUserId, file, tags = [], additiona
  * @param {Function} onFileReceived - Callback when file is received
  */
 export const setupFileTransferHandlers = (onFileReceived) => {
-  console.log('📥 Setting up file transfer handlers...');
-  
+  // console.log('📥 Setting up file transfer handlers...');
+  // initializeSocket();
   // if (!socket) {
   //   console.warn('⚠️ Socket not initialized, creating socket first');
   //   createSocket();
@@ -396,13 +385,13 @@ export const setupFileTransferHandlers = (onFileReceived) => {
   socket.removeAllListeners('file_upload_complete');
   socket.removeAllListeners('file_upload_error');
   
-  const clientSocket = initializeSocket();
+  // const clientSocket = initializeSocket();
   // Handle incoming file notifications
-  clientSocket.on('file_received', (data) => {
-    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-    console.log('📥 FILE RECEIVED EVENT TRIGGERED');
-    console.log('Data:', JSON.stringify(data, null, 2));
-    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+  socket.on('file_received', (data) => {
+    // console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+    // console.log('📥 FILE RECEIVED EVENT TRIGGERED');
+    // console.log('Data:', JSON.stringify(data, null, 2));
+    // console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
     
     if (data.file_url) {
       const fileData = {
@@ -418,43 +407,43 @@ export const setupFileTransferHandlers = (onFileReceived) => {
         message_id: data.message_id
       };
       
-      console.log('✅ File data processed:', {
-        filename: fileData.filename,
-        from: fileData.sender_id,
-        file_url: fileData.file_url
-      });
+      // console.log('✅ File data processed:', {
+      //   filename: fileData.filename,
+      //   from: fileData.sender_id,
+      //   file_url: fileData.file_url
+      // });
       
       if (onFileReceived && typeof onFileReceived === 'function') {
         onFileReceived(fileData);
       }
     } else {
-      console.warn('⚠️ Received file notification without file_url');
-      console.log('Data structure:', Object.keys(data));
+      // console.warn('⚠️ Received file notification without file_url');
+      // console.log('Data structure:', Object.keys(data));
     }
   });
   
   // Handle upload progress
   clientSocket.on('file_upload_progress', (data) => {
-    console.log('📊 File upload progress:', data.progress, '%');
+    // console.log('📊 File upload progress:', data.progress, '%');
   });
   
   // Handle upload completion
   clientSocket.on('file_upload_complete', (data) => {
-    console.log('✅ File upload complete:', data);
+    // console.log('✅ File upload complete:', data);
   });
   
   // Handle upload errors
   clientSocket.on('file_upload_error', (data) => {
-    console.error('❌ File upload error:', data.error);
+    // console.error('❌ File upload error:', data.error);
   });
   
-  console.log('✅ File transfer handlers setup complete');
-  console.log('Listening for events:', [
-    'file_received',
-    'file_upload_progress', 
-    'file_upload_complete',
-    'file_upload_error'
-  ]);
+  // console.log('✅ File transfer handlers setup complete');
+  // console.log('Listening for events:', [
+  //   'file_received',
+  //   'file_upload_progress', 
+  //   'file_upload_complete',
+  //   'file_upload_error'
+  // ]);
 };
 
 /**
@@ -466,7 +455,7 @@ export const removeFileTransferHandlers = () => {
     socket.removeAllListeners('file_upload_progress');
     socket.removeAllListeners('file_upload_complete');
     socket.removeAllListeners('file_upload_error');
-    console.log('🧹 File transfer handlers removed');
+    // console.log('🧹 File transfer handlers removed');
   }
 };
 
@@ -475,7 +464,7 @@ export const removeFileTransferHandlers = () => {
  */
 export const downloadFileFromUrl = async (fileUrl, filename) => {
   try {
-    console.log('⬇️ Starting download:', filename);
+    // console.log('⬇️ Starting download:', filename);
     
     const response = await fetch(fileUrl);
     if (!response.ok) throw new Error('Download failed');
@@ -494,7 +483,7 @@ export const downloadFileFromUrl = async (fileUrl, filename) => {
     
     window.URL.revokeObjectURL(blobUrl);
     
-    console.log('✅ Download completed:', filename);
+    // console.log('✅ Download completed:', filename);
   } catch (error) {
     console.error('❌ Download failed:', error);
     window.open(fileUrl, '_blank');

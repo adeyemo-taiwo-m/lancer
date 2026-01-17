@@ -2,7 +2,7 @@
 // FIXED: AISidebarChat Component (Redux Integrated)
 // ==========================================
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { useSelector } from 'react-redux'; // <--- NEW IMPORT
+import { useDispatch, useSelector } from 'react-redux'; // <--- NEW IMPORT
 import { Send, Paperclip, Loader2, CheckCircle, Bot, X, FileText } from 'lucide-react';
 import  { socket,sendFileToUser, setupFileTransferHandlers, removeFileTransferHandlers } from '../../../Components/socket';
 import TextareaAutosize from 'react-textarea-autosize';
@@ -10,6 +10,11 @@ import { useChatSocket } from '../../../hooks/useChatSocket';
 import { MessageProcessor } from '../../../utils/chat/messageProcessor';
 import { StatusManager } from '../../../utils/chat/statusManager';
 import { ASSISTANT_ID } from '../../../utils/chat/chatConstant';
+import useGetAuth from '../../../utils/useGetAuth';
+import useAxiosGetRequest from '../../../hooks/services/useAxiosGetRequest';
+import { useSearchParams } from 'react-router-dom';
+import useChatJoined from '../../../hooks/useChatJoined';
+import { onMessageSend } from '../../../store/slices/messengerSlice';
 
 const AISidebarChat = ({
   assistantName = 'Client Assistant',
@@ -33,27 +38,35 @@ const AISidebarChat = ({
   const [userAvatar, setUserAvatar] = useState('U');
   const [uploadingFiles, setUploadingFiles] = useState(false);
 
-  // Initialize userId from Redux if available, otherwise fallback to localStorage
-  const [userId, setUserId] = useState(() => authUserId || localStorage.getItem('user_id'));
+
+  const dispatch = useDispatch();
+  const {responseData, isLoading} = useAxiosGetRequest('profile');
+  const getAuth = useGetAuth();
+  const {user_id} = getAuth();
+  const {userJoined} = useChatJoined(user_id);
 
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
   const fileInputRef = useRef(null);
   const messageProcessorRef = useRef(null);
-
-  // Sync userId if Redux updates (e.g., login happens after mount)
-  useEffect(() => {
-    if (authUserId) {
-        setUserId(authUserId);
-    }
-  }, [authUserId]);
+  
+ 
+  const [searchParams, setSearchParams] = useSearchParams({
+      chat_type: 'client_assistant',
+      own_id: user_id,
+      recipient_id: ASSISTANT_ID
+  });
+  const queryParams = searchParams.toString();
+  const {responseData: chatQuery, isLoading: chatLoading} = useAxiosGetRequest(`chat?${queryParams}`);
+ 
 
   // Initialize MessageProcessor
   useEffect(() => {
-    if (userId) {
-      messageProcessorRef.current = new MessageProcessor(userId, assistantName, userName);
+    if (user_id) {
+      messageProcessorRef.current = new MessageProcessor(user_id, assistantName, userName);
     }
-  }, [assistantName, userName, userId]);
+  }, [assistantName, userName, user_id]);
+
 
   // Handle file received callback
   const handleFileReceived = useCallback((fileData) => {
@@ -81,7 +94,7 @@ const AISidebarChat = ({
   // Use the hook for MESSAGING, but we ignore its 'isConnected' return for the UI
   // because Redux is now the authority.
   const { sendMessage: socketSendMessage } = useChatSocket(socket, {
-    currentUserId: userId,
+    currentUserId: user_id,
     assistantName,
     userName,
     assistantId: ASSISTANT_ID,
@@ -121,94 +134,56 @@ const AISidebarChat = ({
     }
   });
 
+
   // DEFINE "READY" STATE
   // The chat is only ready if the socket is connected AND we have joined the room
   const isChatReady = isSocketConnected && hasJoinedRoom;
 
-  const fetchUserProfile = useCallback(async () => {
-    try {
-      const API_URL = import.meta.env.VITE_API_URL;
-      const authToken = localStorage.getItem('access_jwt') || localStorage.getItem('access_token');
-      if (!API_URL || !authToken) return;
-
-      const response = await fetch(`${API_URL}/api/profile`, {
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${authToken}`
-        },
-      });
-
-      if (!response.ok) return;
-
-      const profileResponse = await response.json();
-      if (profileResponse.well_received && profileResponse.profile_data) {
-        const profile = profileResponse.profile_data;
-        const firstInitial = profile.firstname ? profile.firstname.charAt(0).toUpperCase() : '';
-        const lastInitial = profile.lastname ? profile.lastname.charAt(0).toUpperCase() : '';
-        setUserAvatar(firstInitial + lastInitial || 'U');
-        setSenderName(profile.username || profile.firstname || 'You');
-      }
-    } catch (error) {
-      console.error('Error fetching user profile:', error);
+  const fetchUserProfile = useCallback( () => {
+    const firstInitial = responseData?.profile_data?.firstname.charAt(0).toUpperCase();
+    const lastInitial = responseData?.profile_data?.lastname.charAt(0).toUpperCase();
+    if(firstInitial !== '' && lastInitial !== ''){
+      setUserAvatar(firstInitial + lastInitial || 'U');
+      setSenderName( responseData?.profile_data?.firstname || 'You');
     }
-  }, []);
+  }, [responseData?.profile_data]);
 
-  const initializeChat = useCallback(async (currentUserId) => {
-    try {
-      const API_URL = import.meta.env.VITE_API_URL;
-      if (!API_URL) throw new Error('API URL not configured');
+  const initializeChat = useCallback( () => {
+    console.log(chatQuery?.message_history)
+   setMessages(chatQuery?.message_history);
+  }, [chatQuery?.message_history]);
 
-      const queryParams = new URLSearchParams({
-        chat_type: 'client_assistant',
-        own_id: currentUserId,
-        recipient_id: ASSISTANT_ID
-      });
+  // useEffect(() => {
+  //   setupFileTransferHandlers(handleFileReceived);
+  //   return () => {
+  //     removeFileTransferHandlers();
+  //   };
+  // }, [handleFileReceived]);
 
-      const headers = { 'Content-Type': 'application/json' };
-      const authToken = localStorage.getItem('access_jwt') || localStorage.getItem('access_token');
-      if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
-
-      const response = await fetch(`${API_URL}/api/chat?${queryParams}`, {
-        method: 'GET',
-        headers
-      });
-
-      let chatData = await response.json();
-
-      if (!response.ok) {
-        throw new Error(chatData.error_message || `HTTP ${response.status}: Failed to initialize chat`);
-      }
-
-      if (chatData.message_history && Array.isArray(chatData.message_history) && messageProcessorRef.current) {
-        const formattedMessages = messageProcessorRef.current.formatChatHistory(chatData.message_history);
-        setMessages(formattedMessages);
-      }
-
-    } catch (error) {
-      console.error('Chat initialization error:', error);
-      setSocketError(error.message);
-    } finally {
-      setIsLoadingChat(false);
-    }
-  }, []);
 
   useEffect(() => {
-    setupFileTransferHandlers(handleFileReceived);
-    return () => {
-      removeFileTransferHandlers();
+    fetchUserProfile();
+    initializeChat();
+  }, [responseData?.profile_data, chatQuery?.messge_history]);
+
+  useEffect(()=>{
+    const scrollIntoView = ()=>{
+      messagesEndRef?.current?.scrollIntoView({ behavior: 'smooth' });
     };
-  }, [handleFileReceived]);
+    
+    scrollIntoView();
+  }, [messages])
 
   useEffect(() => {
-    if (userId) {
-      fetchUserProfile();
-      initializeChat(userId);
+    const handleNewMessage = (message)=>{
+      console.log(message);
+      setMessages(prevM => {
+        return [...prevM, message]
+      });
     }
-  }, [fetchUserProfile, initializeChat, userId]);
-
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, isTyping]);
+    socket.on('new_message', handleNewMessage);
+    return ()=> socket.off('new_message', handleNewMessage)
+  }, [socket]);
 
   const uploadFiles = async () => {
     if (attachments.length === 0) return [];
@@ -251,20 +226,16 @@ const AISidebarChat = ({
 
   const handleSendMessage = async () => {
     // USE NEW REDUX STATUS
-    if ((!inputValue.trim() && attachments.length === 0) || !isChatReady) return;
-    if (!userId) {
-        console.error("Cannot send message: Missing User ID");
-        return;
-    }
+    if ((!inputValue && attachments.length === 0) ) return;
 
-    setMessages(prev => StatusManager.markLastStatusComplete(prev));
+    // setMessages(prev => StatusManager.markLastStatusComplete(prev));
 
     let uploadedFiles = [];
     if (attachments.length > 0) {
       uploadedFiles = await uploadFiles();
     }
 
-    if (inputValue.trim()) {
+    if (inputValue) {
       const messageId = `msg-${Date.now()}-${Math.random()}`;
       const userMessage = {
         id: messageId,
@@ -272,14 +243,22 @@ const AISidebarChat = ({
         content: inputValue.trim(),
         timestamp: new Date(),
         sender: userName,
-        sender_id: userId,
+        sender_id: user_id,
         recipient_id: ASSISTANT_ID,
         sender_tag: 'user',
         isStatus: false
       };
+      const message = {
+        message_content: userMessage.content,
+        own_id: userMessage.sender_id,
+        recipient_id: userMessage.recipient_id
+      }
 
-      setMessages(prev => [...prev, userMessage]);
-      socketSendMessage(inputValue.trim());
+      setMessages(prevMessage => {
+        return [...prevMessage, message];
+      });
+      dispatch(onMessageSend(message));
+      // socketSendMessage(inputValue.trim());
     }
 
     setInputValue('');
@@ -312,7 +291,8 @@ const AISidebarChat = ({
     return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
   };
 
-  if (isLoadingChat) {
+  if (chatLoading) {
+   
     return (
       <div className={`flex flex-col h-full bg-white ${className} border-l border-gray-200`}>
         <div className="flex-1 flex items-center justify-center">
@@ -324,6 +304,7 @@ const AISidebarChat = ({
       </div>
     );
   }
+
 
   return (
     <div className={`flex flex-col h-full bg-white shadow-xl border-l border-gray-200 ${className}`}>
@@ -344,28 +325,28 @@ const AISidebarChat = ({
 
       {/* Messages Area */}
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
-        {messages.map((message) => {
-          const isFromCurrentUser = message.type === 'user';
+        {messages?.map((message, index) => {
+          const isFromCurrentUser = message.sender_tag === 'sender_a' || message.own_id;
           if (message.isStatus) {
             return (
-              <div key={message.id} className="flex items-start gap-2 justify-center my-3">
+              <div key={message.sender_tag} className="flex items-start gap-2 justify-center my-3">
                 <div className="flex-shrink-0 mt-0.5">
-                  {!message.isComplete ? <Loader2 className="h-4 w-4 text-blue-600 animate-spin" /> : <CheckCircle className="h-4 w-4 text-green-600" />}
+                  {!message.message_content ? <Loader2 className="h-4 w-4 text-blue-600 animate-spin" /> : <CheckCircle className="h-4 w-4 text-green-600" />}
                 </div>
-                <p className={`text-xs font-medium transition-all text-center ${message.isComplete ? 'text-gray-400 line-through' : 'text-gray-600'}`}>
-                  {message.content}
+                <p className={`text-xs font-medium transition-all text-center ${message.message_content ? 'text-gray-400 line-through' : 'text-gray-600'}`}>
+                  {message.message_content}
                 </p>
               </div>
             );
           }
           return (
-            <div key={message.id} className={`flex gap-3 ${isFromCurrentUser ? 'justify-end' : 'justify-start'}`}>
+            <div key={index} className={`flex gap-3 ${isFromCurrentUser ? 'justify-end' : 'justify-start'}`}>
               {!isFromCurrentUser && (
                 <div className="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center flex-shrink-0">
                   <Bot size={16} className="text-white" />
                 </div>
               )}
-              <div className={`flex flex-col ${isFromCurrentUser ? 'items-end' : 'items-start'} max-w-[80%]`}>
+              <div className={`flex flex-col ${isFromCurrentUser? 'items-end' : 'items-start'} max-w-[80%]`}>
                 <div className={`px-3 py-2 text-sm rounded-xl shadow-sm ${isFromCurrentUser ? 'bg-blue-600 text-white rounded-tr-none' : 'bg-gray-100 text-gray-800 rounded-tl-none'}`}>
                   {message.isFile && message.fileUrl ? (
                     <a href={message.fileUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 hover:underline">
@@ -374,12 +355,12 @@ const AISidebarChat = ({
                       {message.size_bytes && <span className="text-xs opacity-75">({formatFileSize(message.size_bytes)})</span>}
                     </a>
                   ) : (
-                    <p className="whitespace-pre-wrap leading-relaxed">{message.content}</p>
+                    <p className="whitespace-pre-wrap leading-relaxed">{message.message_content}</p>
                   )}
                 </div>
-                <p className="text-xs text-gray-400 mt-1">{formatTime(message.timestamp)}</p>
+                <p className="text-xs text-gray-400 mt-1">{formatTime(!message?.timestamp ? new Date(): message.timestamp)}</p>
               </div>
-              {isFromCurrentUser && (
+              {isFromCurrentUser  && (
                 <div className="w-8 h-8 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full flex items-center justify-center flex-shrink-0">
                   <span className="text-white font-semibold text-xs">{userAvatar}</span>
                 </div>
@@ -414,7 +395,8 @@ const AISidebarChat = ({
         )}
 
         <div className="flex items-center gap-2">
-          <button onClick={() => fileInputRef.current?.click()} disabled={!isChatReady || uploadingFiles} className="p-2 text-gray-400 hover:text-gray-600 transition-colors disabled:opacity-50">
+          {/* userJoined */}
+          <button onClick={() => fileInputRef.current?.click()}  className="p-2 text-gray-400 hover:text-gray-600 transition-colors disabled:opacity-50">
             {uploadingFiles ? <Loader2 size={20} className="animate-spin" /> : <Paperclip size={20} />}
           </button>
           <input ref={fileInputRef} type="file" multiple onChange={handleFileSelect} className="hidden" accept=".pdf,.doc,.docx,.txt,.png,.jpg,.jpeg,.gif" />
@@ -426,14 +408,14 @@ const AISidebarChat = ({
               onChange={(e) => setInputValue(e.target.value)}
               onKeyDown={handleKeyPress}
               placeholder="How can Lancer help?"
-              disabled={!isChatReady || isLoadingAnswer || uploadingFiles}
+              disabled={!userJoined || isLoadingAnswer || uploadingFiles}
               minRows={1}
               maxRows={6}
               className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-3xl focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 text-sm resize-none"
             />
           </div>
 
-          <button onClick={handleSendMessage} disabled={(!inputValue.trim() && attachments.length === 0) || !isChatReady || isLoadingAnswer || uploadingFiles} className="w-10 h-10 bg-blue-600 rounded-full flex items-center justify-center hover:bg-blue-700 transition-colors disabled:bg-gray-300 disabled:cursor-not-allowed">
+          <button onClick={handleSendMessage} disabled={(!inputValue && attachments.length === 0) || !userJoined || isLoadingAnswer || uploadingFiles} className="w-10 h-10 bg-blue-600 rounded-full flex items-center justify-center hover:bg-blue-700 transition-colors disabled:bg-gray-300 disabled:cursor-not-allowed">
             {isLoadingAnswer || uploadingFiles ? <Loader2 size={18} className="text-white animate-spin" /> : <Send size={18} className="text-white" />}
           </button>
         </div>
@@ -445,11 +427,11 @@ const AISidebarChat = ({
           </div>
           
           {/* UPDATED UI: USES REDUX STATUS */}
-          {!isChatReady && (
-            <span className={`text-xs px-2 py-0.5 rounded-full ${isSocketConnected ? 'text-orange-600 bg-orange-50' : 'text-red-600 bg-red-50'}`}>
-              {isSocketConnected ? 'Joining Room...' : 'Reconnecting...'}
+          {/* {!userJoined && ( */}
+            <span className={`text-xs px-2 py-0.5 rounded-full ${userJoined ? 'text-orange-600 bg-orange-50' : 'text-red-600 bg-red-50'}`}>
+              {userJoined ? 'Joined' : 'Reconnecting...'}
             </span>
-          )}
+          {/* )} */}
         </div>
       </div>
     </div>

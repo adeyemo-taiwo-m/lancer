@@ -119,6 +119,7 @@ export const useChatSocket = (socket, {
 
   // Send message function
   const sendMessage = useCallback((content, customRecipientId = null) => {
+    console.log(content, customRecipientId);
     if (!socket || !currentUserId) return;
 
     const targetRecipientId = customRecipientId || recipientId;

@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import  { isSocketConnected, socket } from '../../Components/socket'; 
 import AISidebarChat from '../../Sections/Client Side/Client Assistant/SideAsssistant';
 import useAxiosGetRequest from '../../hooks/services/useAxiosGetRequest';
+import { progressPercentage } from 'framer-motion';
 
 
 const DynamicDashboard = () => {
@@ -21,6 +22,8 @@ const DynamicDashboard = () => {
   const [activeProjects, setActiveProjects] = useState(0);
   const [completedProjects, setCompletedProjects] = useState(0);
   const [upcomingDeadline, setUpcomingDeadline] = useState(0);
+  const [projectPercentage, setProjectPercentage] = useState(0);
+  const [budget, setBudget] = useState(0);
   
   const navigate = useNavigate();
   
@@ -126,29 +129,21 @@ const DynamicDashboard = () => {
   };
   
   const projects = (p)=>{
+    let totalBudget = 0;
+    let precentages = [];
     p?.forEach((project)=>{
       for(let [key, _] of Object.entries(project)){
+        totalBudget += _?.budget;
+        
+        const percentage  = projectTimeDiff('projeectInPercentage', _);
+        precentages.push(percentage);
+        // setProjectPercentage(percentage);
         if (_.status !== 'completed'){
           let count = 0;
           setActiveProjects(count+=1);
           let upcomingDeadline = 0;
-          const initiationDate = new Date(_.init_date).toLocaleDateString();
-          const dateNow = new Date();
-          let initdateFormatted = initiationDate.split("/");
-          const month = initdateFormatted[0];
-          const year = +initdateFormatted[2];
-          const day = +initdateFormatted[1];
-          let formattedYear = year;
-          let formattedMonth = +month + _.duration;
-          if(formattedMonth > 12){
-            // formattedMonth - 1 is used because js month is 0 based i.e 0 - jannuary 
-            formattedYear += Math.floor((formattedMonth - 1)/ 12);
-            formattedMonth = ((formattedMonth - 1) % 12) + 1;
-          }
-          const finalDate = new Date(formattedYear, formattedMonth - 1, day);
-          const diffMs = finalDate - dateNow;
-          const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
-          if(diffDays <= 7){
+          const daysLeft = projectTimeDiff('upcomingDeadline', _);
+          if(daysLeft <= 7){
             setUpcomingDeadline(upcomingDeadline += 1);
           }
         }else{
@@ -157,7 +152,39 @@ const DynamicDashboard = () => {
         }
       }
     })
+      setBudget(totalBudget);
+      setProjectPercentage(precentages)
   }
+
+  const projectTimeDiff = (name, pObj) =>{
+    const initiationDate = new Date(pObj.init_date).toLocaleDateString();
+    const dateNow = new Date();
+    let initdateFormatted = initiationDate.split("/");
+    const month = initdateFormatted[0];
+    const year = +initdateFormatted[2];
+    const day = +initdateFormatted[1];
+    let formattedYear = year;
+    let formattedMonth = +month + pObj.duration;
+    if(formattedMonth > 12){
+      // formattedMonth - 1 is used because js month is 0 based i.e 0 - jannuary 
+      formattedYear += Math.floor((formattedMonth - 1)/ 12);
+      formattedMonth = ((formattedMonth - 1) % 12) + 1;
+    }
+    const finalDate = new Date(formattedYear, formattedMonth - 1, day);
+    const diffMs = finalDate - dateNow;
+    const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+    console.log()
+    if(name === 'upcomingDeadline'){
+      return diffDays;
+    }else{
+      const stipulatedDayMs = finalDate - new Date(pObj.init_date);
+      const totaldays = Math.ceil(stipulatedDayMs / ( 1000 * 60 * 60 * 24 ));
+      const daysLeftInPercentage = Math.floor((diffDays / totaldays ) * 100);
+      // console.log(Math.round(daysLeftInPercentage * 0.01))
+      return daysLeftInPercentage;
+    }
+  }
+
   useEffect(()=>{
     projects(projectsData?.projects);
   }, [projectsData?.projects])
@@ -232,15 +259,15 @@ const DynamicDashboard = () => {
             <div className="max-w-full mx-auto">
               
               {/* Header Section */}
-              <div className="flex flex-col md:flex-row justify-between md:items-start mb-8 gap-4 bg-[#2255D7] px-8 py-10 rounded-xl">
-                <div>
-                  <h1 className="text-xl md:text-xl font-semibold text-white mb-2">
+              <div className="flex flex-col md:flex-row justify-between md:items-start mb-8 gap-4 px-8 py-10 rounded-xl" style={{ backgroundColor: '#F3F4F6', borderRadius: '8px', border : '0.5px solid #E5E7EB' }}>
+                <div style={{color: '#151B25'}}>
+                  <h1 className="text-xl md:text-xl font-semibold mb-2">
                     Welcome back, {firstName}
                   </h1>
-                  <p className="text-white text-sm">Here's what's happening with your project today.</p>
+                  <p style={{color: 'inherit'}} className="text-sm">Here's what's happening with your project today.</p>
                 </div>
                 <div className="flex gap-3 flex-shrink-0">
-                  <button className="px-6 py-3 bg-gray-900 text-white rounded-lg font-medium hover:bg-gray-800 transition-colors whitespace-nowrap">
+                  <button className="px-6 py-3 bg-[#2255D7] text-white rounded-lg font-medium hover:bg-gray-800 transition-colors whitespace-nowrap">
                     New Project
                   </button>
                   <button className="px-6 py-3 bg-gray-900 text-white rounded-lg font-medium hover:bg-gray-800 transition-colors whitespace-nowrap">
@@ -308,7 +335,7 @@ const DynamicDashboard = () => {
                         </div>
                       </div>
                       <h3 className="text-gray-600 text-sm font-medium mb-1">Budget Spent</h3>
-                      <p className="text-3xl font-bold text-gray-900">${dashboardMetrics.budgetSpent.toLocaleString()}</p>
+                      <p className="text-3xl font-bold text-gray-900">${budget}</p>
                     </div>
 
                     {/* Deadlines Metric */}
@@ -348,7 +375,7 @@ const DynamicDashboard = () => {
 
                           return (
                             <div 
-                              key={project.id || index} 
+                              key={index} 
                               // onClick={() => onSelectProject && onSelectProject(fullProjectData)}
                               className={`border-t border-gray-100 p-4 hover:bg-blue-50 cursor-pointer transition-colors ${isLast ? 'border-b border-gray-100' : ''}`}
                             >
@@ -366,12 +393,12 @@ const DynamicDashboard = () => {
                               <div className="mb-3">
                                 <div className="flex items-center justify-between mb-2">
                                   <span className="text-sm text-gray-700">Progress</span>
-                                  <span className="text-sm font-semibold text-gray-700">{progress}%</span>
+                                  <span className="text-sm font-semibold text-gray-700">{projectPercentage[index]}%</span>
                                 </div>
                                 <div className="w-full bg-gray-200 rounded-full h-3">
                                   <div
                                     className="bg-blue-600 h-full rounded-full transition-all duration-300"
-                                    style={{ width: `${progress}%` }}
+                                    style={{ width: `${projectPercentage[index]}%` }}
                                   ></div>
                                 </div>
                               </div>
