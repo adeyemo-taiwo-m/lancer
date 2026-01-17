@@ -1,0 +1,151 @@
+@import "tailwindcss";
+
+:root{
+  --primary-color: #0C0950;
+  --accent-1: #3A8DFF;
+  --accent-2: #A7A3FF;
+  --background-light:#F4F6FB;
+  --text-light:#FFFFFF;
+  --text-dark:#1E1E2F;
+  --call-to-action:#2563EB;
+  --call-to-action-hover:#1447e6;
+  --jobs-cor: #343744;
+  --updated-background:#0C0950;
+  
+ /* ---   THE NEW COLORS  --- */
+ --color-one:#2255d7;
+ --color-two:#151b25; 
+ --color-three:#bed2f4;
+ --color-four:#809fde;
+ --color-five: #F3F4F6;
+ --color-six:#9CA3AF;
+ --color-seven:#6B7280;
+ --color-texts:#111827;
+ --dashboard-text: #1F2937;
+ --sub-text: #374151;
+ 
+ 
+
+ /* -Card colors and Icons- */
+
+ --color-a: #4B5563;
+ --color-b:#16A34A;
+ --color-c:#E5E7EB;
+ --color-d:#DBEAFE;
+ --color-e:#DCFCE7;
+ --color-f:#E0E7FF;
+
+
+  --basic-font:'Sora', sans-serif;
+  --sub-font: 'Inter', sans-serif;
+  --third-font: 'Funnel Display', sans-serif;
+ 
+}
+
+body, h1, h2, h3, h4, h5, h6, ul {
+    margin: 0;
+    padding: 0
+    
+}
+#logo {
+  display: inline-block;
+  margin: 15px; 
+  height: 80px;
+  width: 80px; 
+  border-radius: 15px; 
+}
+
+/*body styles */
+body {
+    display: flex;
+    flex-direction: column;
+    font-family: 'Funnel Display', sans-serif;
+    height: 100vh;
+    width: 100%;
+}
+
+@layer utilities {
+  /* background-colors */
+  .bg-primary{
+    background-color: var(--color-one);
+    }
+    .bg-accent1{
+      background-color: var(--accent-1);
+    }
+    .bg-accent2{
+      background-color: var(--accent-2);
+    }
+    .bg-cta{
+      background-color: var(--color-one);
+    }
+    .bg-light{
+      background-color: var(--background-light);
+    }
+    .bg-cta-hover{
+      background-color: var(--call-to-action-hover);
+    }
+    .bg-dark{
+      background-color: var(--text-dark);
+    }
+    .bg-updated{
+      background-color: var(--updated-background);
+    }
+    .bg-messages {
+      background-color: var(--color-five);
+    }
+
+  /*text-colors*/
+
+    .text-primary{
+      color: var(--color-two);
+    }
+    .text-light{
+      color: var(--color-one);
+    }
+    .text-secondary{
+      color: var(--color-a);
+    }
+    .text-paragraph{
+    color: var(--paragraph-color);
+    }
+    .text-cta{
+      color: var(--call-to-action);
+    }
+    .text-dark{
+      color: var(--color-texts);
+    }
+    .text-jobs{
+      color: var(--jobs-cor);
+    }
+    .text-time{
+      color: var(--color-six);
+    }
+    .text-dashboard{
+      color: var(--dashboard-text);
+    }
+    .sub-text{
+      color: var(--sub-text);
+    }
+
+    /*brand-fonts*/
+
+    .basic-font{
+        font-family: var(--basic-font);
+    }
+    .new-font{
+      font-family: var(--sub-font);
+    }
+    .third-font{
+      font-family: var(--third-font);
+    }
+ 
+
+  /*extra-styling*/
+    .img-shadow{
+        filter: drop-shadow(40px 50px 25px #0f1115);
+    }
+    .img-shadow2{
+        filter: drop-shadow(40px 50px 25px #3030307a);
+    }
+}
+
