@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import  { useState, useEffect, useCallback } from 'react';
 import {
   ArrowLeft,
   Calendar,
@@ -19,128 +19,73 @@ import AnalyticsComponent from './Analytics';
 import FileManager from './DocumentsManagement';
 import ProjectSettings from './Settings';
 import MessagesComponent from './MessagesComponent';
+import useAxiosGetRequest from '../../../hooks/services/useAxiosGetRequest';
+import { useDispatch, useSelector } from 'react-redux';
+import { getEstimatedDate } from '../../../store/slices/dateformatterSlice';
+import { useNavigate } from 'react-router-dom';
 
 const FullProjectDashboard = () => {
   const [activeTab, setActiveTab] = useState('overview');
-  const [projectData, setProjectData] = useState(null);
-  const [metrics, setMetrics] = useState(null);
-  const [metricsLoading, setMetricsLoading] = useState(false);
-  const [error, setError] = useState(null);
+  const [projectData, setProjectData] = useState([]);
+  const [teamMember, setTeamMember] = useState([]);
   // NEW: Notification State
-  const [notifications, setNotifications] = useState([]);
+  const id = sessionStorage.getItem('PROJECT_ID');
+  const {responseData, isLoading} = useAxiosGetRequest(`projects/${id}`);
+  const dispatch = useDispatch();
+  const {
+    estimatedDate,
+    completedCount, 
+    totalCount, 
+    budgets,
+    progress,
+    jobEstimatedDate,
+    teams
+  } = useSelector((state)=> state.formatter);
+  const navigate = useNavigate();
 
- 
-
-  const calculateDueDate = (initDate, durationMonths) => {
-    const date = new Date(initDate);
-    date.setMonth(date.getMonth() + durationMonths);
-    return date;
-  };
-
-  // Fetch tasks for a specific job
-const calculateTaskCompletion = (project) => {
-    // Check if the 'tasks' array exists in the backend data
-    if (project.tasks && Array.isArray(project.tasks) && project.tasks.length > 0) {
-      const total = project.tasks.length;
-
-      // Filter for completed tasks
-      // Adjust the condition based on your exact backend boolean/string status
-      const completed = project.tasks.filter(task => 
-        task.status === 'completed' || task.is_completed === true || task.completed === true
-      ).length;
-
-      return { completed, total };
-    }
-
-    // Default requirement: If there are no tasks, return 0/0
-    return { completed: 0, total: 0 };
-  };
-
-  // Calculate and set metrics asynchronously
-const calculateAndSetMetrics = async (projectData) => {
-    setMetricsLoading(true);
-    
-    try {
-      // CHANGED: Pass the full projectData object to the calculator
-      const taskCompletion = calculateTaskCompletion(projectData);
-      const totalTasks = taskCompletion.total;
-      const completedTasks = taskCompletion.completed;
-
-      // Calculate budget from employed workers (Kept existing logic)
-      let totalBudget = 0;
-      if (projectData.jobs) {
-        projectData.jobs.forEach(job => {
-          if (job.employed_worker_info && job.employed_worker_info.length > 0) {
-            totalBudget += job.employed_worker_info.length * 500 * job.duration;
-          } else {
-            const avgExpertise = job.potential_hire_info?.reduce((sum, hire) => 
-              sum + (hire.expertise_score || 5), 0) / (job.potential_hire_info?.length || 1);
-            const estimatedRate = avgExpertise * 50;
-            totalBudget += estimatedRate * job.duration;
-          }
-        });
+  const estimatedDateGetter = useCallback(()=>{
+    let initializtionDate;
+    let duration;
+    let status;
+    let budget;
+    if(responseData){
+      initializtionDate = responseData?.project?.init_date;
+      duration = responseData?.project?.duration;
+      status = responseData?.project?.status
+      budget = responseData?.project?.budget;
+      
+      const projectStat = { 
+        estimatedDate: initializtionDate,
+        projectDuration: duration,
+        status: status,
+        budgets: budget,
+        teams: responseData?.project?.jobs
       }
+      setProjectData(responseData?.project);
+      responseData.project?.jobs?.forEach(job=>{
+        setTeamMember(job?.employed_worker_info)
+      })
+      dispatch(getEstimatedDate(projectStat));
+    }  
+  }, [responseData])
 
-      // Get team members (Kept existing logic)
-      const teamMembers = [];
-      projectData.jobs?.forEach(job => {
-        job.employed_worker_info?.forEach(worker => {
-          if (!teamMembers.find(m => m.id === worker.id)) {
-            teamMembers.push(worker);
-          }
-        });
-      });
+  const getJobStat = useCallback((job)=>{
+    const timer = setTimeout(() => {
+      dispatch(getEstimatedDate({jobEstimatedDate: job.init_date, jobDuration: job.duration}));
+    }, 1000);
+    return ()=> clearTimeout(timer)
+  }, [jobEstimatedDate])
 
-      setMetrics({
-        totalTasks,
-        completedTasks,
-        totalBudget: Math.round(totalBudget),
-        teamMembers
-      });
-    } catch (err) {
-      console.error('Error calculating metrics:', err);
-      setMetrics({
-        totalTasks: 0,
-        completedTasks: 0,
-        totalBudget: 0,
-        teamMembers: []
-      });
-    } finally {
-      setMetricsLoading(false);
-    }
-  };
+  useEffect(()=>{
+    estimatedDateGetter();
+  }, [responseData])
 
-  const getDaysRemaining = () => {
-    if (!projectData) return 0;
-    const dueDate = calculateDueDate(projectData.init_date, projectData.duration || 3);
-    const daysRemaining = Math.ceil((dueDate - new Date()) / (1000 * 60 * 60 * 24));
-    return Math.max(0, daysRemaining);
-  };
 
-  const getProgressPercentage = () => {
-    if (!metrics) return 0;
-    return metrics.totalTasks > 0 ? Math.round((metrics.completedTasks / metrics.totalTasks) * 100) : 0;
-  };
-
-  if (error || !projectData) {
-    return (
-      <div className="flex items-center justify-center w-full h-full bg-gray-50">
-        <div className="text-center">
-          <p className="text-red-600 mb-4">{error || 'Project not found'}</p>
-          {/* {onBack && (
-            <button
-              onClick={onBack}
-              className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
-            >
-              Go Back
-            </button>
-          )} */}
-        </div>
-      </div>
-    );
+  const goBack = ()=> {
+    return navigate(-1);
   }
 
-  if (!metrics) {
+  if (isLoading) {
     return (
       <div className="flex items-center justify-center w-full h-full bg-gray-50">
         <div className="text-center">
@@ -151,12 +96,9 @@ const calculateAndSetMetrics = async (projectData) => {
     );
   }
 
-  const daysRemaining = getDaysRemaining();
-  const progressPercentage = getProgressPercentage();
-
   const OverviewTab = () => (
     <div className="space-y-6  third-font">
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         <div className="bg-white rounded-2xl shadow-sm p-6">
           <div className="flex items-start justify-between mb-4">
             
@@ -180,14 +122,10 @@ const calculateAndSetMetrics = async (projectData) => {
             <div className="flex justify-between items-center">
               <p className="text-sm font-medium text-gray-700">Due Date:</p>
               <p className="text-sm text-gray-900">
-                {calculateDueDate(projectData.init_date, projectData.duration).toLocaleDateString('en-US', {
-                  month: 'short',
-                  day: 'numeric',
-                  year: 'numeric'
-                })}
+                {estimatedDate}
               </p>
             </div>
-          </div>
+          </div>  
         </div>
 
         <div className="bg-white rounded-2xl shadow-sm p-6">
@@ -197,12 +135,12 @@ const calculateAndSetMetrics = async (projectData) => {
               This Month
             </span>
           </div>
-          <p className="text-3xl font-bold text-gray-900 mt-4">{metrics.completedTasks}/{metrics.totalTasks}</p>
+          <p className="text-3xl font-bold text-gray-900 mt-4">{completedCount}/{totalCount}</p>
           <p className="text-sm text-gray-500 mt-2">Tasks Completed</p>
           <div className="w-full bg-gray-200 rounded-full h-2 mt-4">
             <div
               className="bg-blue-600 h-2 rounded-full transition-all duration-500"
-              style={{ width: `${progressPercentage}%` }}
+              style={{ width: `${progress}%` }}
             />
           </div>
         </div>
@@ -214,17 +152,21 @@ const calculateAndSetMetrics = async (projectData) => {
               Active
             </span>
           </div>
-          <p className="text-3xl font-bold text-gray-900 mt-4">{metrics.teamMembers.length}</p>
-          <p className="text-sm text-gray-500 mt-2">Team Members</p>
-          <div className="flex -space-x-2 mt-4">
-            {metrics.teamMembers.slice(0, 3).map((member, index) => (
-              <div
-                key={member.id}
-                className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-400 to-purple-500 flex items-center justify-center text-white font-medium text-xs border-2 border-white"
-              >
+          <p className="text-3xl font-bold text-gray-900 mt-4">{teams}</p>
+          <div className='flex justify-between items-center'>
+            
+            <p className="text-sm text-gray-500 mt-2">Team Members</p>
+            <div className="flex -space-x-2 mt-4">
+              {teamMember?.slice(0, 3).map((member, index) => (
+                <div
+                  key={index}
+                  className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-400 to-purple-500 flex items-center justify-center text-white font-medium text-xs border-2 border-white"
+                >
                 {member.firstname?.[0]?.toUpperCase()}
-              </div>
+               </div>
             ))}
+          </div>
+          
           </div>
         </div>
 
@@ -240,14 +182,15 @@ const calculateAndSetMetrics = async (projectData) => {
           <MessageSquare size={24} className="text-blue-500 mt-4" />
         </div>
       </div>
+      
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 bg-white rounded-2xl shadow-sm p-6">
           <div className="flex items-center justify-between mb-6">
             <h3 className="text-lg font-semibold text-gray-900">Recent Tasks</h3>
-            <button className="text-sm font-medium text-blue-600 hover:text-blue-700">
+            { projectData.jobs?.length > 3 &&<button  className="text-sm font-medium text-blue-600 hover:text-blue-700">
               View All
-            </button>
+            </button>}
           </div>
           <div className="overflow-x-auto">
             <table className="w-full">
@@ -260,10 +203,11 @@ const calculateAndSetMetrics = async (projectData) => {
                 </tr>
               </thead>
               <tbody>
-                {projectData.jobs?.filter(job => job.status === 'active').slice(0, 3).map((job) => (
-                  <tr key={job.id} className="border-b border-gray-100 last:border-b-0">
+                {projectData.jobs?.filter(job => job.status === 'active').slice(0, 3).map((job) => {
+                  getJobStat(job);
+                  return <tr key={job.id} className="border-b border-gray-100 last:border-b-0">
                     <td className="py-4 px-4">
-                      <p className="text-sm font-medium text-gray-900">{job.title}</p>
+                      <p className="text-sm font-medium text-gray-900">{job?.job_title}</p>
                     </td>
                     <td className="py-4 px-4">
                       <p className="text-sm text-gray-600">
@@ -272,11 +216,7 @@ const calculateAndSetMetrics = async (projectData) => {
                     </td>
                     <td className="py-4 px-4">
                       <p className="text-sm text-gray-600">
-                        {calculateDueDate(projectData.init_date, job.duration).toLocaleDateString('en-US', {
-                          year: 'numeric',
-                          month: '2-digit',
-                          day: '2-digit'
-                        })}
+                        {jobEstimatedDate}
                       </p>
                     </td>
                     <td className="py-4 px-4">
@@ -289,22 +229,22 @@ const calculateAndSetMetrics = async (projectData) => {
                       </span>
                     </td>
                   </tr>
-                ))}
+                })}
               </tbody>
             </table>
           </div>
         </div>
 
         <div className="bg-white rounded-2xl shadow-sm p-6">
-          <h3 className="text-lg font-semibold text-gray-900 mb-6">Activity Feed</h3>
-          <div className="space-y-6">
+          <h3 style={{'marginBottom': '23px'}} className="text-lg font-semibold text-gray-900">Activity Feed</h3>
+          <div className="space-y-6 mt-2">
             {projectData.jobs?.filter(job => job.status === 'active').slice(0, 3).map((job, index) => {
               const timeAgo = index === 0 ? '1 hour ago' : index === 1 ? '3 hours ago' : '6 hours ago';
               const activityType = job.employed_worker_info?.length > 0 ? 'completed' : 'updated';
               const worker = job.employed_worker_info?.[0] || job.potential_hire_info?.[0];
               
               return (
-                <div key={job.id} className="flex items-start gap-3">
+                <div key={job.id} className="flex items-start gap-3 mt-2">
                   <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${
                     activityType === 'completed' ? 'bg-blue-500' : 'bg-green-500'
                   }`}>
@@ -345,16 +285,14 @@ const calculateAndSetMetrics = async (projectData) => {
       <div className="w-full px-8 py-6">
        <div className="mb-8">
         <div className="flex items-center gap-3 mb-2">
-          {onBack && (
             <button
-              onClick={onBack}
+              onClick={ ()=> goBack()}
               className="flex items-center text-gray-600 hover:text-gray-900 transition-colors"
             >
               <ArrowLeft className='text-[#6B7280]' size={20} />
             </button>
-          )}
           
-          <h1 className="text-2xl font-bold text-gray-900">{projectData.project_title}</h1>
+          <h1 className="text-2xl font-bold text-gray-900">{projectData?.project_title}</h1>
           <div className="flex items-center gap-2 px-3 py-1.5 bg-blue-50 text-blue-600 text-sm font-medium rounded-full">
             <Clock size={16} />
             <span>In Progress</span>
@@ -362,7 +300,7 @@ const calculateAndSetMetrics = async (projectData) => {
         </div>
         <div className="flex justify-end mb-6">
         <button className="p-6 bg-[#2255D7] text-white text-sm font-semibold rounded-lg hover:bg-blue-700 transition-colors">
-          Custom Offer: ${metrics.totalBudget.toLocaleString()}
+          Custom Offer: ${budgets}
         </button>
         </div>
         </div>

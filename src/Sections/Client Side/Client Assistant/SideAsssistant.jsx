@@ -181,8 +181,17 @@ const AISidebarChat = ({
         return [...prevM, message]
       });
     }
+
+    const handleStatusUpdate = (update)=>{
+      console.log(update);
+    }
+    
     socket.on('new_message', handleNewMessage);
-    return ()=> socket.off('new_message', handleNewMessage)
+    socket.on('status_update', handleStatusUpdate);
+    return ()=> {
+      socket.off('new_message', handleNewMessage);
+      socket.off('status_update', handleStatusUpdate);
+    }
   }, [socket]);
 
   const uploadFiles = async () => {
@@ -264,7 +273,7 @@ const AISidebarChat = ({
     setInputValue('');
     setAttachments([]);
     setIsLoadingAnswer(true);
-    setTimeout(() => setIsTyping(true), 500);
+    // setTimeout(() => setIsTyping(true), 500);
   };
 
   const handleKeyPress = (e) => {
@@ -327,27 +336,15 @@ const AISidebarChat = ({
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
         {messages?.map((message, index) => {
           const isFromCurrentUser = message.sender_tag === 'sender_a' || message.own_id;
-          if (message.isStatus) {
-            return (
-              <div key={message.sender_tag} className="flex items-start gap-2 justify-center my-3">
-                <div className="flex-shrink-0 mt-0.5">
-                  {!message.message_content ? <Loader2 className="h-4 w-4 text-blue-600 animate-spin" /> : <CheckCircle className="h-4 w-4 text-green-600" />}
-                </div>
-                <p className={`text-xs font-medium transition-all text-center ${message.message_content ? 'text-gray-400 line-through' : 'text-gray-600'}`}>
-                  {message.message_content}
-                </p>
-              </div>
-            );
-          }
           return (
-            <div key={index} className={`flex gap-3 ${isFromCurrentUser ? 'justify-end' : 'justify-start'}`}>
-              {!isFromCurrentUser && (
+            <div key={index} className={`flex gap-3 ${message.recipient_id === 'client_assistant' || message.sender_tag !== 'sender_b' ? 'justify-end' : 'justify-start'}`}>
+              {message.sender_tag === 'sender_b' && (
                 <div className="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center flex-shrink-0">
                   <Bot size={16} className="text-white" />
                 </div>
               )}
-              <div className={`flex flex-col ${isFromCurrentUser? 'items-end' : 'items-start'} max-w-[80%]`}>
-                <div className={`px-3 py-2 text-sm rounded-xl shadow-sm ${isFromCurrentUser ? 'bg-blue-600 text-white rounded-tr-none' : 'bg-gray-100 text-gray-800 rounded-tl-none'}`}>
+              <div className={`flex flex-col ${message.recipient_id === 'client_assistant'|| message.sender_tag !== 'sender_b' ? 'items-end' : 'items-start'} max-w-[80%]`}>
+                <div className={`px-3 py-2 text-sm rounded-xl shadow-sm ${message.recipient_id === 'client_assistant'|| message.sender_tag !== 'sender_b'? 'bg-blue-600 text-white rounded-tr-none' : 'bg-gray-100 text-gray-800 rounded-tl-none'}`}>
                   {message.isFile && message.fileUrl ? (
                     <a href={message.fileUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 hover:underline">
                       <FileText size={16} />
@@ -360,21 +357,18 @@ const AISidebarChat = ({
                 </div>
                 <p className="text-xs text-gray-400 mt-1">{formatTime(!message?.timestamp ? new Date(): message.timestamp)}</p>
               </div>
-              {isFromCurrentUser  && (
+              {/* {message.recipient_id === 'client_assistant' || message.sender_tag === 'sender_a'  && (
                 <div className="w-8 h-8 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full flex items-center justify-center flex-shrink-0">
                   <span className="text-white font-semibold text-xs">{userAvatar}</span>
                 </div>
-              )}
+              )} */}
             </div>
           );
         })}
         
         {isTyping && (
           <div className="flex gap-3 justify-start">
-             <div className="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center flex-shrink-0">
-                <Bot size={16} className="text-white" />
-             </div>
-             <div className="bg-gray-100 rounded-lg rounded-tl-none p-3"><Loader2 className="animate-spin h-4 w-4 text-gray-500"/></div>
+             <small>Thinking...</small>
           </div>
         )}
         <div ref={messagesEndRef} />
@@ -408,15 +402,15 @@ const AISidebarChat = ({
               onChange={(e) => setInputValue(e.target.value)}
               onKeyDown={handleKeyPress}
               placeholder="How can Lancer help?"
-              disabled={!userJoined || isLoadingAnswer || uploadingFiles}
+              disabled={!userJoined  || uploadingFiles}
               minRows={1}
               maxRows={6}
               className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-3xl focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 text-sm resize-none"
             />
           </div>
 
-          <button onClick={handleSendMessage} disabled={(!inputValue && attachments.length === 0) || !userJoined || isLoadingAnswer || uploadingFiles} className="w-10 h-10 bg-blue-600 rounded-full flex items-center justify-center hover:bg-blue-700 transition-colors disabled:bg-gray-300 disabled:cursor-not-allowed">
-            {isLoadingAnswer || uploadingFiles ? <Loader2 size={18} className="text-white animate-spin" /> : <Send size={18} className="text-white" />}
+          <button onClick={handleSendMessage} disabled={(!inputValue && attachments.length === 0) || !userJoined || uploadingFiles} className="w-10 h-10 bg-blue-600 rounded-full flex items-center justify-center hover:bg-blue-700 transition-colors disabled:bg-gray-300 disabled:cursor-not-allowed">
+            { uploadingFiles ? <Loader2 size={18} className="text-white animate-spin" /> : <Send size={18} className="text-white" />}
           </button>
         </div>
 

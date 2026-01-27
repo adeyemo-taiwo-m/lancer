@@ -9,6 +9,7 @@ const TeamManagementDashboard = ({ project = null }) => {
 
   useEffect(() => {
     if (project) {
+      console.log(project)
       setProjectData(project);
       setError(null);
       processProjectData(project);
