@@ -1,14 +1,11 @@
 // src/components/LogoutButton.jsx
-import React, { useState } from 'react'; 
-import axios from 'axios'; // 1. Import Axios
+import { useState } from 'react'; 
 import { useNavigate } from 'react-router-dom';
 import { LogOut } from 'lucide-react';
-import useAuthService from '../auth';
 import ConfirmationModal from '../Platform Users/LogoutModal'; 
 
 const LogoutButton = ({ className = "" }) => {
   const navigate = useNavigate();
-  const { clearTokens } = useAuthService();
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   const handleLogout = async () => {

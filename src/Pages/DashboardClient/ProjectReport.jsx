@@ -132,17 +132,16 @@ const DynamicDashboard = () => {
     let totalBudget = 0;
     let precentages = [];
     p?.forEach((project)=>{
-      for(let [key, _] of Object.entries(project)){
-        totalBudget += _?.budget;
+        totalBudget += project.budget;
         
-        const percentage  = projectTimeDiff('projeectInPercentage', _);
+        const percentage  = projectTimeDiff('projeectInPercentage', project);
         precentages.push(percentage);
         // setProjectPercentage(percentage);
-        if (_.status !== 'completed'){
+        if (project.status !== 'completed'){
           let count = 0;
           setActiveProjects(count+=1);
           let upcomingDeadline = 0;
-          const daysLeft = projectTimeDiff('upcomingDeadline', _);
+          const daysLeft = projectTimeDiff('upcomingDeadline', project);
           if(daysLeft <= 7){
             setUpcomingDeadline(upcomingDeadline += 1);
           }
@@ -150,8 +149,7 @@ const DynamicDashboard = () => {
           let completed = 0;
           setCompletedProjects(completed+=1);
         }
-      }
-    })
+      })
       setBudget(totalBudget);
       setProjectPercentage(precentages)
   }
@@ -362,14 +360,14 @@ const DynamicDashboard = () => {
 
                       <div className="space-y-0">
                         {projectsData && projectsData?.projects?.slice(0, 2).map((projectObj, index) => {
-                          const projectKey = Object.keys(projectObj)[0];
-                          const project = projectObj[projectKey];
+                          // const projectKey = Object.keys(projectObj)[0];
+                          // const project = projectObj[projectKey];
                           
                           // Prepare data for the full view
-                          const fullProjectData = { ...project, id: project.id || index }; 
+                          // const fullProjectData = { ...project, id: project.id || index }; 
 
-                          const progress = calculateProgress(project);
-                          const dueDate = calculateDueDate(project.init_date, project.duration);
+                          // const progress = calculateProgress(project);
+                          const dueDate = calculateDueDate(projectObj.init_date, projectObj.duration);
                           const{projects} = projectsData;
                           const isLast = index === projects.slice(0, 2).length - 1;
 
@@ -380,13 +378,13 @@ const DynamicDashboard = () => {
                               className={`border-t border-gray-100 p-4 hover:bg-blue-50 cursor-pointer transition-colors ${isLast ? 'border-b border-gray-100' : ''}`}
                             >
                               <div className="flex items-center justify-between mb-3">
-                                <h3 className="font-semibold text-gray-900">{project.project_title}</h3>
+                                <h3 className="font-semibold text-gray-900">{projectObj.project_title}</h3>
                                 <span className={`text-xs font-semibold px-3 py-1 rounded-full text-white ${
-                                  project.status === 'ongoing' ? 'bg-blue-600' : 
-                                  project.status === 'completed' ? 'bg-green-500' : 'bg-gray-500'
+                                  projectObj.status === 'ongoing' ? 'bg-blue-600' : 
+                                  projectObj.status === 'completed' ? 'bg-green-500' : 'bg-gray-500'
                                 }`}>
-                                  {project.status === 'ongoing' ? 'In Progress' : 
-                                   project.status === 'completed' ? 'Completed' : 'Pending'}
+                                  {projectObj.status === 'ongoing' ? 'In Progress' : 
+                                   projectObj.status === 'completed' ? 'Completed' : 'Pending'}
                                 </span>
                               </div>
 

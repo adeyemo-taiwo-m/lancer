@@ -18,7 +18,11 @@ const useAxiosPrivate = () => {
             (config)=> {
                 if (!config?.headers['Authorization']){
                     const getAuthData = getAuth();
-                    config?.headers.set({'Authorization': `Bearer ${getAuthData.access_jwt}`})
+                    config?.headers.set(
+                        {
+                            'Authorization': `Bearer ${getAuthData.access_jwt}`,
+                        }
+                    )
                 }
                 
                 return config;

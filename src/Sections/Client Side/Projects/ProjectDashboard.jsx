@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import  { useState, useEffect, useMemo, useCallback } from 'react';
 import { 
   Search, 
   Filter, 
@@ -27,12 +27,14 @@ import {
 } from 'lucide-react';
 import AISidebarChat from '../Client Assistant/SideAsssistant';
 import ProjectManagerSidebar from '../Client Assistant/SidePMAgent';
-import { useNavigate } from 'react-router-dom';
+import { Outlet, useNavigate } from 'react-router-dom';
 import useAxiosGetRequest from '../../../hooks/services/useAxiosGetRequest';
+import { removeFileTransferHandlers } from '../../../Components/socket';
+import FullProjectDashboard from './Projects';
 
 // --- MODIFIED: EmptyProjectsState now accepts and uses onBack ---
 
-const EmptyProjectsState = ({ onOpenSidebar, onBack }) => {
+const EmptyProjectsState = ({ onOpenSidebar }) => {
   const handleNewProject = () => {
     if (onOpenSidebar) {
       onOpenSidebar();
@@ -42,33 +44,6 @@ const EmptyProjectsState = ({ onOpenSidebar, onBack }) => {
   return (
     <div className="w-full h-full bg-gray-50 overflow-y-auto">
       <div className="w-full px-3 sm:px-4 md:px-6 py-4 md:py-6">
-        
-        {/* ADDED: Back Button for Empty State */}
-        {onBack && (
-          <div className="mb-6">
-            <button 
-              onClick={onBack}
-              className="flex items-center gap-2 text-gray-500 hover:text-gray-900 transition-colors"
-            >
-              <ArrowLeft size={20} />
-              <span className="text-sm font-medium">Back to Dashboard</span>
-            </button>
-          </div>
-        )}
-
-        
-        {/* ADDED: Back Button for Empty State */}
-        {onBack && (
-          <div className="mb-6">
-            <button 
-              onClick={onBack}
-              className="flex items-center gap-2 text-gray-500 hover:text-gray-900 transition-colors"
-            >
-              <ArrowLeft size={20} />
-              <span className="text-sm font-medium">Back to Dashboard</span>
-            </button>
-          </div>
-        )}
 
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between mb-4 md:mb-6 gap-3">
           <div>
@@ -108,6 +83,8 @@ const EmptyProjectsState = ({ onOpenSidebar, onBack }) => {
   );
 };
 
+
+
 const ProjectDashboard = () => {
   const [projectsData, setProjectsData] = useState([]);
   const [filteredProjects, setFilteredProjects] = useState([]);
@@ -123,7 +100,8 @@ const ProjectDashboard = () => {
   const [fabTimeout, setFabTimeout] = useState(null);
   const [selectedAssistant, setSelectedAssistant] = useState('client');
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const {getRequest, errorMessage, isLoading} = useAxiosGetRequest;
+  const {responseData, isLoading} = useAxiosGetRequest('projects');
+  const navigate = useNavigate();
 
   const toggleChat = () => setIsChatOpen(prev => !prev);
 
@@ -135,54 +113,39 @@ const ProjectDashboard = () => {
       ).length;
       return { completed, total };
     }
-    return { completed: 0, total: 0 };}
+    return { completed: 0, total: 0 };
+  }
+
+  const dueDate = useMemo(()=>{
+    const dueDateArray = [];
+    let estimatedDate ;
+      responseData?.projects?.forEach(prop =>{
+        const date = new Date(prop?.init_date).toLocaleDateString().split('/');
+        let month = +date[0];
+        let day = +date[1];
+        let year = +date[2];
+        month += prop.duration;
+        if(month > 12){
+          year += Math.floor((month - 1)/12);
+          month = ((month - 1)% 12) + 1;
+        }
+        const formattedDate = new Date(year, month - 1, day);
+        estimatedDate = formattedDate;
+        dueDateArray.push(estimatedDate);
+      });
+      return dueDateArray;
+  }, [responseData])
+
+
  
+  const fetchProjectRecords = useCallback(()=>{
+    setProjectsData(responseData?.projects)
+  }, [responseData])
 
-  // Fetch projects data
-  const fetchProjectsData = async () => {
-    try {
-      const response = await getRequest('projects');
-      console.log(response);
-    } catch (error) {
-      
-    }
-    //correction need to be done here what is coming from backend is different from whaat you are 
-    // try {
-    //   setLoading(true);
-    //   const token = localStorage.getItem('access_jwt');
-    //   const apiUrl = import.meta.env.VITE_API_URL;
 
-    //   if (!token || !apiUrl) {
-    //     setError('Missing authentication or API configuration');
-    //     return;
-    //   }
-
-    //   const response = await fetch(`${apiUrl}/api/projects`, {
-    //     method: 'GET',
-    //     headers: {
-    //       'Content-Type': 'application/json',
-    //       'Authorization': `Bearer ${token}`,
-    //     },
-    //   });
-
-    //   if (!response.ok) throw new Error('Failed to fetch projects');
-      
-    //   const data = await response.json();
-      
-    //   if (data.well_received && data.projects) {
-        const processedProjects = await processProjectsData(data.projects, token, apiUrl);
-    //     setProjectsData(processedProjects);
-    //     setFilteredProjects(processedProjects);
-    //   }
-      
-    //   setError(null);
-    // } catch (err) {
-    //   console.error('Error fetching projects:', err);
-    //   setError('Failed to load projects');
-    // } finally {
-    //   setLoading(false);
-    // }
-  };
+  useEffect(()=>{
+    fetchProjectRecords();
+  }, [])
 
   // Calculate due date (init_date + duration in months)
   const calculateDueDate = (initDate, durationMonths) => {
@@ -192,9 +155,8 @@ const ProjectDashboard = () => {
   };
 
   // Process projects data with task completion from API
-  const processProjectsData = async (projects, token, apiUrl) => {
+  const processProjectsData =  (projects) => {
     const processedProjects = [];
-
     for (const projectObj of projects) {
       const projectKey = Object.keys(projectObj)[0];
       const project = projectObj[projectKey];
@@ -273,6 +235,12 @@ const ProjectDashboard = () => {
     return title;
   };
 
+  const onSelectProject = (projectObj)=>{
+    const id = projectObj.id;
+    sessionStorage.setItem('PROJECT_ID', id);
+    navigate(`/client-dashboard/projects/${id}`)
+  }
+
   const generateDescription = (project) => {
     const jobTitles = project.jobs?.slice(0, 2).map(j => j.title).join(', ') || 'Various tasks';
     return `End-to-end management including ${jobTitles.toLowerCase()}, strategic planning, and delivery optimization.`;
@@ -309,10 +277,10 @@ const ProjectDashboard = () => {
   };
 
   useEffect(() => {
-    let filtered = [...projectsData];
-
+    let filtered = responseData?.projects;
     if (activeTab === 'in_progress') {
-      filtered = filtered.filter(p => p.status === 'in_progress' || p.status === 'ongoing');
+      filtered = filtered.filter(p => console.log(p));
+      console.log(filtered)
     } else if (activeTab === 'completed') {
       filtered = filtered.filter(p => p.status === 'completed');
     } else if (activeTab === 'at_risk') {
@@ -321,17 +289,15 @@ const ProjectDashboard = () => {
 
     if (searchQuery) {
       filtered = filtered.filter(p => 
-        p.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        p.companyName.toLowerCase().includes(searchQuery.toLowerCase())
+        p.project_title.toLowerCase().includes(searchQuery?.toLowerCase()) ||
+        p.companyName.toLowerCase().includes(searchQuery?.toLowerCase())
       );
     }
 
     setFilteredProjects(filtered);
-  }, [activeTab, searchQuery, projectsData]);
+  }, [activeTab, searchQuery, responseData]);
 
-  useEffect(() => {
-    fetchProjectsData();
-  }, []);
+
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -414,16 +380,17 @@ const ProjectDashboard = () => {
   };
 
   const formatTaskNumber = (num) => {
-    return num.toString().padStart(2, '0');
+    return num?.toString().padStart(2, '0');
   };
 
   const TileView = () => (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 lg:gap-6">
-      {filteredProjects.map((project) => (
-        <div 
-          key={project.id} 
+      {filteredProjects?.map((project, index) => {
+        // console.log(project);
+         return <div 
+          key={index} 
           className="bg-white rounded-lg max-w-86 shadow-sm border border-gray-200 p-2 mb-6"
-        >
+          >
           <div className="bg-white p-3 sm:p-4 lg:p-6 border-b border-gray-200">
             <div className="flex items-start  mb-2 sm:mb-3 gap-2">
               <div className="flex items-start gap-2 sm:gap-3 flex-1 min-w-0">
@@ -434,7 +401,7 @@ const ProjectDashboard = () => {
                 </div>
                 <div className="flex-1 min-w-0">
                   <h3 className="font-semibold text-sm sm:text-base text-gray-900 line-clamp-1 mb-0.5 sm:mb-1">
-                    {project.title}
+                    {project.project_title}
                   </h3>
                   <p className="text-xs sm:text-sm text-gray-500 truncate">
                     {project.companyName}
@@ -442,7 +409,7 @@ const ProjectDashboard = () => {
                 </div>
               </div>
               <div className="flex-shrink-0">
-                {getStatusBadge(project)}
+                {getStatusBadge(project.status)}
               </div>
             </div>
 
@@ -455,29 +422,29 @@ const ProjectDashboard = () => {
             <div className="flex items-center justify-between mb-3 sm:mb-4 lg:mb-6 gap-2">
               <div className="flex items-center gap-1.5 sm:gap-2 flex-1 min-w-0">
                 <div className="flex -space-x-1.5 sm:-space-x-2 flex-shrink-0">
-                  {project.teamMembers.slice(0, 3).map((member, idx) => (
+                  {project?.jobs?.slice(0, 3).map((member, idx) => (
                     <div
-                      key={member.id || idx}
+                      key={idx}
                       className="w-6 h-6 sm:w-7 sm:h-7 lg:w-8 lg:h-8 rounded-full bg-gradient-to-br from-blue-400 to-purple-500 border-2 border-white flex items-center justify-center text-white text-[9px] sm:text-[10px] lg:text-xs font-medium"
-                      title={`${member.firstname} ${member.lastname}`}
+                      title={`${member.employed_worker_info[idx]?.firstname} ${member.employed_worker_info[idx]?.lastname}`}
                     >
-                      {member.firstname?.[0]?.toUpperCase()}
-                      {member.lastname?.[0]?.toUpperCase()}
+                      {member.employed_worker_info[idx]?.firstname?.[0]?.toUpperCase()}
+                      {member.employed_worker_info[idx]?.lastname?.[0]?.toUpperCase()}
                     </div>
                   ))}
-                  {project.teamMembers.length > 3 && (
+                  {/* {projectProp?.teamMembers?.length > 3 && (
                     <div className="w-6 h-6 sm:w-7 sm:h-7 lg:w-8 lg:h-8 rounded-full bg-gray-200 border-2 border-white flex items-center justify-center text-gray-600 text-[9px] sm:text-[10px] lg:text-xs font-medium">
-                      +{project.teamMembers.length - 3}
+                      +{projectProp.teamMembers.length - 3}
                     </div>
                   )}
-                  {project.teamMembers.length === 0 && (
+                  {projectprop?.teamMembers?.length === 0 && (
                     <div className="w-6 h-6 sm:w-7 sm:h-7 lg:w-8 lg:h-8 rounded-full bg-gray-100 border-2 border-white flex items-center justify-center text-gray-400 text-[9px] sm:text-[10px] lg:text-xs">
                       --
                     </div>
-                  )}
+                  )} */}
                 </div>
                 <span className="text-[10px] sm:text-xs text-gray-600 truncate">
-                  {project.teamMembers.length} {project.teamMembers.length === 1 ? 'member' : 'members'}
+                   {project.jobs[index].employed_worker_info?.length === 1 ? 'member' : 'members'}
                 </span>
               </div>
               <span className="text-[10px] sm:text-xs text-gray-500 whitespace-nowrap flex-shrink-0">
@@ -489,19 +456,19 @@ const ProjectDashboard = () => {
               <div className="border border-gray-200 bg-white rounded-md sm:rounded-lg p-2 sm:p-2.5 lg:p-3 text-center min-w-0">
                 <p className="text-[10px] sm:text-xs text-gray-500 mb-0.5 sm:mb-1 truncate">Budget</p>
                 <p className="font-semibold text-gray-900 text-[10px] sm:text-xs lg:text-sm break-words leading-tight">
-                  ${project.budget.toLocaleString()}
+                  ${project?.budget?.toLocaleString()}
                 </p>
               </div>
               <div className="border border-gray-200 rounded-md sm:rounded-lg bg-white p-2 sm:p-2.5 lg:p-3 text-center min-w-0">
                 <p className="text-[10px] sm:text-xs text-gray-500 mb-0.5 sm:mb-1 truncate">Tasks</p>
                 <p className="font-semibold text-gray-900 text-[10px] sm:text-xs lg:text-sm leading-tight">
-                  {formatTaskNumber(project.tasks.completed)}/{formatTaskNumber(project.tasks.total)}
+                  {formatTaskNumber(project?.tasks?.completed)}/{formatTaskNumber(project?.tasks?.total)}
                 </p>
               </div>
               <div className="border border-gray-200 bg-white rounded-md sm:rounded-lg p-2 sm:p-2.5 lg:p-3 text-center min-w-0">
                 <p className="text-[10px] sm:text-xs text-gray-500 mb-0.5 sm:mb-1 truncate">Due</p>
                 <p className="font-semibold text-gray-900 text-[10px] sm:text-xs lg:text-sm leading-tight break-words">
-                  {project.dueDate.toLocaleDateString('en-US', { 
+                  {dueDate[index]?.toLocaleDateString('en-US', { 
                     month: 'short', 
                     day: 'numeric'
                   })}
@@ -511,7 +478,7 @@ const ProjectDashboard = () => {
 
             <div className="flex gap-4 justify-end">
               <button 
-                // onClick={() => onSelectProject(project.rawProject)}
+                onClick={() => onSelectProject(project)}
                 className="px-2 sm:px-4 lg:px-4 py-2 sm:py-2.5 bg-primary text-white rounded-lg font-medium hover:bg-blue-700 transition-colors text-xs sm:text-sm"
               >
                 View Details
@@ -519,7 +486,7 @@ const ProjectDashboard = () => {
             </div>
           </div>
         </div>
-      ))}
+      })}
     </div>
   );
 
@@ -540,7 +507,7 @@ const ProjectDashboard = () => {
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-200">
-            {filteredProjects.map((project) => (
+            {filteredProjects?.map((project) => (
               <tr key={project.id} className="hover:bg-gray-50 transition-colors">
                 <td className="px-6 py-4">
                   <div className="flex items-center gap-3">
@@ -548,15 +515,15 @@ const ProjectDashboard = () => {
                       {renderIcon(project.icon)}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="font-medium text-gray-900 truncate">{project.title}</p>
+                      <p className="font-medium text-gray-900 truncate">{project?.title}</p>
                     </div>
                   </div>
                 </td>
                 <td className="px-6 py-4">
-                  <p className="text-sm text-gray-600">{project.companyName}</p>
+                  <p className="text-sm text-gray-600">{project?.companyName}</p>
                 </td>
                 <td className="px-6 py-4">
-                  <p className="text-sm font-medium text-gray-900">${project.budget.toLocaleString()}</p>
+                  <p className="text-sm font-medium text-gray-900">${project?.budget?.toLocaleString()}</p>
                 </td>
                 <td className="px-6 py-4">
                   {getStatusBadge(project)}
@@ -572,7 +539,7 @@ const ProjectDashboard = () => {
                 </td>
                 <td className="px-6 py-4">
                   <div className="flex -space-x-2">
-                    {project.teamMembers.slice(0, 3).map((member, idx) => (
+                    {project?.teamMembers?.slice(0, 3).map((member, idx) => (
                       <div
                         key={member.id || idx}
                         className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-400 to-purple-500 border-2 border-white flex items-center justify-center text-white text-xs font-medium"
@@ -581,16 +548,16 @@ const ProjectDashboard = () => {
                         {member.firstname?.[0]?.toUpperCase()}{member.lastname?.[0]?.toUpperCase()}
                       </div>
                     ))}
-                    {project.teamMembers.length > 3 && (
+                    {project?.teamMembers?.length > 3 && (
                       <div className="w-8 h-8 rounded-full bg-gray-200 border-2 border-white flex items-center justify-center text-gray-600 text-xs font-medium">
-                        +{project.teamMembers.length - 3}
+                        +{project?.teamMembers?.length - 3}
                       </div>
                     )}
                   </div>
                 </td>
                 <td className="px-6 py-4">
                   <p className="text-sm text-gray-600">
-                    {formatTaskNumber(project.tasks.completed)}/{formatTaskNumber(project.tasks.total)}
+                    {formatTaskNumber(project?.tasks?.completed)}/{formatTaskNumber(project?.tasks?.total)}
                   </p>
                 </td>
                 <td className="px-6 py-4 text-center">
@@ -608,7 +575,8 @@ const ProjectDashboard = () => {
       </div>
 
       <div className="lg:hidden divide-y divide-gray-200">
-        {filteredProjects.map((project) => (
+        {filteredProjects?.map((project) => (
+          
           <div key={project.id} className="p-4 hover:bg-gray-50 transition-colors">
             <div className="flex items-start justify-between mb-3">
               <div className="flex items-start gap-3 flex-1 min-w-0">
@@ -630,12 +598,12 @@ const ProjectDashboard = () => {
             <div className="grid grid-cols-2 gap-3 mb-3">
               <div>
                 <p className="text-xs text-gray-500 mb-0.5">Budget</p>
-                <p className="text-sm font-semibold text-gray-900">${project.budget.toLocaleString()}</p>
+                <p className="text-sm font-semibold text-gray-900">${project?.budget?.toLocaleString()}</p>
               </div>
               <div>
                 <p className="text-xs text-gray-500 mb-0.5">Tasks</p>
                 <p className="text-sm font-semibold text-gray-900">
-                  {formatTaskNumber(project.tasks.completed)}/{formatTaskNumber(project.tasks.total)}
+                  {formatTaskNumber(project?.tasks?.completed)}/{formatTaskNumber(project?.tasks?.total)}
                 </p>
               </div>
               <div>
@@ -690,53 +658,24 @@ const ProjectDashboard = () => {
     );
   }
 
-  if (error) {
-    return (
-      <div className="flex items-center justify-center w-full h-screen bg-gray-50">
-        <div className="text-center">
-          <p className="text-red-600 mb-4">{error}</p>
-          <button 
-            onClick={fetchProjectsData}
-            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
-          >
-            Retry
-          </button>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="w-full h-full bg-gray-50 third-font flex overflow-hidden">
       {/* Main Dashboard Content */}
       <div className="flex-1 flex flex-col overflow-hidden pt-10">
         
-        {projectsData.length === 0 ? (
+        {projectsData?.length === 0 ? (
            // MODIFIED: Passed onBack so empty state can also go back
            <EmptyProjectsState 
              onOpenSidebar={() => setIsChatOpen(true)} 
-             onBack={onBack}
            />
 
         ) : (
            // RENDER MAIN DASHBOARD IF PROJECTS EXIST
            <div className="flex-1 overflow-y-auto">
              <div className="w-full px-3 sm:px-4 md:px-6 py-4 md:py-6 pb-24">
-               
-               {/* --- ADDED: Header with Back Button --- */}
                <div className="flex flex-col gap-4 mb-6">
                  {/* Only show if onBack exists */}
-                 {onBack && (
-                   <div>
-                     <button 
-                       onClick={onBack}
-                       className="flex items-center gap-2 text-gray-500 hover:text-gray-900 transition-colors w-fit"
-                     >
-                       <ArrowLeft size={20} />
-                       <span className="text-sm font-medium">Back to Dashboard</span>
-                     </button>
-                   </div>
-                 )}
 
                  <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
                    <div>
@@ -745,31 +684,6 @@ const ProjectDashboard = () => {
                    </div>
                  </div>
                </div>
-               {/* ------------------------------------- */}
-               
-               {/* --- ADDED: Header with Back Button --- */}
-               <div className="flex flex-col gap-4 mb-6">
-                 {/* Only show if onBack exists */}
-                 {onBack && (
-                   <div>
-                     <button 
-                       onClick={onBack}
-                       className="flex items-center gap-2 text-gray-500 hover:text-gray-900 transition-colors w-fit"
-                     >
-                       <ArrowLeft size={20} />
-                       <span className="text-sm font-medium">Back to Dashboard</span>
-                     </button>
-                   </div>
-                 )}
-
-                 <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-                   <div>
-                     <h1 className="text-xl md:text-2xl font-bold text-gray-900 mb-1">Projects</h1>
-                     <p className="text-xs sm:text-sm text-gray-600">Manage your projects and track their progress.</p>
-                   </div>
-                 </div>
-               </div>
-               {/* ------------------------------------- */}
    
                {/* White container with borders */}
                <div className="bg-white rounded-lg shadow-sm border h-full border-gray-100 overflow-hidden">
@@ -863,7 +777,7 @@ const ProjectDashboard = () => {
    
                  {/* Projects Content Area */}
                  <div className="px-3 sm:px-4 md:px-6 py-4 md:py-6">
-                   {filteredProjects.length === 0 ? (
+                   {filteredProjects?.length === 0 ? (
                      <div className="text-center py-12">
                        <p className="text-gray-500">No projects found</p>
                      </div>

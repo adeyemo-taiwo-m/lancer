@@ -18,7 +18,6 @@ const messengerSlice = createSlice({
                 return;
             }else{
                 state = action.payload;
-                console.log(state)
                 socket.emit('send_message', state);
             }
         }

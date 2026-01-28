@@ -1,0 +1,60 @@
+import { createSlice } from "@reduxjs/toolkit";
+import reducer from "./userSlice";
+
+const initialState = {
+        estimatedDate:  '',
+        projectDuration : 0,
+        completedCount: 0,
+        totalCount: 0,
+        progress: 0,
+        budgets: 0,
+        teams: 0,
+        jobEstimatedDate: '',
+}
+const DateformatterSlice = createSlice({
+    name: 'formatter',
+    initialState,
+    reducers: {
+        getEstimatedDate: (state, action)=>{
+            const {estimatedDate, projectDuration, status, budgets, jobEstimatedDate, jobDuration, teams} = action.payload;
+            
+            const date = new Date(estimatedDate ? estimatedDate : jobEstimatedDate).toLocaleDateString().split('/');
+            let month = +date[0];
+            let day = +date[1];
+            let year = +date[2];
+            month += projectDuration ? projectDuration : jobDuration;
+            if(month > 12){
+                year += Math.floor((month - 1)/12);
+                month = ((month - 1)% 12) + 1;
+            }
+            const formattedDate = new Date(year, month - 1, day);
+            const convertDateToString = formattedDate.toLocaleDateString('en-US', {
+                year: 'numeric',
+                month: 'short',
+                day: 'numeric'
+            })
+            if(estimatedDate){
+                state.estimatedDate = convertDateToString;
+            }
+            if(jobEstimatedDate){
+                state.jobEstimatedDate = convertDateToString;
+            }
+            
+            if(status === 'completed'){
+                state.completedCount++
+            }
+            if(status){
+                state.totalCount++
+            }
+            const {completedCount, totalCount} = state;
+            state.progress = Math.floor((completedCount/totalCount) * 100);
+            if(budgets) state.budgets = budgets;
+            teams?.forEach(team => {
+                state.teams = team.employed_worker_info.length;
+            })
+        }
+    }
+})
+
+export const {getEstimatedDate} = DateformatterSlice.actions;
+export default DateformatterSlice.reducer;

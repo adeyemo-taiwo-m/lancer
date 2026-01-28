@@ -18,6 +18,8 @@ import AssistantModal from './Sections/Client Side/Client Assistant/AssistantMod
 import ProjectOverview from './Sections/Client Side/Projects/ProjectDashboard';
 import MessageView from './Sections/Client Side/Projects/PersonalMessages';
 import GeneralSettings from './Sections/Client Side/Settings/General';
+import FullProjectDashboard from './Sections/Client Side/Projects/Projects';
+import ProjectIndex from './Sections/Client Side/Projects/ProjectIndex';
 
 
 // Client Side Views
@@ -38,6 +40,8 @@ const FreelancerHelp = lazy(() => import('./Sections/Gethelp/Help'));
 const Notifications = lazy(() => import('./Pages/Notifications/Notifications'));
 const ProfilePage = lazy(() => import('./Pages/profile'));
 const Interview = lazy(() => import('./Pages/Interview/Interview'));
+
+
 
 
 // --- LOADING SPINNER ---
@@ -66,7 +70,10 @@ const App = () => {
                         <Route path="/task" element={<LancerTaskPage/>}/>
                         <Route path="/client-dashboard" element={<DashboardCl/>}>
                             <Route index element={<DynamicDashboard/>}></Route>
-                            <Route path="/client-dashboard/projects" element={<ProjectDashboard />} />
+                            <Route path="/client-dashboard/projects" element={<ProjectIndex/>}>
+                                <Route index element={<ProjectOverview />} />
+                                <Route path='/client-dashboard/projects/:id' element={<FullProjectDashboard />}/>
+                            </Route>
                             <Route path="/client-dashboard/messages" element={<MessageView />} />
                             <Route path="/client-dashboard/settings" element={<GeneralSettings />} />
                         </Route >
