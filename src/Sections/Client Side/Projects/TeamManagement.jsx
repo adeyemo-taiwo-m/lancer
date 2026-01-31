@@ -6,6 +6,7 @@ const TeamManagementDashboard = ({ project = null }) => {
   const [potentialHires, setPotentialHires] = useState([]);
   const [projectData, setProjectData] = useState(null);
   const [error, setError] = useState(null);
+  const [jobTitle, jobTitles] = useState([]);
 
   useEffect(() => {
     if (project) {
@@ -24,8 +25,10 @@ const TeamManagementDashboard = ({ project = null }) => {
     // Extract employed workers (current team members)
     const employed = [];
     const potential = [];
+    const jobTitleArray = [];
 
     data.jobs.forEach(job => {
+      jobTitleArray.push(job.job_title);
       // Add employed workers with job info
       job.employed_worker_info?.forEach(worker => {
         const existingMember = employed.find(m => m.id === worker.id);
@@ -55,7 +58,7 @@ const TeamManagementDashboard = ({ project = null }) => {
         }
       });
     });
-
+    jobTitles(jobTitleArray);
     setTeamMembers(employed);
     setPotentialHires(potential);
   };
@@ -143,7 +146,7 @@ const TeamManagementDashboard = ({ project = null }) => {
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
                 {teamMembers.length > 0 ? (
-                  teamMembers.map((member) => (
+                  teamMembers.map((member, index) => (
                     <tr key={member.id} className="hover:bg-gray-50 transition-colors">
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div className="flex items-center gap-3">
@@ -158,7 +161,7 @@ const TeamManagementDashboard = ({ project = null }) => {
                         </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
-                        <p className="text-sm text-gray-700">{member.role}</p>
+                        <p className="text-sm text-gray-700">{jobTitle[index]}</p>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <p className="text-sm text-gray-600">{member.email}</p>

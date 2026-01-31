@@ -26,15 +26,18 @@ const TaskManagementComponent = ({ project = null }) => {
 
     data.jobs.forEach(job => {
       // Create tasks from employed workers
+      console.log(job)
       job.employed_worker_info?.forEach((worker, index) => {
         processedTasks.push({
           id: `${job.id}-${worker.id}-${index}`,
           jobId: job.id,
-          title: job.title,
+          title: job.tasks[index].title,
           description: job.metrics || 'No description available',
           assignee: `${worker.firstname} ${worker.lastname}`,
           assigneeFirstName: worker.firstname,
           assigneeLastName: worker.lastname,
+          milestone: data.milestones[index].milestone_title,
+          objective: job.tasks[index].task_objective,
           assigneeEmail: worker.email,
           status: job.status === 'completed' ? 'Completed' : 'In Progress',
           dueDate: calculateDueDate(data.init_date, job.duration),
@@ -242,7 +245,9 @@ const TaskManagementComponent = ({ project = null }) => {
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Task</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Assignee</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Due Date</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Milestone</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Task Objective</th>
+                {/* <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Due Date</th> */}
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
               </tr>
             </thead>
@@ -268,8 +273,14 @@ const TaskManagementComponent = ({ project = null }) => {
                       {getStatusBadge(task.status)}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <p className="text-sm text-gray-700">{formatDate(task.dueDate)}</p>
+                      <p className="text-sm text-gray-700">{task.milestone}</p>
                     </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <p className="text-sm text-gray-700">{task.objective}</p>
+                    </td>
+                    {/* <td className="px-6 py-4 whitespace-nowrap">
+                      <p className="text-sm text-gray-700">{formatDate(task.dueDate)}</p>
+                    </td> */}
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center gap-2">
                         <button
