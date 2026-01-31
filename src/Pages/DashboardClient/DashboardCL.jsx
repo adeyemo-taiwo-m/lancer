@@ -148,7 +148,7 @@ const DashboardCl = () => {
       `}>
         
         {/* Logo Section */}
-        <div className="px-4 py-3 border-b border-gray-200 flex-shrink-0">
+        <div className="px-4 py-1.5 border-b border-gray-200 flex-shrink-0">
           {isMobile && (
             <button 
               onClick={toggleSidebar} 

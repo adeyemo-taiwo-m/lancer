@@ -5,20 +5,12 @@ import { useNavigate } from 'react-router-dom';
 import  { isSocketConnected, socket } from '../../Components/socket'; 
 import AISidebarChat from '../../Sections/Client Side/Client Assistant/SideAsssistant';
 import useAxiosGetRequest from '../../hooks/services/useAxiosGetRequest';
-import { progressPercentage } from 'framer-motion';
+
 
 
 const DynamicDashboard = () => {
-  const [dashboardMetrics, setDashboardMetrics] = useState({
-    activeProjects: 0,
-    completedProjects: 0,
-    budgetSpent: 0,
-    upcomingDeadlines: 0
-  });
-  
   const [notifications, setNotifications] = useState([]);
   const [highRiskProjects, setHighRiskProjects] = useState([]);
-  const [error, setError] = useState(null);
   const [activeProjects, setActiveProjects] = useState(0);
   const [completedProjects, setCompletedProjects] = useState(0);
   const [upcomingDeadline, setUpcomingDeadline] = useState(0);
@@ -113,11 +105,6 @@ const DynamicDashboard = () => {
   // Navigation Logic
   const viewAllProjects = () => {
      navigate('/project-view');
-    // if (onViewAllProjects) {
-    //   // onViewAllProjects();
-    // } else {
-     
-    // }
   };
 
   const handleChatAction = (action) => {
@@ -360,13 +347,6 @@ const DynamicDashboard = () => {
 
                       <div className="space-y-0">
                         {projectsData && projectsData?.projects?.slice(0, 2).map((projectObj, index) => {
-                          // const projectKey = Object.keys(projectObj)[0];
-                          // const project = projectObj[projectKey];
-                          
-                          // Prepare data for the full view
-                          // const fullProjectData = { ...project, id: project.id || index }; 
-
-                          // const progress = calculateProgress(project);
                           const dueDate = calculateDueDate(projectObj.init_date, projectObj.duration);
                           const{projects} = projectsData;
                           const isLast = index === projects.slice(0, 2).length - 1;
@@ -374,7 +354,6 @@ const DynamicDashboard = () => {
                           return (
                             <div 
                               key={index} 
-                              // onClick={() => onSelectProject && onSelectProject(fullProjectData)}
                               className={`border-t border-gray-100 p-4 hover:bg-blue-50 cursor-pointer transition-colors ${isLast ? 'border-b border-gray-100' : ''}`}
                             >
                               <div className="flex items-center justify-between mb-3">
