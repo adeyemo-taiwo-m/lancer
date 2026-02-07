@@ -74,7 +74,6 @@ const App = () => {
                                 <Route index element={<ProjectOverview />} />
                                 <Route path='/client-dashboard/projects/:id' element={<FullProjectDashboard />}/>
                             </Route>
-                            <Route path="/client-dashboard/messages" element={<MessageView />} />
                             <Route path="/client-dashboard/settings" element={<GeneralSettings />} />
                         </Route >
                         
