@@ -291,11 +291,15 @@ const FullProjectDashboard = () => {
             >
               <ArrowLeft className='text-[#6B7280]' size={20} />
             </button>
-          
-          <h1 className="text-2xl font-bold text-gray-900">{projectData?.project_title}</h1>
-          <div className="flex items-center gap-2 px-3 py-1.5 bg-blue-50 text-blue-600 text-sm font-medium rounded-full">
-            <Clock size={16} />
-            <span>In Progress</span>
+          <div className="flex flex-col mb-4">
+            <h1 className="text-2xl font-bold text-gray-900">{projectData?.project_title}</h1>
+            <div className="flex justify-between items-center">
+               <small className="flex-1 text-gray-900">{projectData?.description}</small>
+                <div className="flex items-center gap-2 px-3 py-1.5 bg-blue-50 text-blue-600 text-sm font-medium rounded-full">
+                <Clock size={16} />
+                <small>In Progress</small>
+              </div>
+            </div>
           </div>
         </div>
         <div className="flex justify-end mb-6">
