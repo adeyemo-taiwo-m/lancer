@@ -170,6 +170,11 @@ const DynamicDashboard = () => {
     }
   }
 
+  const handleProject = (id)=>{
+    sessionStorage.setItem('PROJECT_ID', id);
+    navigate(`projects/${id}`);
+  }
+
   useEffect(()=>{
     projects(projectsData?.projects);
   }, [projectsData?.projects])
@@ -354,6 +359,7 @@ const DynamicDashboard = () => {
                           return (
                             <div 
                               key={index} 
+                              onClick={()=> handleProject(projectObj?.id)}
                               className={`border-t border-gray-100 p-4 hover:bg-blue-50 cursor-pointer transition-colors ${isLast ? 'border-b border-gray-100' : ''}`}
                             >
                               <div className="flex items-center justify-between mb-3">
