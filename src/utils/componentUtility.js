@@ -4,8 +4,7 @@ import {LayoutDashboard, Briefcase, LucideMessageSquareText, Settings, User} fro
 export const sidebarComponent = [
     {id: 1, componentName: 'Dashboard', componentIcon: LayoutDashboard, path: '/client-dashboard'},
     {id: 2, componentName: 'Projects', componentIcon: Briefcase, path: '/client-dashboard/projects'},
-    {id: 3, componentName: 'Messages', componentIcon: LucideMessageSquareText, path: '/client-dashboard/messages'},
-    {id: 4, componentName: 'settings', componentIcon: Settings, path: '/client-dashboard/settings' },
+    {id: 3, componentName: 'settings', componentIcon: Settings, path: '/client-dashboard/settings' },
 ]
 
 export const userComponent = [
