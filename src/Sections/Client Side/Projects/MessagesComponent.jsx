@@ -12,13 +12,14 @@ import {
   User, // Added User icon for generic avatar fallback
   Users // 
 } from 'lucide-react';
+import useAxiosGetRequest from '../../../hooks/services/useAxiosGetRequest';
 
 // Lazy load chat components
 const GroupChat = lazy(() => import('./GroupChatMessage'));
 const ProjectManager = lazy(() => import('./ProjectManager'));
 const DirectMessageChat = lazy(() => import('./DirectMessageChat')); 
 
-const MessagesComponent = ({ project = null, userId = null, projectId: propProjectId = null, clientId: propClientId = null }) => {
+const MessagesComponent = ({ project }) => {
   const [projectData, setProjectData] = useState(null);
   const [error, setError] = useState(null);
   const [activeTab, setActiveTab] = useState('all');
@@ -26,75 +27,11 @@ const MessagesComponent = ({ project = null, userId = null, projectId: propProje
   const [messageInput, setMessageInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [conversations, setConversations] = useState([]);
-  const [dynamicProjectId, setDynamicProjectId] = useState(propProjectId);
-  const [dynamicClientId, setDynamicClientId] = useState(propClientId);
   const [isLoadingProjectInfo, setIsLoadingProjectInfo] = useState(true);
-
-  // Get the current user's ID
-  const currentUserId = userId || localStorage.getItem('user_id');
-
-  // Fetch project info from API if not provided via props (UNCHANGED)
-  useEffect(() => {
-    const fetchProjectInfo = async () => {
-      // If we already have projectId and clientId from props, use them
-      if (propProjectId && propClientId) {
-        setDynamicProjectId(propProjectId);
-        setDynamicClientId(propClientId);
-        setIsLoadingProjectInfo(false);
-        return;
-      }
-
-      try {
-        setIsLoadingProjectInfo(true);
-        const token = localStorage.getItem('access_jwt');
-        const API_URL = import.meta.env.VITE_API_URL;
-        
-        const response = await fetch(`${API_URL}/api/projects`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          },
-        });
-        
-        const data = await response.json();
-        
-        if (data.well_received && data.projects.length > 0) {
-          // Find an ongoing project, or fallback to first project
-          let targetProject = null;
-          
-          for (const projectObj of data.projects) {
-            const projectKey = Object.keys(projectObj)[0];
-            const project = projectObj[projectKey];
-            
-            if (project.status === 'ongoing') {
-              targetProject = project;
-              break;
-            }
-          }
-          
-          // If no ongoing project, use the first one
-          if (!targetProject) {
-            const firstProjectObj = data.projects[0];
-            const projectKey = Object.keys(firstProjectObj)[0];
-            targetProject = firstProjectObj[projectKey];
-          }
-          
-          setDynamicProjectId(targetProject.id);
-          setDynamicClientId(targetProject.client_id);
-        }
-      } catch (error) {
-        console.error('Error fetching project info:', error);
-        setError('Failed to load project information');
-      } finally {
-        setIsLoadingProjectInfo(false);
-      }
-    };
-    
-    fetchProjectInfo();
-  }, [propProjectId, propClientId]);
 
   useEffect(() => {
     if (project) {
+    // console.log(responseData)
       setProjectData(project);
       setError(null);
       processMessagesData(project);
@@ -343,22 +280,24 @@ const MessagesComponent = ({ project = null, userId = null, projectId: propProje
             selectedConversation.isGroupChat ? (
               // Group Chat Component (Project Chat)
               <div className="flex-1 flex flex-col">
-                {isLoadingProjectInfo || !dynamicProjectId || !dynamicClientId ? (
-                  // Loading/Error UI (Simplified)
-                  <div className="flex-1 flex items-center justify-center">
-                    <div className="text-center">
-                      {isLoadingProjectInfo ? (
-                        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto mb-4"></div>
-                      ) : null}
-                      <p className="text-gray-600">{isLoadingProjectInfo ? 'Loading project information...' : 'No active projects found'}</p>
-                    </div>
-                  </div>
-                ) : (
+                {
+// isLoadingProjectInfo ? (
+//                   // Loading/Error UI (Simplified)
+//                   <div className="flex-1 flex items-center justify-center">
+//                     <div className="text-center">
+//                       {isLoadingProjectInfo ? (
+//                         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto mb-4"></div>
+//                       ) : null}
+//                       <p className="text-gray-600">{isLoadingProjectInfo ? 'Loading project information...' : 'No active projects found'}</p>
+//                     </div>
+//                   </div>
+//                 ) : 
+(
                   <Suspense fallback=''>
                     <GroupChat 
-                      userId={currentUserId} 
-                      projectId={dynamicProjectId} 
-                      clientId={dynamicClientId}
+                      userId={5} 
+                      projectId={2} 
+                      clientId={2}
                       className="h-full"
                     />
                   </Suspense>
@@ -367,7 +306,7 @@ const MessagesComponent = ({ project = null, userId = null, projectId: propProje
             ) : selectedConversation.isProjectManager ? (
               // Project Manager AI Component
               <div className="flex-1 flex flex-col">
-                {isLoadingProjectInfo || !dynamicProjectId || !dynamicClientId ? (
+                {isLoadingProjectInfo  ? (
                   // Loading/Error UI (Simplified)
                   <div className="flex-1 flex items-center justify-center">
                     <div className="text-center">
@@ -378,8 +317,8 @@ const MessagesComponent = ({ project = null, userId = null, projectId: propProje
                   <Suspense fallback=''>
                     <ProjectManager 
                       userId={currentUserId} 
-                      projectId={dynamicProjectId} 
-                      clientId={dynamicClientId}
+                      projectId={2} 
+                      clientId={2}
                       chat_type="project_manager"
                       assistantName="Project Manager AI"
                       assistantAvatar="PM"

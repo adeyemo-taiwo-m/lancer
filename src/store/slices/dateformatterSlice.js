@@ -16,7 +16,7 @@ const DateformatterSlice = createSlice({
     initialState,
     reducers: {
         getEstimatedDate: (state, action)=>{
-            const {estimatedDate, projectDuration, status, budgets, jobEstimatedDate, jobDuration, teams} = action.payload;
+            const {estimatedDate, projectDuration, analytics, budgets, jobEstimatedDate, jobDuration, teams} = action.payload;
             
             const date = new Date(estimatedDate ? estimatedDate : jobEstimatedDate).toLocaleDateString().split('/');
             let month = +date[0];
@@ -40,12 +40,11 @@ const DateformatterSlice = createSlice({
                 state.jobEstimatedDate = convertDateToString;
             }
             
-            if(status === 'completed'){
-                state.completedCount++
-            }
-            if(status){
-                state.totalCount++
-            }
+            if(analytics){
+                state.completedCount = analytics?.task_status_counts?.completed;
+                state.totalCount = analytics?.total_tasks;
+            } 
+            
             const {completedCount, totalCount} = state;
             state.progress = Math.floor((completedCount/totalCount) * 100);
             if(budgets) state.budgets = budgets;
