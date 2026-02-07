@@ -91,8 +91,6 @@ const ProjectDashboard = () => {
   const [activeTab, setActiveTab] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState('tile');
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
   
   // UI State
   const [isChatOpen, setIsChatOpen] = useState(false);
@@ -279,8 +277,7 @@ const ProjectDashboard = () => {
   useEffect(() => {
     let filtered = responseData?.projects;
     if (activeTab === 'in_progress') {
-      filtered = filtered.filter(p => console.log(p));
-      console.log(filtered)
+      filtered = filtered.filter(p => p.status === 'in_progress');
     } else if (activeTab === 'completed') {
       filtered = filtered.filter(p => p.status === 'completed');
     } else if (activeTab === 'at_risk') {
@@ -293,6 +290,7 @@ const ProjectDashboard = () => {
         p.companyName.toLowerCase().includes(searchQuery?.toLowerCase())
       );
     }
+
 
     setFilteredProjects(filtered);
   }, [activeTab, searchQuery, responseData]);
@@ -386,7 +384,6 @@ const ProjectDashboard = () => {
   const TileView = () => (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 lg:gap-6">
       {filteredProjects?.map((project, index) => {
-        // console.log(project);
          return <div 
           key={index} 
           className="bg-white rounded-lg max-w-86 shadow-sm border border-gray-200 p-2 mb-6"
