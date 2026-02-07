@@ -46,18 +46,18 @@ const FullProjectDashboard = () => {
   const estimatedDateGetter = useCallback(()=>{
     let initializtionDate;
     let duration;
-    let status;
+    let analytics;
     let budget;
     if(responseData){
       initializtionDate = responseData?.project?.init_date;
       duration = responseData?.project?.duration;
-      status = responseData?.project?.status
+      analytics = responseData?.project?.analytics
       budget = responseData?.project?.budget;
       
       const projectStat = { 
         estimatedDate: initializtionDate,
         projectDuration: duration,
-        status: status,
+        analytics: analytics,
         budgets: budget,
         teams: responseData?.project?.jobs
       }
@@ -203,11 +203,11 @@ const FullProjectDashboard = () => {
                 </tr>
               </thead>
               <tbody>
-                {projectData.jobs?.filter(job => job.status === 'active').slice(0, 3).map((job) => {
+                {projectData.jobs?.filter(job => job.status === 'active').slice(0, 3).map((job, index) => {
                   getJobStat(job);
                   return <tr key={job.id} className="border-b border-gray-100 last:border-b-0">
                     <td className="py-4 px-4">
-                      <p className="text-sm font-medium text-gray-900">{job?.job_title}</p>
+                      <p className="text-sm font-medium text-gray-900">{job.tasks[index]?.title}</p>
                     </td>
                     <td className="py-4 px-4">
                       <p className="text-sm text-gray-600">

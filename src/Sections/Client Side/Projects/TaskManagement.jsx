@@ -8,6 +8,7 @@ const TaskManagementComponent = ({ project = null }) => {
   const [error, setError] = useState(null);
   const [activeTab, setActiveTab] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [subMenu, setSubmenu] = useState(0);
 
   useEffect(() => {
     if (project) {
@@ -26,7 +27,7 @@ const TaskManagementComponent = ({ project = null }) => {
 
     data.jobs.forEach(job => {
       // Create tasks from employed workers
-      console.log(job)
+      // console.log(job)
       job.employed_worker_info?.forEach((worker, index) => {
         processedTasks.push({
           id: `${job.id}-${worker.id}-${index}`,
@@ -115,9 +116,14 @@ const TaskManagementComponent = ({ project = null }) => {
     }
   };
 
-  const handleEdit = (task) => {
-    console.log('Editing task:', task);
-    // Add your edit logic here
+  const handleEdit = (taskId, index) => {
+    index = index += 1;
+    taskId = index;
+    // if(taskId = index){
+    //   setSubmenu(true);
+    // }else{
+    //   setSubmenu(false)
+    // }
   };
 
   const handleComplete = (task) => {
@@ -162,7 +168,7 @@ const TaskManagementComponent = ({ project = null }) => {
   return (
     <div className="space-y-6">
       {/* Search and Filter Bar */}
-      <div className=" p-4">
+      <div className=" p-4"  onClick={()=> setSubmenu(0)}>
         <div className="flex items-center justify-between gap-4 flex-wrap">
           <div className="flex items-center gap-2 flex-1">
             <div className="relative flex-1 max-w-md">
@@ -235,7 +241,7 @@ const TaskManagementComponent = ({ project = null }) => {
         </div>
 
         {/* Task Table */}
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" >
           <table className="w-full">
             <thead className="bg-gray-50 border-b border-gray-200">
               <tr>
@@ -251,10 +257,10 @@ const TaskManagementComponent = ({ project = null }) => {
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
               </tr>
             </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
+            <tbody className="bg-white divide-y divide-gray-200" >
               {filteredTasks.length > 0 ? (
-                filteredTasks.map((task) => (
-                  <tr key={task.id} className="hover:bg-gray-50 transition-colors">
+                filteredTasks.map((task, index) => (
+                  <tr key={index} className="hover:bg-gray-50 transition-colors">
                     <td className="px-6 py-4 whitespace-nowrap">
                       <input
                         type="checkbox"
@@ -282,13 +288,15 @@ const TaskManagementComponent = ({ project = null }) => {
                       <p className="text-sm text-gray-700">{formatDate(task.dueDate)}</p>
                     </td> */}
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 relative">
                         <button
-                          onClick={() => handleEdit(task)}
+                          onClick={() => setSubmenu(task.jobId)}
                           className="text-blue-600 hover:text-blue-700 text-sm font-medium transition-colors"
                         >
                           Edit
                         </button>
+                       {subMenu == task.jobId &&  <div className='absolute bg-white p-2'>Download File</div>
+                       }
                         {!task.isCompleted && (
                           <button
                             onClick={() => handleComplete(task)}
