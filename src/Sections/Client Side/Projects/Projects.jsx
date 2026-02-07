@@ -49,6 +49,7 @@ const FullProjectDashboard = () => {
     let analytics;
     let budget;
     if(responseData){
+      console.log(responseData.project.analytics.team_size)
       initializtionDate = responseData?.project?.init_date;
       duration = responseData?.project?.duration;
       analytics = responseData?.project?.analytics
@@ -58,8 +59,7 @@ const FullProjectDashboard = () => {
         estimatedDate: initializtionDate,
         projectDuration: duration,
         analytics: analytics,
-        budgets: budget,
-        teams: responseData?.project?.jobs
+        budgets: budget
       }
       setProjectData(responseData?.project);
       responseData.project?.jobs?.forEach(job=>{
