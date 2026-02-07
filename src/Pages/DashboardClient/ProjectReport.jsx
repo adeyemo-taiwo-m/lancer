@@ -158,14 +158,13 @@ const DynamicDashboard = () => {
     const finalDate = new Date(formattedYear, formattedMonth - 1, day);
     const diffMs = finalDate - dateNow;
     const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
-    console.log()
     if(name === 'upcomingDeadline'){
       return diffDays;
     }else{
       const stipulatedDayMs = finalDate - new Date(pObj.init_date);
       const totaldays = Math.ceil(stipulatedDayMs / ( 1000 * 60 * 60 * 24 ));
-      const daysLeftInPercentage = Math.floor((diffDays / totaldays ) * 100);
-      // console.log(Math.round(daysLeftInPercentage * 0.01))
+      //100 - completiondays * 100 returns the days used in percentage
+      const daysLeftInPercentage = Math.ceil(100 - (diffDays / totaldays ) * 100 );
       return daysLeftInPercentage;
     }
   }
