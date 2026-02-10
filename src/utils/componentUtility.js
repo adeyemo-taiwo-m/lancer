@@ -11,3 +11,4 @@ export const userComponent = [
     {id: 1, componentName: 'View profile', componentIcon: User, label: 'profile'},
     {id: 2, componentName: 'Settings', componentIcon: Settings, label: 'settings'},
 ]
+

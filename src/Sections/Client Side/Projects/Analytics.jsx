@@ -1,99 +1,38 @@
 import React, { useState, useEffect } from 'react';
+import TaskAnalytics from './Analytics/TaskAnalytics';
+import taskActivation from '../../../assets/Images/PNG/task-frame-1.png';
+import taskMile from '../../../assets/Images/PNG/task-frame-2.png';
+import taskTask from '../../../assets/Images/PNG/task-frame-3.png';
+import taskRisk from '../../../assets/Images/PNG/task-frame-4.png';
 import { TrendingUp, Clock, Users, BarChart3 } from 'lucide-react';
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 
-const AnalyticsComponent = ({ project = null }) => {
+const AnalyticsComponent = ({ project }) => {
   const [projectData, setProjectData] = useState(null);
   const [error, setError] = useState(null);
-  const [metrics, setMetrics] = useState(null);
-  const [taskCompletionData, setTaskCompletionData] = useState([]);
-  const [hoursLoggedData, setHoursLoggedData] = useState([]);
+  const [milestone, setMilestone] = useState(0);
+  const [totalMilestone, setTotalMilestone] = useState([]);
+  const [activeTab, setActiveTab] = useState('tasks')
 
   useEffect(() => {
     if (project) {
+      console.log(project)
       setProjectData(project);
       setError(null);
-      processAnalyticsData(project);
+      let milestonesCount = 0;
+      setTotalMilestone(project?.milestones);
+      project?.milestones?.forEach((milestone)=>{
+        if(milestone?.analytics.status === 'on-track'){
+          milestonesCount++;
+          setMilestone(milestonesCount);
+        }
+      })
     } else {
       setError('No project data provided');
     }
   }, [project]);
 
-  const processAnalyticsData = (data) => {
-    if (!data || !data.jobs) return;
-
-    // Calculate metrics
-    const totalTasks = data.jobs?.length || 0;
-    const completedTasks = data.jobs?.filter(job => 
-      job.status === 'completed' || job.employed_worker_info?.length > 0
-    )?.length || 0;
-    const completionRate = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
-
-    // Calculate hours (estimated)
-    const totalHours = data.jobs?.reduce((sum, job) => {
-      const workersCount = job.employed_worker_info?.length || 1;
-      return sum + (job.duration * 160 * workersCount); // Assuming 160 hours per month
-    }, 0) || 0;
-
-    // Get team members
-    const teamMembers = [];
-    data.jobs?.forEach(job => {
-      job.employed_worker_info?.forEach(worker => {
-        if (!teamMembers.find(m => m.id === worker.id)) {
-          teamMembers.push(worker);
-        }
-      });
-    });
-
-    // Calculate percentage increase (mock for now)
-    const hoursIncrease = '+12%';
-
-    setMetrics({
-      completionRate,
-      completedTasks,
-      totalTasks,
-      totalHours: Math.round(totalHours),
-      hoursIncrease,
-      teamCount: teamMembers.length,
-      teamMembers
-    });
-
-    // Generate task completion trend data
-    generateTaskCompletionTrend(data);
-    
-    // Generate hours logged data
-    generateHoursLoggedData(data);
-  };
-
-  const generateTaskCompletionTrend = (data) => {
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'];
-    const trendData = months.map((month, index) => {
-      const tasksCompleted = Math.floor(Math.random() * 5) + index * 2;
-      return {
-        month,
-        completed: tasksCompleted,
-        total: 10
-      };
-    });
-    setTaskCompletionData(trendData);
-  };
-
-  const generateHoursLoggedData = (data) => {
-    const weeks = ['Week 1', 'Week 2', 'Week 3', 'Week 4'];
-    const hoursData = weeks.map((week) => {
-      return {
-        week,
-        hours: Math.floor(Math.random() * 40) + 20
-      };
-    });
-    setHoursLoggedData(hoursData);
-  };
-
-  const getInitials = (firstname, lastname) => {
-    const first = firstname?.[0]?.toUpperCase() || '';
-    const last = lastname?.[0]?.toUpperCase() || '';
-    return `${first}${last}`;
-  };
+ 
 
   if (error || !projectData) {
     return (
@@ -105,14 +44,30 @@ const AnalyticsComponent = ({ project = null }) => {
     );
   }
 
-  if (!metrics) {
-    return (
-      <div className="space-y-6">
-        <div className="text-center py-12 bg-white rounded-lg shadow-sm">
-          <p className="text-gray-500">Loading analytics...</p>
-        </div>
-      </div>
-    );
+
+
+  const AnalyticsMetrics = ({metricKey, analyticTitile, analyticValue, analyticsIcon})=>{
+    return ( 
+      <div className='bg-[#F9FAFB] p-4 rounded-lg flex flex-col items-start justify-around gap-4' >
+            <div className='flex justify-between w-full'>
+              <p className="text-sm text-gray-500 mb-2">{analyticTitile}</p>
+              <img src={analyticsIcon} alt="icon" style={{width: '25px', objectFit: 'contain'}} />
+            </div>
+            
+            {(metricKey === 'Average Completion' && analyticValue === '') ? <div className="w-full bg-gray-200 rounded-full h-2 mb-2">
+              <div
+                className="bg-blue-600 h-2 rounded-full transition-all duration-500"
+                style={{ width: `${project.analytics.completion_percent}%` }}
+              />
+            </div> : 
+              <p className="text-base font-bold text-gray-700 ">{analyticValue}</p>
+            }
+            {metricKey === 'Average Completion' && <div className="flex justify-between text-xs text-gray-600 flex justify-between w-full">
+              <span>{project.analytics.completion_percent}% Completed</span>
+              <span>{totalMilestone?.length} total</span>
+            </div>}
+      </div>)
+    
   }
 
   return (
@@ -123,55 +78,40 @@ const AnalyticsComponent = ({ project = null }) => {
             <h2 className="text-lg font-semibold text-gray-900">Performance Metrics</h2>
           </div>
         
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 p-4">
           {/* Task Completion Rate */}
-          <div className='bg-[#F9FAFB] p-4 rounded-lg' >
-            <p className="text-sm text-gray-600 mb-2">Task Completion Rate</p>
-            <p className="text-3xl font-bold text-gray-900 mb-3">{metrics.completionRate}%</p>
-            <div className="w-full bg-gray-200 rounded-full h-2 mb-2">
-              <div
-                className="bg-blue-600 h-2 rounded-full transition-all duration-500"
-                style={{ width: `${metrics.completionRate}%` }}
-              />
-            </div>
-            <div className="flex justify-between text-xs text-gray-600">
-              <span>{metrics.completedTasks} Completed</span>
-              <span>{metrics.totalTasks} total</span>
-            </div>
-          </div>
+          <AnalyticsMetrics 
+            metricKey={'Average Completion'} 
+            analyticTitile={'Average Completion'}
+            analyticsIcon={taskActivation}
+            analyticValue={''} />
 
           {/* Hours Utilized */}
-          <div className='bg-[#F9FAFB] p-4 rounded-lg'>
-            <p className="text-sm text-gray-600 mb-2">Hours Utilized</p>
-            <p className="text-3xl font-bold text-gray-900 mb-3">{metrics.totalHours}</p>
-            <p className="text-sm text-green-600 font-medium">{metrics.hoursIncrease} from last month</p>
-          </div>
-
+          <AnalyticsMetrics 
+            metricKey={'Milestones'}
+            analyticTitile={'Milestones'} 
+            analyticsIcon={taskMile}
+            analyticValue={`${milestone}/${totalMilestone?.length}`} 
+          />
           {/* Team */}
-          <div className='bg-[#F9FAFB] p-4 rounded-lg'>
-            <p className="text-sm text-gray-600 mb-2">Team</p>
-            <p className="text-3xl font-bold text-gray-900 mb-3">{metrics.teamCount}</p>
-            <div className="flex items-center gap-2">
-              <div className="flex -space-x-2">
-                {metrics.teamMembers.slice(0, 3).map((member, index) => (
-                  <div
-                    key={member.id}
-                    className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-400 to-purple-500 flex items-center justify-center text-white text-xs font-medium border-2 border-white"
-                    title={`${member.firstname} ${member.lastname}`}
-                  >
-                    {getInitials(member.firstname, member.lastname)}
-                  </div>
-                ))}
-              </div>
-              <span className="text-xs text-gray-600">Team Members</span>
-            </div>
-          </div>
+          <AnalyticsMetrics 
+            metricKey={'Active Task'}
+            analyticTitile={'Active Task'} 
+            analyticsIcon={taskTask}
+            analyticValue={`${project.analytics.task_status_counts.completed}/${project.analytics.total_tasks}`} 
+          />
+
+          <AnalyticsMetrics 
+            metricKey={'Risk Level'}
+            analyticTitile={'Risk Level'} 
+            analyticsIcon={taskRisk}
+            analyticValue={project.status} 
+          />
         </div>
       </div>
 
       {/* Charts Section */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Task Completion Trend */}
+      {/* <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white rounded-xl shadow-sm p-6">
           <h3 className="text-lg font-semibold text-gray-900 mb-6">Task Completion Trend</h3>
           <div className="h-64">
@@ -211,8 +151,6 @@ const AnalyticsComponent = ({ project = null }) => {
             </ResponsiveContainer>
           </div>
         </div>
-
-        {/* Hours Logged */}
         <div className="bg-white rounded-xl shadow-sm p-6">
           <h3 className="text-lg font-semibold text-gray-900 mb-6">Hours Logged</h3>
           <div className="h-64">
@@ -249,9 +187,35 @@ const AnalyticsComponent = ({ project = null }) => {
             </ResponsiveContainer>
           </div>
         </div>
+      </div> */}
+      <div className='bg-white rounded-xl shadow-sm border border-gray-200'>
+        <div className="flex items-center gap-1 px-6 py-2 overflow-x-auto border-b-2 border-[#E5E7EB]">
+            {[
+              { id: 'tasks', label: 'Tasks' },
+              { id: 'team', label: 'Team'},
+              { id: 'milestone', label: 'Milestone'},
+            ].map((tab) => {
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`flex items-center gap-2 px-4 py-3 font-medium text-sm whitespace-nowrap transition-colors relative ${
+                    activeTab === tab.id
+                      ? 'text-[#2255D7]'
+                      : 'text-[#6B7280] hover:text-gray-900'
+                  }`}
+                >
+                  {tab.label}
+                  {activeTab === tab.id && (
+                    <div className="absolute -bottom-2 left-0 right-0 h-0.75 bg-[#2255D7]" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          {activeTab === 'tasks' && <TaskAnalytics taskPercentage={project.analytics.duration_progress_percent} />}
       </div>
 
-     
     </div>
   );
 };
