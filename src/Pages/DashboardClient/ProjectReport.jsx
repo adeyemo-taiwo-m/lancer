@@ -104,7 +104,7 @@ const DynamicDashboard = () => {
 
   // Navigation Logic
   const viewAllProjects = () => {
-     navigate('/project-view');
+    //  navigate('projects');
   };
 
   const handleChatAction = (action) => {

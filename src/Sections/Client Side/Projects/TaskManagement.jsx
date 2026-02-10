@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Search, Filter, Plus, CheckCircle, Clock, AlertCircle } from 'lucide-react';
 
-const TaskManagementComponent = ({ project = null }) => {
+const TaskManagementComponent = ({ project }) => {
   const [tasks, setTasks] = useState([]);
   const [filteredTasks, setFilteredTasks] = useState([]);
   const [projectData, setProjectData] = useState(null);
