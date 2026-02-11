@@ -93,6 +93,9 @@ body {
     .bg-messages {
       background-color: var(--color-five);
     }
+    .bg-progress {
+      background-color: var(--color-one);
+    }
 
   /*text-colors*/
 
@@ -126,6 +129,9 @@ body {
     .sub-text{
       color: var(--sub-text);
     }
+    .text-white{
+      color: var(--text-light);
+    }
 
     /*brand-fonts*/
 
@@ -147,5 +153,11 @@ body {
     .img-shadow2{
         filter: drop-shadow(40px 50px 25px #3030307a);
     }
+}
+
+.team-card{
+  @media (max-width: 1173px) {
+    flex: auto !important;
+  }
 }
 

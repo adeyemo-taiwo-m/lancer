@@ -25,6 +25,7 @@ const TableComponent = ({tableHeadList, tableBodyList}) => {
                                 {(c === 'due date' || c == 'progress' ) && <span className={``}>{cells[c]}</span>}
                                 {c === 'milestone' && <span className={``}>{milestone}</span>}
                                 {c === 'status' && <span className={`rounded-full p-1 px-4 ${cells[c]=== 'on-track' ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700' }`}>{cells[c]}</span>}
+                                
                             </td>
                         })}
                     </tr>
