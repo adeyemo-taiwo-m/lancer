@@ -10,6 +10,7 @@ import MilestoneAnalytics from './Analytics/MilestoneAnalytics';
 import { useCallback } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { getEstimatedDate } from '../../../store/slices/dateformatterSlice';
+import TeamsAnalytics from './Analytics/TeamsAnalytics';
 
 const AnalyticsComponent = ({ project }) => {
   const [projectData, setProjectData] = useState(null);
@@ -18,6 +19,7 @@ const AnalyticsComponent = ({ project }) => {
   const [totalMilestone, setTotalMilestone] = useState([]);
   const [activeTab, setActiveTab] = useState('tasks')
   const [tableBodyArray, setTableBodyArray] = useState([]);
+  const [role, setRole] = useState([]);
 
   const {estimatedDate} = useSelector((state)=> state.formatter);
 
@@ -27,6 +29,7 @@ const AnalyticsComponent = ({ project }) => {
 
   const updateAnalytics = useCallback(()=>{
       setProjectData(project);
+      console.log(project)
       dispatch(getEstimatedDate({estimatedDate: milestone.init_date, projectDuration: milestone.duration }))
       let milestonesCount = 0;
         const tableArray = []
@@ -40,6 +43,29 @@ const AnalyticsComponent = ({ project }) => {
           {'milestone': milestone.milestone_title, 'due date': estimatedDate, 'progress': `${milestone.analytics.completion_percent}%`, 'status': milestone.status}
         );
       })
+      let teamsList = [];
+      let f;
+      let l;
+      let firstname;
+      let lastname;
+      project.jobs?.forEach((job)=>{
+        job.employed_worker_info?.forEach((w)=>{
+          f = w.firstname?.charAt(0);
+          l = w.lastname?.charAt(0);
+          firstname = w.firstname;
+          lastname = w.lastname;
+        })
+        teamsList.push(
+          {
+            np: `${f+l}`, 
+            firstname: firstname, 
+            lastname: lastname, 
+            role: job.job_title, 
+            completed: job?.analytics?.tasks_completed, 
+            status: job?.status
+          });
+      })
+      setRole(teamsList);
       setTableBodyArray(tableArray);
       
   }, [project])
@@ -117,7 +143,7 @@ const AnalyticsComponent = ({ project }) => {
             metricKey={'Active Task'}
             analyticTitile={'Active Task'} 
             analyticsIcon={taskTask}
-            analyticValue={`${project.analytics.task_status_counts.completed}/${project.analytics.total_tasks}`} 
+            analyticValue={`${project?.analytics?.task_status_counts.completed}/${project?.analytics?.total_tasks}`} 
           />
 
           <AnalyticsMetrics 
@@ -211,7 +237,7 @@ const AnalyticsComponent = ({ project }) => {
         <div className="flex items-center gap-1 px-6 py-2 overflow-x-auto border-b-2 border-[#E5E7EB]">
             {[
               { id: 'tasks', label: 'Tasks' },
-              { id: 'team', label: 'Team'},
+              { id: 'teams', label: 'Teams'},
               { id: 'milestone', label: 'Milestone'},
             ].map((tab) => {
               return (
@@ -232,7 +258,8 @@ const AnalyticsComponent = ({ project }) => {
               );
             })}
           </div>
-          {activeTab === 'tasks' && <TaskAnalytics taskPercentage={project.analytics.duration_progress_percent} />}
+          {activeTab === 'tasks' && <TaskAnalytics taskPercentage={project?.analytics?.duration_progress_percent} />}
+          {activeTab === 'teams' && <TeamsAnalytics teamArray={role} />}
           {activeTab === 'milestone' && <MilestoneAnalytics tableBodyList={tableBodyArray} />}
       </div>
 
