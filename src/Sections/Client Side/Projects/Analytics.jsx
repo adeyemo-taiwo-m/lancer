@@ -6,6 +6,10 @@ import taskTask from '../../../assets/Images/PNG/task-frame-3.png';
 import taskRisk from '../../../assets/Images/PNG/task-frame-4.png';
 import { TrendingUp, Clock, Users, BarChart3 } from 'lucide-react';
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+import MilestoneAnalytics from './Analytics/MilestoneAnalytics';
+import { useCallback } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import { getEstimatedDate } from '../../../store/slices/dateformatterSlice';
 
 const AnalyticsComponent = ({ project }) => {
   const [projectData, setProjectData] = useState(null);
@@ -13,20 +17,35 @@ const AnalyticsComponent = ({ project }) => {
   const [milestone, setMilestone] = useState(0);
   const [totalMilestone, setTotalMilestone] = useState([]);
   const [activeTab, setActiveTab] = useState('tasks')
+  const [tableBodyArray, setTableBodyArray] = useState([]);
 
-  useEffect(() => {
-    if (project) {
-      console.log(project)
+  const {estimatedDate} = useSelector((state)=> state.formatter);
+
+  const dispatch = useDispatch();
+
+
+
+  const updateAnalytics = useCallback(()=>{
       setProjectData(project);
-      setError(null);
+      dispatch(getEstimatedDate({estimatedDate: milestone.init_date, projectDuration: milestone.duration }))
       let milestonesCount = 0;
+        const tableArray = []
       setTotalMilestone(project?.milestones);
       project?.milestones?.forEach((milestone)=>{
         if(milestone?.analytics.status === 'on-track'){
           milestonesCount++;
           setMilestone(milestonesCount);
         }
+        tableArray.push(
+          {'milestone': milestone.milestone_title, 'due date': estimatedDate, 'progress': `${milestone.analytics.completion_percent}%`, 'status': milestone.status}
+        );
       })
+      setTableBodyArray(tableArray);
+      
+  }, [project])
+  useEffect(() => {
+    if (project) {
+      updateAnalytics();
     } else {
       setError('No project data provided');
     }
@@ -214,6 +233,7 @@ const AnalyticsComponent = ({ project }) => {
             })}
           </div>
           {activeTab === 'tasks' && <TaskAnalytics taskPercentage={project.analytics.duration_progress_percent} />}
+          {activeTab === 'milestone' && <MilestoneAnalytics tableBodyList={tableBodyArray} />}
       </div>
 
     </div>
