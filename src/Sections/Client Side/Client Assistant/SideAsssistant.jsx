@@ -149,8 +149,11 @@ const AISidebarChat = ({
   }, [responseData?.profile_data]);
 
   const initializeChat = useCallback( () => {
-    console.log(chatQuery?.message_history)
-   setMessages(chatQuery?.message_history);
+    let timeout;
+    timeout = setTimeout(() => {
+      setMessages(chatQuery?.message_history);
+    }, 2000);
+    return ()=> clearTimeout(timeout)
   }, [chatQuery?.message_history]);
 
   // useEffect(() => {
@@ -164,6 +167,9 @@ const AISidebarChat = ({
   useEffect(() => {
     fetchUserProfile();
     initializeChat();
+    if(!messages){
+      initializeChat();
+    }
   }, [responseData?.profile_data, chatQuery?.messge_history]);
 
   useEffect(()=>{
@@ -176,7 +182,6 @@ const AISidebarChat = ({
 
   useEffect(() => {
     const handleNewMessage = (message)=>{
-      console.log(message);
       setMessages(prevM => {
         return [...prevM, message]
       });
