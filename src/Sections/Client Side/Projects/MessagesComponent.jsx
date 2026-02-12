@@ -296,8 +296,8 @@ const MessagesComponent = ({ project }) => {
                   <Suspense fallback=''>
                     <GroupChat 
                       userId={5} 
-                      projectId={2} 
-                      clientId={2}
+                      projectId={1} 
+                      clientId={5}
                       className="h-full"
                     />
                   </Suspense>

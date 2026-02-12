@@ -20,6 +20,7 @@ const useChatJoined = (userId) => {
             }
             if(!userId){
                 setUserJoined(false);
+                clearTimeout(timer);
                 return;
             }
     }, 1000);
