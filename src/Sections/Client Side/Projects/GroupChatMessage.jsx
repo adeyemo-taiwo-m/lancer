@@ -160,7 +160,7 @@ const GroupChat = ({ userId, projectId, clientId, className = '' }) => {
     
 
     const handleNewMessage = (data) => {
-     
+     console.log(data)
       
       if (String(data.recipient_id) !== String(recipientId)) {
         console.log('Wrong room - ignored');
@@ -177,7 +177,7 @@ const GroupChat = ({ userId, projectId, clientId, className = '' }) => {
 
       setMessages(prev => {
         if (prev.message_history?.some(m => m.id === newMessage.id)) return prev;
-        return {...prev, message_history: [...prev?.message_history, newMessage]}
+        // return {...prev, message_history: [...prev?.message_history, newMessage]}
       });
     };
   
@@ -185,8 +185,8 @@ const GroupChat = ({ userId, projectId, clientId, className = '' }) => {
     const handleNotification = (data) => {
       if (data.type === 'group_chat_created' && String(data.message?.project_id) === String(projectId)) {
         setTimeout(() => {
-          fetchProjectData();
-          fetchMessages();
+          // fetchProjectData();
+          // fetchMessages();
         }, 1000);
       }
     };
