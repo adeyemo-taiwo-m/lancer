@@ -43,7 +43,8 @@ const AISidebarChat = ({
   const {responseData, isLoading} = useAxiosGetRequest('profile');
   const getAuth = useGetAuth();
   const {user_id} = getAuth();
-  const {userJoined} = useChatJoined(user_id);
+  // const {userJoined} = useChatJoined(user_id);
+  const {userJoined} = useChatJoined(user_id)
 
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
@@ -149,11 +150,10 @@ const AISidebarChat = ({
   }, [responseData?.profile_data]);
 
   const initializeChat = useCallback( () => {
-    let timeout;
-    timeout = setTimeout(() => {
-      setMessages(chatQuery?.message_history);
-    }, 2000);
-    return ()=> clearTimeout(timeout)
+    setMessages(prev => {
+      if(prev.length > 0) return prev;
+      return chatQuery?.message_history || [];
+    });
   }, [chatQuery?.message_history]);
 
   // useEffect(() => {
@@ -167,10 +167,7 @@ const AISidebarChat = ({
   useEffect(() => {
     fetchUserProfile();
     initializeChat();
-    if(!messages){
-      initializeChat();
-    }
-  }, [responseData?.profile_data, chatQuery?.messge_history]);
+  }, [responseData?.profile_data, chatQuery?.message_history]);
 
   useEffect(()=>{
     const scrollIntoView = ()=>{
@@ -182,6 +179,9 @@ const AISidebarChat = ({
 
   useEffect(() => {
     const handleNewMessage = (message)=>{
+      if(message){
+        setIsTyping(false);
+      }
       setMessages(prevM => {
         return [...prevM, message]
       });
@@ -195,7 +195,6 @@ const AISidebarChat = ({
     socket.on('status_update', handleStatusUpdate);
     return ()=> {
       socket.off('new_message', handleNewMessage);
-      socket.off('status_update', handleStatusUpdate);
     }
   }, [socket]);
 
@@ -254,7 +253,7 @@ const AISidebarChat = ({
       const userMessage = {
         id: messageId,
         type: 'user',
-        content: inputValue.trim(),
+        message_content: inputValue.trim(),
         timestamp: new Date(),
         sender: userName,
         sender_id: user_id,
@@ -263,7 +262,7 @@ const AISidebarChat = ({
         isStatus: false
       };
       const message = {
-        message_content: userMessage.content,
+        message_content: userMessage.message_content,
         own_id: userMessage.sender_id,
         recipient_id: userMessage.recipient_id
       }
@@ -274,11 +273,11 @@ const AISidebarChat = ({
       dispatch(onMessageSend(message));
       // socketSendMessage(inputValue.trim());
     }
-
+    setIsTyping(true);
     setInputValue('');
     setAttachments([]);
     setIsLoadingAnswer(true);
-    // setTimeout(() => setIsTyping(true), 500);
+    
   };
 
   const handleKeyPress = (e) => {
