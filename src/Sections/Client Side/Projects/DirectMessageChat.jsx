@@ -8,6 +8,7 @@ import  { socket,
   getAPIUrl
 } from '../../../Components/socket';
 import TextareaAutosize from 'react-textarea-autosize'
+import useAxiosGetRequest from '../../../hooks/services/useAxiosGetRequest';
 const P2PChatComponent = ({ 
   ownId, 
   recipientId, 
@@ -23,10 +24,23 @@ const P2PChatComponent = ({
   const messagesEndRef = useRef(null);
   const typingTimeoutRef = useRef(null);
 
+  const queryParams = new URLSearchParams({
+    chat_type: chatType,
+    own_id: ownId,
+    recipient_id: 'project_manager_1'
+  });
+
+  const {responseData} = useAxiosGetRequest(`chat?${queryParams.toString()}`);
+
   // Scroll to bottom of messages
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   };
+
+  useEffect(()=>{
+    console.log(responseData);
+    setMessages(responseData);
+  }, [responseData])
 
   useEffect(() => {
     scrollToBottom();

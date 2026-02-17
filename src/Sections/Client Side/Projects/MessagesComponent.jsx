@@ -306,7 +306,7 @@ const MessagesComponent = ({ project }) => {
             ) : selectedConversation.isProjectManager ? (
               // Project Manager AI Component
               <div className="flex-1 flex flex-col">
-                {isLoadingProjectInfo  ? (
+                {!isLoadingProjectInfo  ? (
                   // Loading/Error UI (Simplified)
                   <div className="flex-1 flex items-center justify-center">
                     <div className="text-center">
@@ -316,9 +316,9 @@ const MessagesComponent = ({ project }) => {
                 ) : (
                   <Suspense fallback=''>
                     <ProjectManager 
-                      userId={currentUserId} 
-                      projectId={2} 
-                      clientId={2}
+                      userId={5} 
+                      projectId={'project_manager_1'} 
+                      clientId={5}
                       chat_type="project_manager"
                       assistantName="Project Manager AI"
                       assistantAvatar="PM"
@@ -339,7 +339,7 @@ const MessagesComponent = ({ project }) => {
                   </div>
                 }>
                   <DirectMessageChat
-                    ownId={currentUserId}
+                    ownId={5}
                     recipientId={selectedConversation.recipientId}
                     recipientName={selectedConversation.recipientName}
                     chatType="human" // Differentiate chat type if needed
