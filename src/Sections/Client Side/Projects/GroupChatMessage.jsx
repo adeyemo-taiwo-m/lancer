@@ -5,11 +5,13 @@ import { Send, Users, Phone, Video, MoreVertical, RefreshCw, Paperclip, Hash } f
 import {initializeSocket} from '../../../Components/socket';
 import useAxiosGetRequest from '../../../hooks/services/useAxiosGetRequest';
 import { useSearchParams } from 'react-router-dom';
+import useChatJoined from '../../../hooks/useChatJoined';
+import { useDispatch } from 'react-redux';
+import { onMessageSend } from '../../../store/slices/messengerSlice';
 
 const GroupChat = ({ userId, projectId, clientId, className = '' }) => {
   const [messages, setMessages] = useState([]);
   const [messageInput, setMessageInput] = useState('');
-  const [isConnected, setIsConnected] = useState(initializeSocket()?.connected);
   const [projectData, setProjectData] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -27,10 +29,11 @@ const GroupChat = ({ userId, projectId, clientId, className = '' }) => {
   const {responseData: profileResponse} = useAxiosGetRequest('profile');
   const {responseData: projectResponse } = useAxiosGetRequest('projects');
   const queryParams = searchParams.toString();
-  const {responseData: groupMessgeResponse} = useAxiosGetRequest(`chat?${queryParams}`)
+  const {responseData: groupMessgeResponse} = useAxiosGetRequest(`chat?${queryParams}`);
+  const {userJoined} = useChatJoined(recipientId);
+  const dispatch = useDispatch();
 
-
-  // api/chat?chat_type=group&recipient_id=${recipientId}`
+ 
 
 
   const groupChatTag = projectData?.group_chat || null;
@@ -116,28 +119,16 @@ const GroupChat = ({ userId, projectId, clientId, className = '' }) => {
   };
 
 
-  // Join the recipient_id room - ALL MEMBERS JOIN THIS SAME ROOM
-  const joinRoom = () => {
-    if ( !userId ) {
-      return;
-    }
-    
-    initializeSocket()?.emit('join', { 
-      room_name: recipientId,
-      user: parseInt(userId) 
-    });
-    
-  };
-
   useEffect(() => {
     if (!projectId || !clientId) {
       setError('Missing project or client ID');
       return;
     }
 
-   
-    if (initializeSocket()?.connected) joinRoom();
-    setMessages(groupMessgeResponse);
+    setMessages(prev =>{
+      if(prev?.length > 0) return prev;
+      return groupMessgeResponse?.message_history || [] ;
+    });
     setSenderProfile(profileResponse?.profile_data);
     setProjectData(projectResponse?.projects)
 
@@ -145,39 +136,26 @@ const GroupChat = ({ userId, projectId, clientId, className = '' }) => {
       setGroupId(p.group_chat)
     })
     
-  }, [profileResponse, projectResponse]);
+  }, [profileResponse, projectResponse, groupMessgeResponse]);
 
   useEffect(() => {
-    const handleConnect = () => {
-      setIsConnected(true);
-      joinRoom();
-    };
-
-    const handleDisconnect = () => {
-      setIsConnected(false);
-    };
-
-    
-
+    const socket = initializeSocket();
     const handleNewMessage = (data) => {
-     console.log(data)
       
       if (String(data.recipient_id) !== String(recipientId)) {
         console.log('Wrong room - ignored');
         return;
       }
       const newMessage = {
-        id: data.id || `msg-${Date.now()}`,
         message_content: data.message_content,
-        sender: data.sender_tag,
+        sender_id: userId,
+        is_read: data.is_read,
         timestamp: data.timestamp || new Date().toISOString(),
-        sender_id: data.sender_id || data.own_id,
-        recipient_id: data.recipient_id
+        sender_tag: data.sender_tag,
       };
 
       setMessages(prev => {
-        if (prev.message_history?.some(m => m.id === newMessage.id)) return prev;
-        // return {...prev, message_history: [...prev?.message_history, newMessage]}
+        return [...prev, newMessage];
       });
     };
   
@@ -199,33 +177,32 @@ const GroupChat = ({ userId, projectId, clientId, className = '' }) => {
       }
     };
 
-    initializeSocket()?.on('connect', handleConnect);
-    initializeSocket()?.on('disconnect', handleDisconnect);
-    initializeSocket()?.on('new_message', handleNewMessage);
-    initializeSocket()?.on('notification', handleNotification);
-    initializeSocket()?.on('status_update', handleStatusUpdate);
-
-    setIsConnected(initializeSocket()?.connected);
+  
+    socket.on('new_message', handleNewMessage);
+    socket.on('notification', handleNotification);
+    socket.on('status_update', handleStatusUpdate);
 
     return () => {
-      initializeSocket()?.off('connect', handleConnect);
-      initializeSocket()?.off('disconnect', handleDisconnect);
-      initializeSocket()?.off('new_message', handleNewMessage);
-      initializeSocket()?.off('notification', handleNotification);
-      initializeSocket()?.off('status_update', handleStatusUpdate);
+
+      socket.off('new_message', handleNewMessage);
+      socket.off('notification', handleNotification);
+      socket.off('status_update', handleStatusUpdate);
     };
-  }, [recipientId, projectId, userId, initializeSocket()]);
+  }, [recipientId, projectId, userId, initializeSocket]);
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
   const handleSendMessage = () => {
-    if (!recipientId || !isConnected) return;
-    initializeSocket().emit('send_message', {
+    if (!recipientId || !userJoined) return;
+    const message = {
       message_content: messageInput.trim(),
-      own_id: parseInt(userId),
-      recipient_id: recipientId,
-    });
+      own_id: userId,
+      recipient_id: recipientId
+    }
+ 
+
+    dispatch(onMessageSend(message));
     
     setMessageInput('');
   };
@@ -268,7 +245,7 @@ const GroupChat = ({ userId, projectId, clientId, className = '' }) => {
 
   const groupMessagesByDate = (m) => {
     const grouped = {};
-    m?.message_history?.forEach(msg => {
+    m?.forEach(msg => {
       const dateKey = new Date(msg.timestamp).toDateString();
       if (!grouped[dateKey]) {
         grouped[dateKey] = [];
@@ -507,14 +484,14 @@ const GroupChat = ({ userId, projectId, clientId, className = '' }) => {
               onKeyPress={handleKeyPress}
               placeholder="Type a message..."
               className="flex-1 px-4 py-2.5 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm placeholder-gray-400 bg-gray-50"
-              disabled={!isConnected}
+              disabled={!userJoined}
             />
             
             <button
               onClick={handleSendMessage}
-              disabled={!messageInput.trim() || !isConnected}
+              disabled={!messageInput.trim() || !userJoined}
               className={`p-2.5 rounded-lg transition-all flex-shrink-0 ${
-                messageInput.trim() && isConnected
+                messageInput.trim() && userJoined
                   ? 'bg-blue-600 text-white hover:bg-blue-700'
                   : 'bg-gray-200 text-gray-400 cursor-not-allowed'
               }`}

@@ -43,9 +43,7 @@ const AISidebarChat = ({
   const {responseData, isLoading} = useAxiosGetRequest('profile');
   const getAuth = useGetAuth();
   const {user_id} = getAuth();
-  // const {userJoined} = useChatJoined(user_id);
-  const {userJoined} = useChatJoined(user_id)
-
+  const {userJoined} = useChatJoined(user_id);
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
   const fileInputRef = useRef(null);

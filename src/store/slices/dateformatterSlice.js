@@ -46,7 +46,12 @@ const DateformatterSlice = createSlice({
             } 
             
             const {completedCount, totalCount} = state;
-            state.progress = Math.floor((completedCount/totalCount) * 100);
+            if(completedCount === 0 && totalCount === 0){
+                state.progress = 0;
+            }else{
+                state.progress = Math.floor((completedCount / totalCount) * 100);
+            }
+            
             if(budgets) state.budgets = budgets;
         }
     }
