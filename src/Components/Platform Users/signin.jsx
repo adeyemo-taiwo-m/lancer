@@ -20,7 +20,7 @@ const Signin = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const redirectUrl = location.state?.from || '/client-dashboard';
+  const redirectUrl = location.state?.from || '/';
   // Carousel state and data
   const [currentSlide, setCurrentSlide] = useState(0);
   const setAuth = useAuth();
@@ -73,7 +73,7 @@ const Signin = () => {
           if(role[0] === 'freelancer'){
             navigate('/freelancer-dashboard', { replace: true });
           }else{
-            navigate(redirectUrl, { replace: true });
+            navigate('/client-dashboard', { replace: true });
           }
         }
       } catch (error) {
