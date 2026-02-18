@@ -13,6 +13,7 @@ import {
   Users // 
 } from 'lucide-react';
 import useAxiosGetRequest from '../../../hooks/services/useAxiosGetRequest';
+import useGetAuth from '../../../utils/useGetAuth';
 
 // Lazy load chat components
 const GroupChat = lazy(() => import('./GroupChatMessage'));
@@ -20,18 +21,20 @@ const ProjectManager = lazy(() => import('./ProjectManager'));
 const DirectMessageChat = lazy(() => import('./DirectMessageChat')); 
 
 const MessagesComponent = ({ project }) => {
-  const [projectData, setProjectData] = useState(null);
-  const [error, setError] = useState(null);
-  const [activeTab, setActiveTab] = useState('all');
-  const [selectedConversation, setSelectedConversation] = useState(null);
-  const [messageInput, setMessageInput] = useState('');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [conversations, setConversations] = useState([]);
-  const [isLoadingProjectInfo, setIsLoadingProjectInfo] = useState(true);
+    const [projectData, setProjectData] = useState(null);
+    const [error, setError] = useState(null);
+    const [activeTab, setActiveTab] = useState('all');
+    const [selectedConversation, setSelectedConversation] = useState(null);
+    const [messageInput, setMessageInput] = useState('');
+    const [searchQuery, setSearchQuery] = useState('');
+    const [conversations, setConversations] = useState([]);
+    const [isLoadingProjectInfo, setIsLoadingProjectInfo] = useState(true);
+    
+    const getAuth = useGetAuth();
+    const {user_id} = getAuth();
 
   useEffect(() => {
     if (project) {
-    // console.log(responseData)
       setProjectData(project);
       setError(null);
       processMessagesData(project);
@@ -295,9 +298,9 @@ const MessagesComponent = ({ project }) => {
 (
                   <Suspense fallback=''>
                     <GroupChat 
-                      userId={5} 
-                      projectId={1} 
-                      clientId={5}
+                      userId={user_id} 
+                      projectId={project?.id} 
+                      clientId={project?.client_id}
                       className="h-full"
                     />
                   </Suspense>
@@ -316,9 +319,9 @@ const MessagesComponent = ({ project }) => {
                 ) : (
                   <Suspense fallback=''>
                     <ProjectManager 
-                      userId={5} 
-                      projectId={'project_manager_1'} 
-                      clientId={5}
+                      userId={user_id} 
+                      projectId={`project_manager_${(project?.id).toString()}`} 
+                      clientId={project?.client_id}
                       chat_type="project_manager"
                       assistantName="Project Manager AI"
                       assistantAvatar="PM"
@@ -339,8 +342,8 @@ const MessagesComponent = ({ project }) => {
                   </div>
                 }>
                   <DirectMessageChat
-                    ownId={5}
-                    recipientId={selectedConversation.recipientId}
+                    ownId={project?.client_id}
+                    recipientId={project?.id}
                     recipientName={selectedConversation.recipientName}
                     chatType="human" // Differentiate chat type if needed
                     className="h-full"
