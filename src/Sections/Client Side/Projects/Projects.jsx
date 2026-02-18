@@ -22,12 +22,14 @@ import MessagesComponent from './MessagesComponent';
 import useAxiosGetRequest from '../../../hooks/services/useAxiosGetRequest';
 import { useDispatch, useSelector } from 'react-redux';
 import { getEstimatedDate } from '../../../store/slices/dateformatterSlice';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 
 const FullProjectDashboard = () => {
   const [activeTab, setActiveTab] = useState('overview');
   const [projectData, setProjectData] = useState([]);
   const [teamMember, setTeamMember] = useState([]);
+  const [chatMessages, setChatMessges] = useState([]);
+  const [messagesUnread, setMessagesUnread] = useState(0)
   // NEW: Notification State
   const id = sessionStorage.getItem('PROJECT_ID');
   const {responseData, isLoading} = useAxiosGetRequest(`projects/${id}`);
@@ -42,18 +44,26 @@ const FullProjectDashboard = () => {
     teams
   } = useSelector((state)=> state.formatter);
   const navigate = useNavigate();
+  const recipientId =  `group_chat_${id}_${5}`;
+   const [searchParams, setSearchParams] = useSearchParams({
+    chat_type: 'group',
+    recipient_id: `${recipientId}`,
+    own_id: null
+  });
+  const {responseData: groupMessgeResponse} = useAxiosGetRequest(`chat?${searchParams.toString()}`);
 
   const estimatedDateGetter = useCallback(()=>{
     let initializtionDate;
     let duration;
     let analytics;
     let budget;
-    if(responseData){
+
+    if(responseData?.project){
       initializtionDate = responseData?.project?.init_date;
       duration = responseData?.project?.duration;
       analytics = responseData?.project?.analytics
-      budget = responseData?.project?.budget;
-      
+      budget = responseData?.project?.budget
+
       const projectStat = { 
         estimatedDate: initializtionDate,
         projectDuration: duration,
@@ -65,8 +75,17 @@ const FullProjectDashboard = () => {
         setTeamMember(job?.employed_worker_info)
       })
       dispatch(getEstimatedDate(projectStat));
-    }  
-  }, [responseData])
+
+      let unreadMessages = 0;
+      groupMessgeResponse?.message_history?.forEach(messageRead =>{
+        if(!messageRead?.is_read){
+          unreadMessages++
+        }
+      })
+      setMessagesUnread(unreadMessages);
+    } 
+
+  }, [responseData?.project])
 
   const getJobStat = useCallback((job)=>{
     const timer = setTimeout(() => {
@@ -76,8 +95,12 @@ const FullProjectDashboard = () => {
   }, [jobEstimatedDate])
 
   useEffect(()=>{
+  
     estimatedDateGetter();
-  }, [responseData])
+ 
+  }, [ responseData?.project ])
+
+
 
 
   const goBack = ()=> {
@@ -176,7 +199,7 @@ const FullProjectDashboard = () => {
               Unread
             </span>
           </div>
-          <p className="text-3xl font-bold text-gray-900 mt-4">4</p>
+          <p className="text-3xl font-bold text-gray-900 mt-4">{messagesUnread}</p>
           <p className="text-sm text-gray-500 mt-2">New Messages</p>
           <MessageSquare size={24} className="text-blue-500 mt-4" />
         </div>
