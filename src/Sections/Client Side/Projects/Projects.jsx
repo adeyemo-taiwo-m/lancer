@@ -28,7 +28,6 @@ const FullProjectDashboard = () => {
   const [activeTab, setActiveTab] = useState('overview');
   const [projectData, setProjectData] = useState([]);
   const [teamMember, setTeamMember] = useState([]);
-  const [chatMessages, setChatMessges] = useState([]);
   const [messagesUnread, setMessagesUnread] = useState(0)
   // NEW: Notification State
   const id = sessionStorage.getItem('PROJECT_ID');
