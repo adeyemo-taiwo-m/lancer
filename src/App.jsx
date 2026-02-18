@@ -20,6 +20,7 @@ import MessageView from './Sections/Client Side/Projects/PersonalMessages';
 import GeneralSettings from './Sections/Client Side/Settings/General';
 import FullProjectDashboard from './Sections/Client Side/Projects/Projects';
 import ProjectIndex from './Sections/Client Side/Projects/ProjectIndex';
+import ProtectedRoute from './utils/AuthGuard/ProtectedRoute';
 
 
 // Client Side Views
@@ -65,24 +66,26 @@ const App = () => {
                         <Route path="/login" element={<Signin />} />
                         
                         {/* Auth-Only Route (Profile Setup) */}
-                        <Route path="/profile_setup" element={<Setup/>} />
-                        <Route path="/interview" element={<Interview/>}/>
-                        <Route path="/task" element={<LancerTaskPage/>}/>
-                        <Route path="/client-dashboard" element={<DashboardCl/>}>
-                            <Route index element={<DynamicDashboard/>}></Route>
-                            <Route path="/client-dashboard/projects" element={<ProjectIndex/>}>
-                                <Route index element={<ProjectOverview />} />
-                                <Route path='/client-dashboard/projects/:id' element={<FullProjectDashboard />}/>
-                            </Route>
-                            <Route path="/client-dashboard/settings" element={<GeneralSettings />} />
-                        </Route >
+                        <Route element={<ProtectedRoute />}>
+                            <Route path="/profile_setup" element={<Setup/>} />
+                            <Route path="/interview" element={<Interview/>}/>
+                            <Route path="/task" element={<LancerTaskPage/>}/>
+                            <Route path="/client-dashboard" element={<DashboardCl/>}>
+                                <Route index element={<DynamicDashboard/>}></Route>
+                                <Route path="/client-dashboard/projects" element={<ProjectIndex/>}>
+                                    <Route index element={<ProjectOverview />} />
+                                    <Route path='/client-dashboard/projects/:id' element={<FullProjectDashboard />}/>
+                                </Route>
+                                <Route path="/client-dashboard/settings" element={<GeneralSettings />} />
+                            </Route >
                         
-                        <Route path="/job-interview" element={<Interviewee />} />
-                        <Route path="/client-assistant" element={<ClientAssistant />} />
-                        <Route path="/assistant-modal" element={<AssistantModal />} />
-                        <Route path='/freelancer-dashboard' element={<DashboardFr/>}/>
-                        <Route path='/full-project' element={<ProjectDashboard/>}/>
-                        <Route path='/project-view' element={<ProjectOverview/>}/>
+                            <Route path="/job-interview" element={<Interviewee />} />
+                            <Route path="/client-assistant" element={<ClientAssistant />} />
+                            <Route path="/assistant-modal" element={<AssistantModal />} />
+                            <Route path='/freelancer-dashboard' element={<DashboardFr/>}/>
+                            <Route path='/full-project' element={<ProjectDashboard/>}/>
+                            <Route path='/project-view' element={<ProjectOverview/>}/>
+                        </Route>
                     </Routes>
                 </Suspense>
             </Router>

@@ -5,13 +5,13 @@ const setAuth = useAuth();
 
 function useRefreshToken() {
     const refresh = async () => {
-        const response = await axiosInstance.get('/token_refresh');
+        const response = await axiosInstance.get('token_refresh');
         console.log(response)
         setAuth(prev, ()=>{
-            const refreshToken = response.data.refresh_token;
+            const refreshToken = response.access_jwt;
              return {...prev, access_jwt: refreshToken };
         });
-        return response.data.refresh_jwt;
+        return response.access_jwt;
     }
   return refresh;
 }

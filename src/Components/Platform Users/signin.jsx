@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Mail, Lock, AlertCircle, User } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import useAuthService from '../auth'
 import SignupImage from '../../assets/Images/493b666c2098471b92173f16e306301b4206aacd.gif'
 import { axiosInstance } from '../axios/axios';
@@ -18,7 +18,9 @@ const Signin = () => {
   const [apiError, setApiError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
 
+  const redirectUrl = location.state?.from || '/client-dashboard';
   // Carousel state and data
   const [currentSlide, setCurrentSlide] = useState(0);
   const setAuth = useAuth();
@@ -71,7 +73,7 @@ const Signin = () => {
           if(role[0] === 'freelancer'){
             navigate('/freelancer-dashboard', { replace: true });
           }else{
-            navigate('/client-dashboard', { replace: true });
+            navigate(redirectUrl, { replace: true });
           }
         }
       } catch (error) {

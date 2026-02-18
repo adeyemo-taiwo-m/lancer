@@ -1,19 +1,13 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Send, Loader2, CheckCircle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import  { socket,isSocketConnected, hasJoinedRoom, isSocketConnecting, initializeSocket } from '../../../Components/socket';
+import  { initializeSocket } from '../../../Components/socket';
 import TextareaAutosize from 'react-textarea-autosize';
 import useAxiosGetRequest from '../../../hooks/services/useAxiosGetRequest';
 import { useDispatch } from 'react-redux';
 import { onMessageSend } from '../../../store/slices/messengerSlice';
 import useChatJoined from '../../../hooks/useChatJoined';
 
-const STATUS_MESSAGE_MAP = {
-  'initializing': 'Setting up your AI assistant...',
-  'connecting': 'Connecting to AI services...',
-  'processing': 'Processing your request...',
-  'generating': 'Generating response...',
-};
 
 const ProjectManager = ({
   userId,
@@ -28,9 +22,6 @@ const ProjectManager = ({
   const navigate = useNavigate();
   const [inputValue, setInputValue] = useState('');
   const [isTyping, setIsTyping] = useState(false);
- const [isConnected, setIsConnected] = useState(isSocketConnected());
- const [isConnecting, setIsConnecting] = useState(isSocketConnecting());
-  const own_id = userId || localStorage.getItem('user_id');
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
   const [messages, setMessages] = useState([]);
@@ -38,11 +29,6 @@ const ProjectManager = ({
   const [socketError, setSocketError] = useState('');
   const [isLoadingAnswer, setIsLoadingAnswer] = useState(false);
   const [statusMessage, setStatusMessage] = useState('');
-  const [isLoadingQuestion, setIsLoadingQuestion] = useState(false);
-  const dynamicRecipientIdRef = useRef(null);
-  const ownIdRef = useRef(own_id);
-  const [dynamicRecipientId, setDynamicRecipientId] = useState(null);
-  const [isInitialized, setIsInitialized] = useState(false);
   const [userName, setUserName] = useState('You');
 
   const {userJoined} = useChatJoined(userId);
@@ -50,111 +36,10 @@ const ProjectManager = ({
   const queryParams = new URLSearchParams({
     chat_type: chat_type,
     own_id: userId,
-    recipient_id: 'project_manager_1'
+    recipient_id: projectId
   });
   const {responseData, isLoading} = useAxiosGetRequest(`chat?${queryParams.toString()}`); 
 
-  // ✅ NEW: Helper function to mark last status message as complete
-  const markLastStatusComplete = () => {
-    setMessages(prev => {
-      const statusIndices = prev
-        .map((msg, idx) => msg.isStatus && !msg.isComplete ? idx : -1)
-        .filter(idx => idx !== -1);
-      
-      if (statusIndices.length === 0) return prev;
-      
-      const lastStatusIndex = statusIndices[statusIndices.length - 1];
-      const updated = [...prev];
-      updated[lastStatusIndex] = { 
-        ...updated[lastStatusIndex], 
-        isComplete: true,
-        completedAt: new Date().toISOString()
-      };
-      
-      return updated;
-    });
-  };
-
-  // Consistent message type detection function
-  // const determineMessageType = (messageData, currentUserId) => {
-  //   const currentUserStr = String(currentUserId);
-  //   const senderStr = String(messageData.sender_id || messageData.own_id);
-  //   const recipientStr = String(messageData.recipient_id);
-  //   const senderTag = messageData.sender_tag;
-
-  //   if (senderTag === 'ai') {
-  //     return {
-  //       type: 'ai',
-  //       sender: assistantName
-  //     };
-  //   }
-
-  //   if (senderTag === 'sender_a') {
-  //     return {
-  //       type: 'user',
-  //       sender: userName
-  //     };
-  //   }
-
-  //   if (senderTag === 'sender_b') {
-  //     return {
-  //       type: 'ai',
-  //       sender: assistantName
-  //     };
-  //   }
-
-  //   if (senderStr !== 'undefined' && (senderStr === dynamicRecipientId || senderStr.includes('project_manager'))) {
-  //     return {
-  //       type: 'ai',
-  //       sender: assistantName
-  //     };
-  //   }
-
-  //   if (senderStr === currentUserStr && senderStr !== 'undefined') {
-  //     return {
-  //       type: 'user',
-  //       sender: userName
-  //     };
-  //   }
-
-  //   if (recipientStr !== 'undefined' && senderStr !== 'undefined') {
-  //     if (recipientStr === currentUserStr && (senderStr === dynamicRecipientId || senderStr.includes('project_manager'))) {
-  //       return {
-  //         type: 'ai',
-  //         sender: assistantName
-  //       };
-  //     }
-
-  //     if ((recipientStr === dynamicRecipientId || recipientStr.includes('project_manager')) && senderStr === currentUserStr) {
-  //       return {
-  //         type: 'user',
-  //         sender: userName
-  //       };
-  //     }
-  //   }
-  //   const content = messageData.message_content || messageData.content || '';
-  //   const contentLength = content.length;
-    
-  //   if (contentLength > 100 || 
-  //       content.includes('I can help') || 
-  //       content.includes('Let me assist') ||
-  //       content.includes('I understand') ||
-  //       content.includes('Based on') ||
-  //       content.includes('project') ||
-  //       content.match(/^(Sure|Certainly|Of course|I'll|Let me)/)) {
-  //     return {
-  //       type: 'ai',
-  //       sender: assistantName
-  //     };
-  //   }
-
-  //   return {
-  //     type: 'user',
-  //     sender: userName
-  //   };
-  // };
-
-  // Clear loading states function
   const clearLoadingStates = () => {
     setIsTyping(false);
     setIsLoadingAnswer(false);
@@ -163,328 +48,6 @@ const ProjectManager = ({
   };
 
   
-// const sortMessages = (messagesArray) => {
-//   return messagesArray.sort((a, b) => {
-//     const timeA = new Date(a.timestamp).getTime();
-//     const timeB = new Date(b.timestamp).getTime();
-    
-//     // Sort by timestamp. If timestamps are equal, sort by ID to ensure stability.
-//     if (timeA === timeB) {
-//         return a.id > b.id ? 1 : a.id < b.id ? -1 : 0;
-//     }
-    
-//     return timeA - timeB;
-//   });
-// };
-
-
-
-
-  // Chat Initialization with proper message type detection
-  // const initializeChat = async (recipientId) => {
-  //   try {
-  //     setIsLoadingQuestion(true);
-  //     setStatusMessage('Loading chat history...');
-      
-  //     const API_URL = import.meta.env.VITE_API_URL;
-  //     if (!API_URL) {
-  //       throw new Error('API URL not configured.');
-  //     }
-
-  //     const userId = own_id || localStorage.getItem('user_id') || 'temp_user';
-
-
-  //     const headers = { 'Content-Type': 'application/json' };
-  //     const authToken = localStorage.getItem('access_jwt') || localStorage.getItem('access_token');
-  //     if (authToken) {
-  //       headers['Authorization'] = `Bearer ${authToken}`;
-  //     }
-
-  //     const response = await fetch(`${API_URL}/api/chat?${queryParams}`, {
-  //       method: 'GET',
-  //       headers: headers,
-  //       mode: 'cors',
-  //       credentials: 'include'
-  //     });
-
-  //     let chatData;
-  //     try {
-  //       chatData = await response.json();
-  //     } catch (jsonError) {
-  //       console.error('JSON parsing error:', jsonError);
-  //       throw new Error('Invalid response format from server');
-  //     }
-
-  //     if (!response.ok) {
-  //       const errorMsg = chatData.error_message || `HTTP ${response.status}: Failed to initialize chat`;
-  //       if (response.status === 401) {
-  //         setSocketError('Authentication failed. Please sign in again.');
-  //       } else {
-  //         throw new Error(errorMsg);
-  //       }
-  //     }
-
-  //     if (chatData.message_history && Array.isArray(chatData.message_history)) {
-  //       const currentUserId = own_id || localStorage.getItem('user_id');
-        
-  
-        
-  //       console.log('Processed PM message history:', formattedMessages.map(m => ({ 
-  //         type: m.type, 
-  //         sender: m.sender, 
-  //         content_preview: m.content.substring(0, 50) 
-  //       })));
-        
-  //       setMessages(formattedMessages);
-  //     }
-
-  //     setIsLoadingQuestion(false);
-  //     setStatusMessage('');
-  //     setIsInitialized(true);
-  //     return true;
-  //   } catch (error) {
-  //     console.error('Chat initialization error:', error);
-  //     let errorMessage = 'Failed to initialize chat';
-  //     if (error.message.includes('CORS')) {
-  //       errorMessage = 'Connection blocked by CORS policy. Please contact support or try again later.';
-  //     } else if (error.message.includes('API URL')) {
-  //       errorMessage = 'Server configuration error. Please contact support.';
-  //     } else {
-  //       errorMessage = error.message;
-  //     }
-  //     setSocketError(errorMessage);
-  //     setIsLoadingQuestion(false);
-  //     setStatusMessage('');
-  //     if (errorMessage.includes('sign in') || errorMessage.includes('Authentication')) {
-  //       setTimeout(() => navigate('/signin', { replace: true }), 2000);
-  //     }
-  //     return false;
-  //   }
-  // };
-
-  // Setup socket listeners function
-//   const setupSocketListeners = () => {
-// console.log('Setting up socket listeners...');
-//     setIsConnected(socket.connected);
-    
-//     socket.on('connect', () => {
-//       console.log('Socket connected (Initial)');
-//       setIsConnected(true);
-//       setIsConnecting(false); // New: Clear connecting state
-//       setSocketError('');
-//     });
-
-//     // 🛑 CRITICAL FIX 1: Listen for the RECONNECT event
-//     socket.on('reconnect', (attemptNumber) => {
-//       console.log(`Socket reconnected after ${attemptNumber} attempts!`);
-//       setIsConnected(true);
-//       setIsConnecting(false); // Clear connecting state
-//       setSocketError('');
-      
-//       // 🛑 CRITICAL FIX 2: Re-run initialization logic after successful reconnect
-//       // This is often needed if the room join process happens on connect/reconnect
-//       const recipientId = dynamicRecipientIdRef.current;
-//       if (recipientId) {
-//           console.log('Re-initializing chat history after reconnect...');
-//           // initializeChat(recipientId); // Load fresh history
-//       }
-//     });
-
-//     // 🛑 CRITICAL FIX 3: Listen for the RECONNECTING event
-//     socket.on('reconnecting', (attemptNumber) => {
-//       console.log(`Socket trying to reconnect (Attempt ${attemptNumber})...`);
-//       setIsConnected(false);
-//       setIsConnecting(true); // Set connecting state
-//       setSocketError(''); // Clear error while attempting to reconnect
-//     });
-    
-//     socket.on('disconnect', (reason) => {
-//       console.log('Socket disconnected:', reason);
-//       setIsConnected(false);
-//       // Do NOT set socketError here, let 'reconnect_error' handle failure, 
-//       // and 'reconnecting' handle the retry status.
-//       clearLoadingStates();
-//     });
-
-//     socket.on('connect_error', (error) => {
-//       console.error('Socket connection error:', error);
-//       setIsConnected(false);
-//       setIsConnecting(false); // Connection attempt failed definitively
-//       clearLoadingStates();
-//       // Use the generic 'Connection Error.' or a more specific message
-//       setSocketError('Connection Error. Please check your network and refresh.');
-//     });
-
-//     // ✅ UPDATED: new_message listener with status completion
-//     socket.on('new_message', (data, callback) => {
-//       const userId = ownIdRef.current || localStorage.getItem('user_id');
-//       const currentRecipientId = dynamicRecipientIdRef.current;
-
-//       const userStr = String(userId);
-
-//       console.log('🔔 new_message received:', {
-//         sender_id: data.sender_id,
-//         recipient_id: data.recipient_id,
-//         sender_tag: data.sender_tag,
-//         own_id: data.own_id,
-//         currentRecipientId,
-//         userId,
-//         preview: data.message_content?.substring(0, 50)
-//       });
-      
-//       const isRelevant = 
-//         (String(data.sender_id) === currentRecipientId || 
-//          String(data.recipient_id) === currentRecipientId ||
-//          data.sender_tag === 'ai' || 
-//          data.sender_tag === 'sender_b' || 
-//          String(data.sender_id).includes('project_manager') ||
-//          String(data.recipient_id).includes('project_manager')
-//         ) &&
-//         // 2. Message MUST be TO or FROM the current user (using the newly defined userStr)
-//         (String(data.sender_id) === userStr || 
-//          String(data.recipient_id) === userStr); 
-      
-//       if (!isRelevant) {
-//         console.log('❌ Filtered: Not relevant to PM chat');
-//         if (callback) callback();
-//         return;
-//       }
-      
-//       console.log('✅ Message accepted');
-      
-//       // ✅ NEW: Mark last status as complete before adding new message
-//       markLastStatusComplete();
-      
-//       const { type: messageType, sender: senderName } = determineMessageType({
-//         sender_id: data.sender_id,
-//         recipient_id: data.recipient_id,
-//         sender_tag: data.sender_tag,
-//         message_content: data.message_content
-//       }, userId);
-
-//       const incomingTimestamp = data.timestamp ? new Date(data.timestamp) : new Date();
-
-//       const newMessage = {
-//         id: Date.now() + Math.random(),
-//         type: messageType,
-//         content: data.message_content,
-//         timestamp: incomingTimestamp,
-//         sender: senderName,
-//         sender_id: data.sender_id,
-//         recipient_id: data.recipient_id,
-//         isStatus: false
-//       };
-      
-//       console.log('📝 Adding message:', {
-//         type: newMessage.type,
-//         sender: newMessage.sender,
-//         preview: newMessage.content.substring(0, 30)
-//       });
-      
-//       setMessages(prev => {
-//       // Check for a unique ID instead of content/time
-//       const isDuplicate = prev.some(msg => msg.id === data.id);
-        
-//         if (isDuplicate) {
-//           console.log('⚠️ Duplicate detected, skipping');
-//           return prev;
-//         }
-
-//         const updatedMessages = [...prev, newMessage];
-//         return sortMessages(updatedMessages); 
-        
-        
-//       });
-      
-//       if (messageType === 'ai') {
-//         console.log('🤖 AI response - clearing loading');
-//         clearLoadingStates();
-//       }
-
-//       if (callback) callback();
-//     });
-
-//     socket.on('control_instruction', (data, callback) => {
-//       console.log('Received control instruction:', data);
-//       const { command, data: instructionData } = data;
-      
-//       switch (command) {
-//         case 'interview_complete':
-//           clearLoadingStates();
-//           markLastStatusComplete(); // ✅ NEW
-//           setStatusMessage('Chat session completed!');
-//           break;
-//         case 'next_question':
-//           setIsWaitingForResponse(true);
-//           break;
-//         case 'error':
-//           setSocketError(instructionData?.message || 'An error occurred');
-//           clearLoadingStates();
-//           markLastStatusComplete(); // ✅ NEW
-//           break;
-//         case 'redirect':
-//           if (instructionData?.url) {
-//             navigate(instructionData.url);
-//           }
-//           break;
-//       }
-      
-//       if (callback && typeof callback === 'function') callback();
-//     });
-
-//     // ✅ UPDATED: status_update listener with isComplete handling
-//     socket.on('status_update', (data, callback) => {
-//       console.log('Received status update:', data);
-//       if (data.update) {
-//         // ✅ NEW: Mark previous status as complete before adding new one
-//         markLastStatusComplete();
-        
-//         const customMessage = STATUS_MESSAGE_MAP[data.update] || data.update;
-        
-//         const statusMessage = {
-//           id: `status-${Date.now()}`,
-//           type: 'status',
-//           content: customMessage,
-//           timestamp: new Date(),
-//           sender: 'System',
-//           sender_id: 'status', 
-//           isStatus: true,
-//           isComplete: false, // ✅ NEW: Starts as incomplete
-//           startedAt: new Date().toISOString() // ✅ NEW
-//         };
-        
-//         setMessages(prev => {
-//           const updatedMessages = [...prev, statusMessage];
-//           updatedMessages.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
-//           return updatedMessages;
-//         });
-//       }
-//       if (callback && typeof callback === 'function') callback();
-//     });
-
-//     socket.on('notification', (data, callback) => {
-//       console.log('Received notification:', data);
-//       const { message, type } = data;
-//       if (type === 'error') {
-//         setSocketError(message);
-//         clearLoadingStates();
-//         markLastStatusComplete(); // ✅ NEW
-//       }
-//       if (callback && typeof callback === 'function') callback();
-//     });
-//   };
-
-  // const cleanupSocketListeners = () => {
-  //   console.log('Cleaning up socket listeners...');
-  //   socket.off('connect');
-  //   socket.off('disconnect');
-  //   socket.off('connect_error');
-  //   socket.off('new_message');
-  //   socket.off('control_instruction');
-  //   socket.off('status_update');
-  //   socket.off('notification');
-  // };
-
   useEffect(()=>{
       const formattedMessages = responseData?.message_history;
       formattedMessages?.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
@@ -507,43 +70,6 @@ const ProjectManager = ({
       socket.off('new_message', handleNewMessage);
     }
   }, [initializeSocket])
-
-
-  // useEffect(() => {
-  //   if (!projectId) {
-  //     console.log('⏸️ Waiting for projectId from parent...');
-  //     return;
-  //   }
-
-  //   const init = async () => {
-  //     console.log('✅ Received projectId from parent:', projectId);
-  //     const recipientId = `project_manager_${projectId}`;
-  //     setDynamicRecipientId(recipientId);
-  //     dynamicRecipientIdRef.current = recipientId;
-  //     ownIdRef.current = own_id;
-  //     console.log(`✅ Project Manager initialized with ID: ${recipientId}`);
-      
-  //     // await initializeChat(recipientId);
-  //   };
-    
-  //   init();
-  // }, [projectId]);
-
-  // useEffect(() => {
-  //   if (!dynamicRecipientId) {
-  //     console.log('⏸️ Skipping socket setup - no recipient ID yet');
-  //     return;
-  //   }
-    
-  //   console.log('🔌 Setting up socket listeners for:', dynamicRecipientId);
-  //   // cleanupSocketListeners();
-  //   // setupSocketListeners();
-    
-  //   return () => {
-  //     console.log('🧹 Cleaning up socket listeners');
-  //     // cleanupSocketListeners();
-  //   };
-  // }, [dynamicRecipientId]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
