@@ -1,15 +1,18 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { 
   ChevronLeft, MessageSquare, Users, CheckSquare, Clock, AlertCircle, 
   ArrowLeft, File, Calendar, RefreshCw, Briefcase, Bell 
 } from 'lucide-react';
-import axios from 'axios';
 
 // --- ENSURE THESE PATHS ARE CORRECT IN YOUR PROJECT ---
 import FileManager from './DocumentManager';
 import TaskDashboard from './TaskManager';
 import AnalyticsComponent from './Analytics';
 import MessagesComponent from './MessagesLevel';
+import useAxiosGetRequest from '../../hooks/services/useAxiosGetRequest';
+import { useNavigate } from 'react-router-dom';
+import { useDispatch, useSelector } from 'react-redux';
+import { getEstimatedDate } from '../../store/slices/dateformatterSlice';
 
 // --- HELPER: Date Formatter (Absolute) ---
 const formatDate = (dateString) => {
@@ -43,52 +46,96 @@ const calculateDueDate = (startDateString, durationWeeks) => {
 };
 
 // --- 1. OVERVIEW TAB (Updated Layout & Columns) ---
-const OverviewTab = ({ project, loading }) => {
-  // Safe Access to Job Data
-  const data = project.rawJob || project; 
-  const tasks = data.tasks || [];
-  const team = data.employed_worker_info || [];
+const OverviewTab = ({ project, loading}) => {
+  const [projectStatistics, setProjectStatistics] = useState({});
+  const [teamMember, setTeamMember] = useState([]);
+  const {
+    estimatedDate,
+    completedCount,
+    totalCount,
+    budgets,
+    progress,
+    jobEstimatedDate,
+    teams
+  } = useSelector((state) => state.formatter);
+  const dispatch = useDispatch();
+  
+    useEffect(()=>{
+    if(project){
+      const initdate = project.init_date;
+      const duration = project?.duration;
+      const projectStat = {
+        estimatedDate: initdate,
+        projectDuration: duration,
+        analytics: project.analytics,
+        budgets: project.budget
+      }
 
-  // Metrics
-  const totalTasks = tasks.length;
-  const completedTasks = tasks.filter(t => t.status === 'completed' || t.status === 'done').length;
-  const progressPercentage = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
+      const statistics = {
+        estimatedDate,
+        completedCount,
+        totalCount,
+        budgets,
+        progress,
+        initDate: project.init_date
+      }
+      project?.jobs?.forEach(job=>{
+        setTeamMember(job?.employed_worker_info)
+      })
+      setProjectStatistics( statistics );
+
+      dispatch(getEstimatedDate(projectStat));
+    }
+  }, [project]) 
+
+  const getJobStat = useCallback((job)=>{
+    const timer = setTimeout(() => {
+      dispatch(getEstimatedDate({jobEstimatedDate: job.init_date, jobDuration: job.duration}));
+    }, 1000);
+    return ()=> clearTimeout(timer)
+  }, [jobEstimatedDate])
+  
+  // Safe Access to Job Data
+  const data = project; 
+  const tasks = data?.tasks;
+
+
+
 
   // --- NOTIFICATIONS STATE ---
   const [activities, setActivities] = useState([]);
-  const [loadingActivities, setLoadingActivities] = useState(true);
 
   // --- FETCH ACTIVITY LOG ---
-  useEffect(() => {
-    const fetchNotifications = async () => {
-      try {
-        const token = localStorage.getItem('access_jwt') || localStorage.getItem('access_token');
-        const apiUrl = import.meta.env.VITE_API_URL;
+  // useEffect(() => {
+  //   const fetchNotifications = async () => {
+  //     try {
+  //       const token = localStorage.getItem('access_jwt') || localStorage.getItem('access_token');
+  //       const apiUrl = import.meta.env.VITE_API_URL;
         
-        const response = await axios.get(`${apiUrl}/api/notifications`, {
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
+  //       const response = await axios.get(`${apiUrl}/api/notifications`, {
+  //         headers: { 'Authorization': `Bearer ${token}` }
+  //       });
 
-        if (response.data && Array.isArray(response.data.notifications)) {
-          const mappedActivities = response.data.notifications.slice(0, 5).map(notif => ({
-            id: notif.id,
-            type: notif.type || 'info', 
-            name: notif.sender_name || 'System',
-            action: notif.title || 'Update',
-            details: notif.message,
-            time: notif.created_at 
-          }));
-          setActivities(mappedActivities);
-        }
-      } catch (error) {
-        console.error("Error fetching activity log:", error);
-      } finally {
-        setLoadingActivities(false);
-      }
-    };
+  //       if (response.data && Array.isArray(response.data.notifications)) {
+  //         const mappedActivities = response.data.notifications.slice(0, 5).map(notif => ({
+  //           id: notif.id,
+  //           type: notif.type || 'info', 
+  //           name: notif.sender_name || 'System',
+  //           action: notif.title || 'Update',
+  //           details: notif.message,
+  //           time: notif.created_at 
+  //         }));
+  //         setActivities(mappedActivities);
+  //       }
+  //     } catch (error) {
+  //       console.error("Error fetching activity log:", error);
+  //     } finally {
+  //       setLoadingActivities(false);
+  //     }
+  //   };
 
-    fetchNotifications();
-  }, [data.id]);
+  //   fetchNotifications();
+  // }, [data.id]);
 
   // Mock Documents
   const documents = [
@@ -112,7 +159,7 @@ const OverviewTab = ({ project, loading }) => {
   };
 
   if (loading) return <div className="p-12 text-center text-gray-500">Refreshing project details...</div>;
-
+  
   return (
     <div className="p-6 overflow-y-auto max-h-[calc(100vh-180px)]">
       {/* 1. Summary Cards */}
@@ -122,18 +169,18 @@ const OverviewTab = ({ project, loading }) => {
         <div className="bg-white rounded-lg p-4 border border-gray-200 shadow-sm">
           <div className="flex items-center justify-between mb-8">
             <h3 className="text-gray-500 text-sm font-medium">Timeline</h3>
-            <div className={`text-xs font-normal px-2 py-1 rounded-full ${getStatusColor(data.status)} capitalize`}>
-              {data.status}
+            <div className={`text-xs font-normal px-2 py-1 rounded-full ${getStatusColor(data?.status)} capitalize`}>
+              {data?.status}
             </div>
           </div>
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <p className="text-[0.85em] font-medium text-[#151B25]">Start Date:</p>
-              <p className="text-[0.85em] font-medium text-gray-500">{formatDate(data.init_date)}</p>
+              <p className="text-[0.85em] font-medium text-gray-500">{formatDate(projectStatistics?.initDate)}</p>
             </div>
             <div className="flex items-center justify-between">
               <p className="text-[0.85em] font-medium text-[#151B25]">Due Date:</p>
-              <p className="text-[0.85em] font-medium text-gray-500">{calculateDueDate(data.init_date, data.duration)}</p>
+              <p className="text-[0.85em] font-medium text-gray-500">{projectStatistics?.estimatedDate}</p>
             </div>
           </div>
         </div>
@@ -143,13 +190,13 @@ const OverviewTab = ({ project, loading }) => {
           <div className='flex flex-row justify-between items-center mb-4'>
             <h3 className="text-gray-600 text-sm font-medium">Tasks</h3>
             <span className="bg-blue-50 text-blue-600 text-xs font-normal px-2 py-1 rounded-full">
-              {completedTasks}/{totalTasks} Done
+              {projectStatistics?.completedCount}/{projectStatistics?.totalCount} Done
             </span>
           </div>
-          <p className="text-3xl font-bold text-[#151B25] mb-1">{Math.round(progressPercentage)}%</p>
+          <p className="text-3xl font-bold text-[#151B25] mb-1">{Math.round(projectStatistics?.progress)}%</p>
           <p className="text-xs text-gray-500 mb-4">Completion Rate</p>
           <div className="w-full bg-gray-200 rounded-full h-2">
-            <div className="bg-blue-600 h-2 rounded-full transition-all duration-500" style={{ width: `${progressPercentage}%` }}></div>
+            <div className="bg-blue-600 h-2 rounded-full transition-all duration-500" style={{ width: `${projectStatistics?.progress}%` }}></div>
           </div>
         </div>
 
@@ -161,18 +208,18 @@ const OverviewTab = ({ project, loading }) => {
           </div>
           <div className='flex flex-row justify-between items-center mt-4'>
             <div>
-              <p className="text-3xl font-bold text-gray-900 mb-1">{team.length}</p>
+              <p className="text-3xl font-bold text-gray-900 mb-1">{teamMember?.length}</p>
               <p className="text-xs text-gray-500">Members</p>
             </div>
             <div className="flex -space-x-2">
-              {team.slice(0, 3).map((member) => (
+              {teamMember?.slice(0, 3).map((member) => (
                  <div key={member.id} className="w-8 h-8 bg-blue-100 rounded-full border-2 border-white flex items-center justify-center text-xs font-bold text-blue-700">
                     {member.firstname?.[0]}{member.lastname?.[0]}
                  </div>
               ))}
-              {team.length > 3 && (
+              {teamMember?.length > 3 && (
                  <div className="w-8 h-8 bg-gray-100 rounded-full border-2 border-white flex items-center justify-center text-xs font-bold text-gray-500">
-                    +{team.length - 3}
+                    +{teamMember?.length - 3}
                  </div>
               )}
             </div>
@@ -217,23 +264,23 @@ const OverviewTab = ({ project, loading }) => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
-                {tasks.length > 0 ? tasks.slice(0, 4).map((task) => (
-                  <tr key={task.id} className="hover:bg-gray-50 transition-colors">
+                {project?.jobs?.length > 0 ? project?.jobs?.filter(job => job.status === 'active')?.slice(0, 4).map((task, index) => {
+                  getJobStat(task);
+                  console.log(task)
+                  return <tr key={index} className="hover:bg-gray-50 transition-colors">
                     {/* Task Title */}
                     <td className="px-6 py-4">
-                        <p className="text-sm font-medium text-gray-900 line-clamp-1" title={task.title}>{task.title}</p>
+                        <p className="text-sm font-medium text-gray-900 line-clamp-1" title={task.tasks[index].title}>{task.tasks[index].title}</p>
                     </td>
                     
                     {/* Client Name (Using Project Company as fallback) */}
                     <td className="px-6 py-4 text-sm text-gray-500">
-                        {project.company || "Client Name"}
+                        {task.employed_worker_info?.[0]?.firstname  || "Client Name"}
                     </td>
 
                     {/* Due Date (Calculated) */}
                     <td className="px-6 py-4 text-sm text-gray-500">
-                        {task.completion_time 
-                          ? calculateDueDate(data.init_date, task.completion_time / 7) 
-                          : 'TBD'}
+                        {jobEstimatedDate}
                     </td>
 
                     {/* Status Badge */}
@@ -243,7 +290,9 @@ const OverviewTab = ({ project, loading }) => {
                       </span>
                     </td>
                   </tr>
-                )) : (
+                }  
+
+                ) : (
                     <tr>
                         <td colSpan="4" className="px-6 py-8 text-center text-sm text-gray-500">
                             No tasks assigned yet.
@@ -261,7 +310,7 @@ const OverviewTab = ({ project, loading }) => {
             <h3 className="font-semibold text-gray-900">Activity Log</h3>
           </div>
           <div className="max-h-96 overflow-y-auto p-6">
-            {loadingActivities ? (
+            {loading ? (
                 <div className="text-center py-4 text-gray-400 text-xs">Loading activity...</div>
             ) : activities.length > 0 ? (
                 activities.map((item, idx) => (
@@ -305,7 +354,7 @@ const OverviewTab = ({ project, loading }) => {
           <div className="text-gray-600 text-sm py-8 text-center flex flex-col items-center justify-center h-32 bg-gray-50 rounded-lg border border-dashed border-gray-300">
             <Briefcase className="w-8 h-8 text-gray-400 mb-2" />
             <p>Job assistant is tracking updates...</p>
-            <p className="text-xs text-gray-400 mt-1">AI Agent {data.agent_stack?.[0]?.split('_')?.[2] || 'Active'}</p>
+            <p className="text-xs text-gray-400 mt-1">AI Agent {data?.agent_stack?.[0]?.split('_')?.[2] || 'Active'}</p>
           </div>
         </div>
 
@@ -340,7 +389,7 @@ const OverviewTab = ({ project, loading }) => {
 // --- WRAPPERS FOR OTHER TABS ---
 const TasksTab = ({ project }) => {
     // Determine the correct data source
-    const rawData = project?.rawJob || project;
+    const rawData = project;
     const tasks = rawData?.tasks || [];
     
     // Get Job Title and Start Date
@@ -377,43 +426,73 @@ const DocumentsTab = ({ project }) => (
 );
 
 // --- MAIN COMPONENT ---
-export default function FullJobsDashboard({ project: initialProject, onBack }) {
+export default function FullJobsDashboard() {
   const [activeTab, setActiveTab] = useState('overview');
   
   // State for fresh data
-  const [currentProject, setCurrentProject] = useState(initialProject);
   const [loading, setLoading] = useState(false);
+ 
+  const navigate = useNavigate();
+  const id = sessionStorage.getItem('JOB_ID');
+  const {responseData, isLoading} = useAxiosGetRequest(`projects/${id}`);
+  // const {
+  //   estimatedDate,
+  //   completedCount,
+  //   totalCount,
+  //   budgets,
+  //   progress,
+  //   jobEstimatedDate,
+  //   teams
+  // } = useSelector((state) => state.formatter);
+  // const dispatch = useDispatch();
+
+  // useEffect(()=>{
+  //   if(responseData?.project){
+  //     const initdate = responseData?.project.init_date;
+  //     const duration = responseData?.project?.duration;
+  //     const projectStat = {
+  //       estimatedDate: initdate,
+  //       projeectDuration: duration,
+  //       analytics: responseData?.project.analytics,
+  //       budgets: responseData?.project.budget
+  //     }
+
+  //     dispatch(getEstimatedDate(projectStat));
+  //   }
+  // }, [responseData?.project]) 
 
   // --- AXIOS FETCH LOGIC ---
-  useEffect(() => {
-    const fetchFreshDetails = async () => {
-        if (!initialProject?.id) return;
+  // useEffect(() => {
+  //   const fetchFreshDetails = async () => {
+  //       if (!initialProject?.id) return;
         
-        try {
-            setLoading(true);
-            const token = localStorage.getItem('access_jwt') || localStorage.getItem('access_token');
-            const apiUrl = import.meta.env.VITE_API_URL;
+  //       try {
+  //           setLoading(true);
+  //           const token = localStorage.getItem('access_jwt') || localStorage.getItem('access_token');
+  //           const apiUrl = import.meta.env.VITE_API_URL;
             
-            // Uncomment if you have a specific endpoint:
-            // const response = await axios.get(`${apiUrl}/api/jobs/${initialProject.id}`, ...);
+  //           // Uncomment if you have a specific endpoint:
+  //           // const response = await axios.get(`${apiUrl}/api/jobs/${initialProject.id}`, ...);
             
-            // Simulating refresh delay for now since we have data from list view
-            setTimeout(() => setLoading(false), 300);
+  //           // Simulating refresh delay for now since we have data from list view
+  //           setTimeout(() => setLoading(false), 300);
 
-        } catch (error) {
-            console.error("Error refreshing job details:", error);
-        } finally {
-            setLoading(false);
-        }
-    };
+  //       } catch (error) {
+  //           console.error("Error refreshing job details:", error);
+  //       } finally {
+  //           setLoading(false);
+  //       }
+  //   };
 
-    fetchFreshDetails();
-  }, [initialProject]);
+  //   fetchFreshDetails();
+  // }, []);
+// console.log(projectStatistics);
+  const goBack = () => {
+    navigate('/freelancer-dashboard/jobs')
+  }
 
-  if (!currentProject) return null;
-
-  const data = currentProject.rawJob || currentProject;
-  const todoCount = data.tasks ? data.tasks.filter(t => t.status === 'to-do').length : 0;
+  // const data = projects.rawJob || projects;
+  const todoCount =  responseData?.project.tasks?.filter(t => t.status === 'to-do').length;
 
   const tabs = [
     { id: 'overview', label: 'Overview' },
@@ -430,7 +509,7 @@ export default function FullJobsDashboard({ project: initialProject, onBack }) {
         <div className="flex items-center justify-between p-6">
           <div className="flex items-center gap-4">
             <button 
-              onClick={onBack}
+              onClick={()=> goBack()}
               className="p-2 hover:bg-gray-100 rounded-full transition-colors"
               title="Back to Jobs List"
             >
@@ -440,16 +519,16 @@ export default function FullJobsDashboard({ project: initialProject, onBack }) {
             <div className='flex flex-col'>
               <div className="flex items-center gap-3">
                   <h1 className="text-xl font-bold text-gray-900">
-                    {currentProject.title || data.job_title}
+                    {responseData?.project.project_title}
                   </h1>
                   <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium border uppercase ${
-                     (data.status === 'completed') ? 'bg-green-50 text-green-700 border-green-200' : 'bg-blue-50 text-blue-700 border-blue-200'
+                     (responseData?.project.status === 'completed') ? 'bg-green-50 text-green-700 border-green-200' : 'bg-blue-50 text-blue-700 border-blue-200'
                   }`}>
-                    {data.status}
+                    {responseData?.project.status}
                   </span>
               </div>
               <p className='text-sm text-gray-500 flex items-center gap-2 mt-1'>
-                Project ID: #{currentProject.id}
+                Project ID: #{responseData?.project.id}
               </p>
             </div>
           </div>
@@ -479,14 +558,14 @@ export default function FullJobsDashboard({ project: initialProject, onBack }) {
           ))}
         </div>
       </div>
-
+        
       {/* Tab Content Area */}
       <div className="flex-1 overflow-hidden">
-        {activeTab === 'overview' && <OverviewTab project={currentProject} loading={loading} />}
-        {activeTab === 'tasks' && <TasksTab project={currentProject} />}
-        {activeTab === 'messages' && <MessagesTab project={currentProject} />}
-        {activeTab === 'analytics' && <AnalyticsTab project={currentProject} />}
-        {activeTab === 'documents' && <DocumentsTab project={currentProject} />}
+        {activeTab === 'overview' && <OverviewTab project={responseData?.project} loading={isLoading} />}
+        {activeTab === 'tasks' && <TasksTab project={responseData?.project} />}
+        {activeTab === 'messages' && <MessagesTab project={responseData?.project} />}
+        {activeTab === 'analytics' && <AnalyticsTab project={responseData?.project} />}
+        {activeTab === 'documents' && <DocumentsTab project={responseData?.project} />}
       </div>
     </div>
   );

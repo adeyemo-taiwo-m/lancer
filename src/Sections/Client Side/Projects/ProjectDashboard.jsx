@@ -27,7 +27,7 @@ import {
 } from 'lucide-react';
 import AISidebarChat from '../Client Assistant/SideAsssistant';
 import ProjectManagerSidebar from '../Client Assistant/SidePMAgent';
-import { Outlet, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import useAxiosGetRequest from '../../../hooks/services/useAxiosGetRequest';
 import { removeFileTransferHandlers } from '../../../Components/socket';
 import FullProjectDashboard from './Projects';

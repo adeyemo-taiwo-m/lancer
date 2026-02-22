@@ -21,7 +21,11 @@ import GeneralSettings from './Sections/Client Side/Settings/General';
 import FullProjectDashboard from './Sections/Client Side/Projects/Projects';
 import ProjectIndex from './Sections/Client Side/Projects/ProjectIndex';
 import ProtectedRoute from './utils/AuthGuard/ProtectedRoute';
-
+import FullJobsDashboard from './Sections/Jobs/FullJobsDashboard';
+import Daashboardmain from './Sections/Freelancer Side/DashboardView/Daashboardmain';
+import DashboardView from './Sections/Freelancer Side/DashboardView/DashboardView';
+import DashboardMain from './Pages/DashboardClient/DashboardMain';
+import JobsDashboard from './Sections/Jobs/JobDahboard';
 
 // Client Side Views
 const ClientHome = lazy(() => import('./Pages/DashboardClient/ProjectReport'));
@@ -82,9 +86,14 @@ const App = () => {
                             <Route path="/job-interview" element={<Interviewee />} />
                             <Route path="/client-assistant" element={<ClientAssistant />} />
                             <Route path="/assistant-modal" element={<AssistantModal />} />
-                            <Route path='/freelancer-dashboard' element={<DashboardFr/>}/>
-                            <Route path='/full-project' element={<ProjectDashboard/>}/>
-                            <Route path='/project-view' element={<ProjectOverview/>}/>
+                            <Route path='/freelancer-dashboard' element={<DashboardFr/>}>
+                                <Route index element={<DashboardView/>}/>
+                                <Route path='/freelancer-dashboard/jobs' element={<ProjectIndex />}>
+                                    <Route index element={<JobsDashboard/>} />
+                                    <Route path='/freelancer-dashboard/jobs/:id' element={<FullJobsDashboard/>} />
+                                </Route>
+                            </Route>
+                            {/* <Route path='/project-view' element={<ProjectOverview/>}/> */}
                         </Route>
                     </Routes>
                 </Suspense>

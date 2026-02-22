@@ -3,7 +3,8 @@ import {
   Search, Filter, LayoutDashboard, List, Briefcase, DollarSign, 
   Clock, CheckCircle, ChevronRight, AlertCircle, FileText 
 } from 'lucide-react';
-import axios from 'axios';
+import useJobs from '../../hooks/useJobs';
+import { useNavigate } from 'react-router-dom';
 
 // --- SUB-COMPONENT: Empty State ---
 const EmptyJobsState = () => (
@@ -30,57 +31,20 @@ const EmptyJobsState = () => (
 );
 
 // --- MAIN COMPONENT ---
-export default function JobsDashboard({ onSelectJob }) { // <--- Receive Prop from Parent
+export default function JobsDashboard() { // <--- Receive Prop from Parent
   // 👇 Add these lines for debugging
-  console.log("JobsDashboard Rendered");
-  console.log("Is onSelectJob a function?", typeof onSelectJob === 'function');
-  console.log("Value of onSelectJob:", onSelectJob);
-  
+
   const [activeTab, setActiveTab] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState('tile');
   
-  // Data States
-  const [jobsData, setJobsData] = useState([]);
+  
   const [filteredJobs, setFilteredJobs] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-
-  // --- 1. FETCH DATA ---
-  const fetchJobsData = async () => {
-    try {
-      setLoading(true);
-      const token = localStorage.getItem('access_jwt') || localStorage.getItem('access_token');
-      const apiUrl = import.meta.env.VITE_API_URL;
-
-      const response = await axios.get(`${apiUrl}/api/jobs`, {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-        },
-      });
-
-      const data = response.data;
-      
-      if (data.well_received && Array.isArray(data.jobs)) {
-        const processedJobs = processJobsData(data.jobs);
-        setJobsData(processedJobs);
-        setFilteredJobs(processedJobs);
-      } else {
-        setJobsData([]);
-      }
-      
-      setError(null);
-    } catch (err) {
-      console.error('Error fetching jobs:', err);
-      setJobsData([]); 
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // --- 2. PROCESS DATA ---
+  const navigate = useNavigate()
+  const {jobs, loading} = useJobs();
   const processJobsData = (jobs) => {
-    return jobs.map(job => {
+    return jobs?.map(job => {
       
       // A. UPDATED TITLE LOGIC: Use first task title if available
       let displayTitle = job.job_title || 'Untitled Job';
@@ -168,12 +132,19 @@ export default function JobsDashboard({ onSelectJob }) { // <--- Receive Prop fr
 
   // --- 3. EFFECTS ---
   useEffect(() => {
-    let filtered = [...jobsData];
-
-    if (activeTab === 'active') {
-      filtered = filtered.filter(j => j.status === 'In Progress');
-    } else if (activeTab === 'completed') {
-      filtered = filtered.filter(j => j.status === 'Completed');
+    if(jobs){
+      processJobsData(jobs)
+      let filtered = [];
+      let filterJobList = []
+    switch (activeTab) {
+      case 'active':
+        filtered = jobs.filter(j => j.status === 'In Progress');
+        break;
+      case 'completed':
+        filtered = jobs.filter(j => j.status === 'Completed');
+      default:
+        filtered = jobs;
+        break;
     }
 
     if (searchQuery) {
@@ -184,12 +155,16 @@ export default function JobsDashboard({ onSelectJob }) { // <--- Receive Prop fr
       );
     }
 
-    setFilteredJobs(filtered);
-  }, [activeTab, searchQuery, jobsData]);
+    setFilteredJobs(filtered)
+    }
 
-  useEffect(() => {
-    fetchJobsData();
-  }, []);
+  }, [activeTab, searchQuery, jobs]);
+
+  const handleJob = (jobId) => {
+    sessionStorage.setItem('JOB_ID', jobId);
+    navigate(`/freelancer-dashboard/jobs/${jobId}`)
+  }
+
 
   // --- 4. RENDER ---
   if (loading) {
@@ -203,7 +178,7 @@ export default function JobsDashboard({ onSelectJob }) { // <--- Receive Prop fr
     );
   }
 
-  if (!loading && jobsData.length === 0 && !error) {
+  if (!loading && jobs?.length === 0 && !error) {
     return <EmptyJobsState />;
   }
 
@@ -300,7 +275,7 @@ export default function JobsDashboard({ onSelectJob }) { // <--- Receive Prop fr
                       {getStatusBadge(job)}
                     </div>
 
-                    <h3 className="font-semibold text-gray-900 mb-1 line-clamp-2">{job.title}</h3>
+                    <h3 className="font-semibold text-gray-900 mb-1 line-clamp-2">{job.job_title}</h3>
                     <p className="text-sm text-gray-500 mb-4">{job.company}</p>
                     <p className="text-sm text-gray-600 mb-4 line-clamp-2 leading-relaxed h-10">
                       {job.description}
@@ -312,7 +287,7 @@ export default function JobsDashboard({ onSelectJob }) { // <--- Receive Prop fr
                       <div className="space-y-3">
                         <div className="flex items-center gap-2 text-sm">
                           <DollarSign size={16} className="text-gray-400" />
-                          <span className="font-medium text-gray-900">${job.price.toLocaleString()}</span>
+                          <span className="font-medium text-gray-900">${job.price?.toLocaleString()}</span>
                         </div>
                         <div className="flex items-center gap-2 text-sm">
                           <Clock size={16} className="text-gray-400" />
@@ -321,7 +296,7 @@ export default function JobsDashboard({ onSelectJob }) { // <--- Receive Prop fr
                       </div>
 
                       <div className="flex -space-x-2">
-                        {job.teamMembers.slice(0, 3).map((member) => (
+                        {job.employed_worker_info?.slice(0, 3).map((member) => (
                           <div
                             key={member.id}
                             className={`w-8 h-8 ${member.color} rounded-full border-2 border-white flex items-center justify-center text-xs font-medium text-gray-700`}
@@ -329,12 +304,12 @@ export default function JobsDashboard({ onSelectJob }) { // <--- Receive Prop fr
                             {member.initials}
                           </div>
                         ))}
-                        {job.teamMembers.length > 3 && (
+                        {job.employed_worker_info?.length > 3 && (
                           <div className="w-8 h-8 bg-gray-200 rounded-full border-2 border-white flex items-center justify-center text-xs font-medium text-gray-700">
-                            +{job.teamMembers.length - 3}
+                            +{job.employed_worker_info.length - 3}
                           </div>
                         )}
-                        {job.teamMembers.length === 0 && (
+                        {job.employed_worker_info?.length === 0 && (
                           <div className="w-8 h-8 bg-gray-100 rounded-full border-2 border-white flex items-center justify-center text-xs text-gray-400">--</div>
                         )}
                       </div>
@@ -356,7 +331,7 @@ export default function JobsDashboard({ onSelectJob }) { // <--- Receive Prop fr
                     <div className="flex justify-end">
                       <button
                         // CRITICAL: Calling parent prop
-                        onClick={() => onSelectJob(job)}
+                        onClick={() => handleJob(job.id)}
                         className="px-6 py-2.5 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition-colors text-sm"
                       >
                         View Details
@@ -389,7 +364,7 @@ export default function JobsDashboard({ onSelectJob }) { // <--- Receive Prop fr
                             <Briefcase size={20} className="text-blue-600" />
                           </div>
                           <div>
-                            <p className="font-medium text-gray-900 line-clamp-1">{job.title}</p>
+                            <p className="font-medium text-gray-900 line-clamp-1">{job.job_title}</p>
                             <p className="text-xs text-gray-500">{job.company}</p>
                           </div>
                         </div>
@@ -417,7 +392,7 @@ export default function JobsDashboard({ onSelectJob }) { // <--- Receive Prop fr
                       <td className="px-6 py-4 text-center">
                         <button
                           // CRITICAL: Calling parent prop
-                          onClick={() => onSelectJob(job)}
+                          onClick={() => handleJob(job.id)}
                           className="inline-flex items-center justify-center text-blue-600 hover:text-blue-700 transition-colors"
                         >
                           <ChevronRight size={20} />

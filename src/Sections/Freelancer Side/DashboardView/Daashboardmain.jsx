@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { ArrowLeft } from 'lucide-react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 
 // -- Imports --
 import DashboardView from "./DashboardView"; // The Overview
@@ -19,84 +19,80 @@ const Daashboardmain = () => {
   const navigate = useNavigate();
 
   // --- SYNC STATE WITH URL ---
-  useEffect(() => {
-    const path = location.pathname;
+  // useEffect(() => {
+  //   const path = location.pathname;
     
-    // Adjusted logic to look for '/jobs' based on your imports
-    if (path.endsWith('/jobs')) {
-      setViewMode('list');
-      setSelectedJob(null);
-    } else if (path.endsWith('/notifications')) {
-      setViewMode('notifications');
-      setSelectedJob(null);
-    } else {
-      // Only reset to overview if we aren't currently viewing details
-      if (viewMode !== 'detail') {
-        setViewMode('overview');
-        setSelectedJob(null);
-      }
-    }
-  }, [location.pathname]); // Removed viewMode from dependency to avoid loops
+  //   // Adjusted logic to look for '/jobs' based on your imports
+  //   if (path.endsWith('/jobs')) {
+  //     setViewMode('list');
+  //     setSelectedJob(null);
+  //   } else if (path.endsWith('/notifications')) {
+  //     setViewMode('notifications');
+  //     setSelectedJob(null);
+  //   } else {
+  //     // Only reset to overview if we aren't currently viewing details
+  //     if (viewMode !== 'detail') {
+  //       setViewMode('overview');
+  //       setSelectedJob(null);
+  //     }
+  //   }
+  // }, [location.pathname]); // Removed viewMode from dependency to avoid loops
 
   // --- NAVIGATION ACTIONS ---
   
-  const handleViewAllJobs = () => {
-    // Navigate to 'jobs' instead of 'projects'
-    navigate('jobs', { state: { fromOverview: true } });
-  };
+  // const handleViewAllJobs = () => {
+  //   // Navigate to 'jobs' instead of 'projects'
+  //   navigate('jobs', { state: { fromOverview: true } });
+  // };
 
-  const handleViewAllActivity = () => {
-    navigate('notifications', { state: { fromOverview: true } });
-  };
+  // const handleViewAllActivity = () => {
+  //   navigate('notifications', { state: { fromOverview: true } });
+  // };
 
-  // Switch to Detail View
-  const handleSelectJob = (job) => {
-    setOriginView(viewMode);
-    setSelectedJob(job);
-    setViewMode('detail');
-  };
+  // // Switch to Detail View
+  // const handleSelectJob = (job) => {
+  //   setOriginView(viewMode);
+  //   setSelectedJob(job);
+  //   setViewMode('detail');
+  // };
 
-  // Smart Back Button
-  const handleBack = () => {
-    if (viewMode === 'detail') {
-      if (originView === 'overview') {
-        setViewMode('overview');
-        setSelectedJob(null);
-      } else {
-        setViewMode('list');
-        setSelectedJob(null);
-      }
-    } else if (viewMode === 'list' || viewMode === 'notifications') {
-      if (location.state?.fromOverview) {
-        // Assuming your main route is something like /dashboard or /freelancer-dashboard
-        // You might need to adjust this path
-        navigate(-1); 
-      }
-    }
-  };
+  // // Smart Back Button
+  // const handleBack = () => {
+  //   if (viewMode === 'detail') {
+  //     if (originView === 'overview') {
+  //       setViewMode('overview');
+  //       setSelectedJob(null);
+  //     } else {
+  //       setViewMode('list');
+  //       setSelectedJob(null);
+  //     }
+  //   } else if (viewMode === 'list' || viewMode === 'notifications') {
+  //     if (location.state?.fromOverview) {
+  //       // Assuming your main route is something like /dashboard or /freelancer-dashboard
+  //       // You might need to adjust this path
+  //       navigate(-1); 
+  //     }
+  //   }
+  // };
 
   return (
     <div className="w-full h-full">
       
-      {/* 1. OVERVIEW VIEW */}
+      {/* 1. OVERVIEW VIEW
       {viewMode === 'overview' && (
         <DashboardView 
           onViewAllJobs={handleViewAllJobs}
           onSelectJob={handleSelectJob}
           onViewAllActivity={handleViewAllActivity}
         />
-      )}
+      )} */}
 
       {/* 2. LIST VIEW */}
-      {viewMode === 'list' && (
-        <JobsDashboard 
-          onSelectJob={handleSelectJob}
-          onBack={location.state?.fromOverview ? handleBack : undefined}
-        />
-      )}
+       
+        <JobsDashboard  />
 
       {/* 3. NOTIFICATIONS VIEW */}
-      {viewMode === 'notifications' && (
+      {/* {viewMode === 'notifications' && (
         <div className="w-full h-full flex flex-col bg-gray-50">
            {location.state?.fromOverview && (
              <div className="px-6 pt-6 pb-2 flex-shrink-0">
@@ -110,17 +106,12 @@ const Daashboardmain = () => {
              <Notifications />
            </div>
         </div>
-      )}
-
+      )} */}
+      {console.log(selectedJob)}
       {/* 4. DETAIL VIEW */}
-      {viewMode === 'detail' && selectedJob && (
-        <FullProjectDashboard 
-          // Note: I am passing 'project' here because you are reusing the 
-          // FullProjectDashboard component. If it expects a 'job' prop, change this to job={selectedJob}
-          project={selectedJob} 
-          onBack={handleBack} 
-        />
-      )}
+      {/* {viewMode === 'detail' && selectedJob && (
+          <Outlet />
+      )} */}
 
     </div>
   );

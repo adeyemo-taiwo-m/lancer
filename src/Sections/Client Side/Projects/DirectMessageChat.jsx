@@ -15,6 +15,7 @@ const P2PChatComponent = ({
   chatType = "human" 
 }) => {
   const [messages, setMessages] = useState([]);
+  const [statusUpdate, setStatusUpdate] = useState([]);
   const [newMessage, setNewMessage] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const [onlineStatus, setOnlineStatus] = useState(false);
@@ -51,9 +52,17 @@ const P2PChatComponent = ({
     const handleNewMessage = (message) => {
       setMessages(prev => [...prev, message]);
     }
+    const handleStatusUpdate = (update) => {
+      setMessages(oldUpdate => {
+        if(oldUpdate.length > 0) return oldUpdate;
+        return update || [];
+      })
+    }
     socketInstance.on('new_message', handleNewMessage);
+    socketInstance.on('status_update', handleStatusUpdate);
     return ()=>{
-      socketInstance.off('new_message', handleNewMessage)
+      socketInstance.off('new_message', handleNewMessage);
+      socketInstance.off('status_update', handleStatusUpdate);
     }
   }, [initializeSocket])
 
