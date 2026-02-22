@@ -6,6 +6,7 @@ import { sidebarComponent, userComponent } from '../../utils/componentUtility'
 import LogoutButton from '../../Components/Platform Users/Logout'
 import { Outlet, useNavigate, useLocation } from 'react-router-dom'
 import useAxiosGetRequest from '../../hooks/services/useAxiosGetRequest'
+import useProfile from '../../hooks/useProfile'
 
 const DashboardCl = () => {
 
@@ -19,7 +20,7 @@ const DashboardCl = () => {
   // Profile Menu State
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const profileMenuRef = useRef(null);
-  const {responseData, errorMesage, isLoading} = useAxiosGetRequest('profile');
+  const {isLoading, profileData} = useProfile()
   // Click Outside Listener for Profile Menu
 
  
@@ -39,7 +40,7 @@ const DashboardCl = () => {
 
 
 
-  const fullName = responseData ? `${responseData?.profile_data?.firstname} ${responseData?.profile_data?.lastname}` : 'User';
+  const fullName =  `${profileData?.firstname} ${profileData?.lastname}` ;
   const getInitials = (userName) => {
     const name = userName.split(',');
     const firstname = name[0];
@@ -253,7 +254,7 @@ const DashboardCl = () => {
                     {isLoading ? 'Loading...' : fullName}
                   </p>
                   <p className="text-xs text-gray-500 truncate max-w-[150px]">
-                    {responseData?.profile_data?.email}
+                    {profileData?.email}
                   </p>
                 </div>
 
@@ -267,7 +268,7 @@ const DashboardCl = () => {
                   {/* Menu Header (Mobile only) */}
                   <div className="px-4 py-2 border-b border-gray-100 md:hidden">
                     <p className="text-sm font-medium text-gray-900">{fullName}</p>
-                    <p className="text-xs text-gray-500 truncate">{responseData?.email}</p>
+                    <p className="text-xs text-gray-500 truncate">{profileData?.email}</p>
                   </div>
 
                   {/* View Profile Option */}

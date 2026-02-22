@@ -8,7 +8,7 @@ const ProtectedRoute = () => {
   return getAuth()?.access_jwt ? (
     <Outlet/>
   ) : (
-    <Navigate to={'/login'} state={{from: location.pathname}} replace />
+    <Navigate to='/login' state={{from: location.pathname}} replace />
   )
 }
 

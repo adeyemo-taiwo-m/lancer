@@ -5,11 +5,10 @@ import {
   Settings, HelpCircle
 } from 'lucide-react';
 import LogoutButton from '../../Components/Platform Users/Logout';
+import useProfile from '../../hooks/useProfile';
 
 // Imports
 import DashboardNavbar from './DashboardNavbar'; 
-import { useProfileData } from './useProfile';
-
 const DashboardFr = () => {
   const location = useLocation();
   
@@ -18,7 +17,7 @@ const DashboardFr = () => {
   const [isMobile, setIsMobile] = useState(false);
   
   // --- CUSTOM HOOK ---
-  const { profileData, isLoading } = useProfileData();
+  const { profileData, isLoading } = useProfile()
 
   // RESPONSIVE EFFECT
   useEffect(() => {
@@ -81,11 +80,11 @@ const DashboardFr = () => {
 
           {/* Navigation Links */}
           <nav className="flex-1 px-4 py-6 space-y-1 overflow-y-auto">
-            <NavLink to="" end className={getNavLinkClass}>
+            <NavLink to="/freelancer-dashboard" end className={getNavLinkClass}>
               <LayoutDashboard size={20} className="mr-3" />
               <span>Dashboard</span>
             </NavLink>
-            <NavLink to="jobs" className={getNavLinkClass}>
+            <NavLink to="/freelancer-dashboard/jobs" className={getNavLinkClass}>
               <Briefcase size={20} className="mr-3" />
               <span>Jobs</span>
             </NavLink>

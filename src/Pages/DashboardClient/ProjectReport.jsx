@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import  { isSocketConnected, socket } from '../../Components/socket'; 
 import AISidebarChat from '../../Sections/Client Side/Client Assistant/SideAsssistant';
 import useAxiosGetRequest from '../../hooks/services/useAxiosGetRequest';
+import useProfile from '../../hooks/useProfile';
 
 
 
@@ -22,8 +23,8 @@ const DynamicDashboard = () => {
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [showFAB, setShowFAB] = useState(true);
   const [fabTimeout, setFabTimeout] = useState(null);
-  const {responseData: profileData, isLoading} = useAxiosGetRequest('profile');
-  const {responseData: projectsData} = useAxiosGetRequest('projects');
+  const {profileData} = useProfile()
+  const {responseData: projectsData, isLoading} = useAxiosGetRequest('projects');
   // --- NOTIFICATION HELPERS ---
   const getNotificationConfig = (type) => {
     switch (type) {
@@ -236,8 +237,8 @@ const DynamicDashboard = () => {
     );
   }
 
-  const firstName = profileData?.profile_data?.firstname || 'User';
-  const userInitials = firstName.charAt(0).toUpperCase();
+  const firstName = profileData?.firstname;
+  const userInitials = firstName?.charAt(0).toUpperCase();
 
   return (
     <div className="w-full h-full bg-gray-50 third-font flex overflow-hidden">

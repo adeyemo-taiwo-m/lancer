@@ -65,7 +65,10 @@ const ProjectManager = ({
       })
       clearLoadingStates();
     }
+
+    const handleStatusUpdate = (update)
     socket.on('new_message', handleNewMessage);
+    socket.on('status_update', handleStatusUpdate);
     return ()=>{
       socket.off('new_message', handleNewMessage);
     }

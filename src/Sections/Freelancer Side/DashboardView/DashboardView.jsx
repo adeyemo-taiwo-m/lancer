@@ -1,120 +1,32 @@
 import React, { useState, useEffect } from 'react';
 import { Calendar, Clock, User, ArrowRight, MessageSquare, CheckCircle } from 'lucide-react';
+import useAxiosGetRequest from '../../../hooks/services/useAxiosGetRequest';
+import useProfile from '../../../hooks/useProfile';
 
 const DashboardView = () => {
   const [jobs, setJobs] = useState([]);
   const [tasks, setTasks] = useState([]);
   const [activities, setActivities] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [profile, setProfile] = useState({
-    firstname: 'User',
-    lastname: '',
-    email: '',
-    username: ''
-  });
 
-  const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+ 
+  const {responseData : jobResponse, isLoading} = useAxiosGetRequest('jobs');
+  const {profileData} = useProfile();
 
   useEffect(() => {
-    const fetchProfileData = async () => {
-      try {
-        const token = localStorage.getItem('access_jwt');
-        if (!token) {
-          throw new Error('Authentication token not found.');
-        }
+    setJobs(jobResponse?.jobs);
+      const allTasks = jobResponse?.jobs?.flatMap(job => 
+        (job.tasks || []).map(task => ({
+            ...task,
+            jobTitle: job.job_title,
+            jobId: job.id
+        }))
+      );
+    const recentActivities = allTasks;
+    setActivities(recentActivities);
+    setTasks(allTasks);
 
-        const response = await fetch(`${API_URL}/api/profile`, {
-          method: 'GET',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
-          }
-        });
-
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-
-        const data = await response.json();
-        if (data.well_received && data.profile_data) {
-          setProfile({
-            firstname: data.profile_data.firstname || 'User',
-            lastname: data.profile_data.lastname || '',
-            email: data.profile_data.email || '',
-            username: data.profile_data.username || ''
-          });
-        }
-      } catch (err) {
-        console.error('Error fetching profile:', err);
-      }
-    };
-
-    fetchProfileData();
-  }, [API_URL]);
-
-  useEffect(() => {
-    const fetchDashboardData = async () => {
-      try {
-        const token = localStorage.getItem('access_jwt');
-        if (!token) {
-          throw new Error('Authentication token not found.');
-        }
-
-        const response = await fetch(`${API_URL}/api/jobs`, {
-          method: 'GET',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
-          }
-        });
-
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-
-        const data = await response.json();
-        if (data.well_received && data.jobs) {
-          setJobs(data.jobs);
-          
-          // Extract all tasks from all jobs
-          const allTasks = data.jobs.flatMap(job => 
-            (job.tasks || []).map(task => ({
-              ...task,
-              jobTitle: job.title,
-              jobId: job.id
-            }))
-          );
-          setTasks(allTasks);
-          
-          // Generate recent activities from tasks
-          const recentActivities = allTasks
-            .filter(task => task.status === 'complete' || task.updated_at)
-            .slice(0, 5)
-            .map((task, index) => ({
-              id: task.id || index,
-              message: task.status === 'complete' 
-                ? `Task ${task.title} completed`
-                : `New message from ${task.assignee || 'Team'}`,
-              time: task.updated_at || task.due_date,
-              type: task.status === 'complete' ? 'completion' : 'message'
-            }));
-          
-          setActivities(recentActivities);
-          setError(null);
-        } else {
-          throw new Error('API response format is incorrect.');
-        }
-      } catch (err) {
-        console.error('Error fetching jobs:', err);
-        setError(err.message);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    fetchDashboardData();
-  }, [API_URL]);
+  }, [jobResponse?.jobs]);
 
   const getStatusColor = (status) => {
     const statusMap = {
@@ -170,9 +82,6 @@ const DashboardView = () => {
     });
   };
 
-  const displayName = profile.firstname 
-    ? `${profile.firstname}`
-    : profile.firstname;
 
   if (isLoading) {
     return (
@@ -187,7 +96,7 @@ const DashboardView = () => {
       <div className="w-full space-y-4">
         {/* Welcome Section */}
         <div className="bg-[#F3F4F6] rounded-lg border-[0.5px] border-[#E5E7EB] p-7">
-          <h1 className="text-2xl font-semibold text-[#151B25]">Welcome back, {displayName}</h1>
+          <h1 className="text-2xl font-semibold text-[#151B25]">Welcome back, {profileData?.firstname}</h1>
           <p className="text-[#374151] mt-1">Here's what's happening with your project today.</p>
         </div>
 
@@ -214,14 +123,14 @@ const DashboardView = () => {
                       Error: {error}
                     </td>
                   </tr>
-                ) : tasks.length === 0 ? (
+                ) : tasks?.length === 0 ? (
                   <tr>
                     <td colSpan="5" className="px-6 py-8 text-center text-gray-500">
                       No tasks assigned yet.
                     </td>
                   </tr>
                 ) : (
-                  tasks.slice(0, 4).map((task, index) => (
+                  tasks?.slice(0, 4).map((task, index) => (
                     <tr key={task.id || index} className="hover:bg-gray-50">
                       <td className="px-6 py-4">
                         <div className="text-sm font-medium text-gray-900">{task.title}</div>
@@ -259,7 +168,7 @@ const DashboardView = () => {
               <Calendar className="text-gray-400" size={20} />
             </div>
             
-            {jobs.length > 0 ? (
+            {jobs?.length > 0 ? (
               <div className="space-y-4">
                 {jobs.slice(0, 1).map((job) => {
                   const progress = calculateProgress(job);
@@ -296,14 +205,14 @@ const DashboardView = () => {
                       </div>
                        <div className='border-b '></div>
                       
-                      {job.tasks && job.tasks.length > 0 && (
+                      {job?.tasks && job?.tasks?.length > 0 && (
                         <div className="mt-4 flex -space-x-2">
                           {job.tasks.slice(0, 3).map((task, idx) => (
                             <div 
                               key={idx}
                               className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-400 to-purple-500 border-2 border-white flex items-center justify-center text-white text-xs font-medium"
                             >
-                              {(task.assignee || 'U').charAt(0).toUpperCase()}
+                              {(task?.assignee || 'U').charAt(0).toUpperCase()}
                             </div>
                           ))}
                         </div>
@@ -327,16 +236,16 @@ const DashboardView = () => {
             <h2 className="text-lg font-semibold text-gray-900 mb-6">Recent Activity</h2>
              <div className='border-b '></div>
             
-            {activities.length > 0 ? (
+            {activities?.length > 0 ? (
               <div className="space-y-4">
-                {activities.map((activity) => (
+                {activities?.map((activity) => (
                   <div key={activity.id} className="flex items-start gap-3">
                     <div className={`w-2 h-2 rounded-full mt-2 ${
                       activity.type === 'completion' ? 'bg-green-500' : 'bg-blue-500'
                     }`} />
                     <div className="flex-1">
-                      <p className="text-sm text-gray-900">{activity.message}</p>
-                      <p className="text-xs text-gray-500 mt-1">{getTimeAgo(activity.time)}</p>
+                      <p className="text-sm text-gray-900">{activity?.message}</p>
+                      <p className="text-xs text-gray-500 mt-1">{getTimeAgo(activity?.time)}</p>
                     </div>
                   </div>
                 ))}
