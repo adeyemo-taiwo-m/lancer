@@ -12,7 +12,6 @@ import {
   User, // Added User icon for generic avatar fallback
   Users // 
 } from 'lucide-react';
-import useAxiosGetRequest from '../../../hooks/services/useAxiosGetRequest';
 import useGetAuth from '../../../utils/useGetAuth';
 
 // Lazy load chat components

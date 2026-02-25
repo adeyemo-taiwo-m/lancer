@@ -11,18 +11,22 @@ import {
   Wifi,
   WifiOff
 } from 'lucide-react';
-import {socket} from '../../Components/socket';
+import {initializeSocket} from '../../Components/socket';
+import useChatJoined from '../../hooks/useChatJoined';
+import useGetAuth from '../../utils/useGetAuth';
 
 // Lazy load chat component
 const DirectMessageChat = lazy(() => import('./PersonalChat')); 
 
-const MessagesComponent = ({ userId = null }) => {
+const MessagesComponent = ({ userId }) => {
   const [activeTab, setActiveTab] = useState('all');
   const [selectedConversation, setSelectedConversation] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [conversations, setConversations] = useState([]);
   const [messageRequests, setMessageRequests] = useState([]);
-  const [isConnected, setIsConnected] = useState(socket.connected);
+  const {userJoined} = useChatJoined(userId);
+  const getAuth = useGetAuth();
+  const {user_id} = getAuth();
 
   // Get the current user's ID
   const currentUserId = userId || localStorage.getItem('user_id');
@@ -113,7 +117,7 @@ const MessagesComponent = ({ userId = null }) => {
   const handleNewMessage = useCallback((messageData) => {
     console.log('📨 Incoming message in main component:', messageData);
     const { message_content, own_id, recipient_id, timestamp, sender_tag } = messageData;
-    const currentUserId = getCurrentUserId();
+    const currentUserId = user_id;
     
     // Process messages TO current user OR FROM current user (for echo/confirmation)
     const isIncomingMessage = recipient_id === currentUserId && own_id !== currentUserId;
@@ -211,33 +215,17 @@ const MessagesComponent = ({ userId = null }) => {
         )
       );
     }
-  }, [conversations, selectedConversation, getCurrentUserId]);
+  }, [user_id ]);
 
   // Socket connection management
   useEffect(() => {
-    const handleConnect = () => {
-      console.log('🔗 Connected to socket');
-      setIsConnected(true);
-    };
-
-    const handleDisconnect = () => {
-      console.log('❌ Disconnected from socket');
-      setIsConnected(false);
-    };
-
-    socket.on('connect', handleConnect);
-    socket.on('disconnect', handleDisconnect);
+   const socket = initializeSocket();
     socket.on('new_message', handleNewMessage);
 
-    // Set initial connection state
-    setIsConnected(socket.connected);
-
     return () => {
-      socket.off('connect', handleConnect);
-      socket.off('disconnect', handleDisconnect);
       socket.off('new_message', handleNewMessage);
     };
-  }, [handleNewMessage]);
+  }, [initializeSocket]);
 
   const handleAcceptRequest = (request) => {
     // Move from requests to conversations
@@ -322,7 +310,7 @@ const MessagesComponent = ({ userId = null }) => {
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-2">
                   <h2 className="text-lg font-semibold text-gray-900">Team Messages</h2>
-                  {isConnected ? (
+                  {userJoined ? (
                     <Wifi size={14} className="text-green-500" title="Connected" />
                   ) : (
                     <WifiOff size={14} className="text-red-500" title="Disconnected" />

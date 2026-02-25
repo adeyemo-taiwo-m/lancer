@@ -266,7 +266,6 @@ const OverviewTab = ({ project, loading}) => {
               <tbody className="divide-y divide-gray-50">
                 {project?.jobs?.length > 0 ? project?.jobs?.filter(job => job.status === 'active')?.slice(0, 4).map((task, index) => {
                   getJobStat(task);
-                  console.log(task)
                   return <tr key={index} className="hover:bg-gray-50 transition-colors">
                     {/* Task Title */}
                     <td className="px-6 py-4">
@@ -409,7 +408,7 @@ const TasksTab = ({ project }) => {
 
 const MessagesTab = ({ project }) => (
     <div className="p-6 h-full">
-      <MessagesComponent projectId={project?.id} />
+      <MessagesComponent userId={project?.client_id} />
     </div>
 );
 
@@ -435,58 +434,6 @@ export default function FullJobsDashboard() {
   const navigate = useNavigate();
   const id = sessionStorage.getItem('JOB_ID');
   const {responseData, isLoading} = useAxiosGetRequest(`projects/${id}`);
-  // const {
-  //   estimatedDate,
-  //   completedCount,
-  //   totalCount,
-  //   budgets,
-  //   progress,
-  //   jobEstimatedDate,
-  //   teams
-  // } = useSelector((state) => state.formatter);
-  // const dispatch = useDispatch();
-
-  // useEffect(()=>{
-  //   if(responseData?.project){
-  //     const initdate = responseData?.project.init_date;
-  //     const duration = responseData?.project?.duration;
-  //     const projectStat = {
-  //       estimatedDate: initdate,
-  //       projeectDuration: duration,
-  //       analytics: responseData?.project.analytics,
-  //       budgets: responseData?.project.budget
-  //     }
-
-  //     dispatch(getEstimatedDate(projectStat));
-  //   }
-  // }, [responseData?.project]) 
-
-  // --- AXIOS FETCH LOGIC ---
-  // useEffect(() => {
-  //   const fetchFreshDetails = async () => {
-  //       if (!initialProject?.id) return;
-        
-  //       try {
-  //           setLoading(true);
-  //           const token = localStorage.getItem('access_jwt') || localStorage.getItem('access_token');
-  //           const apiUrl = import.meta.env.VITE_API_URL;
-            
-  //           // Uncomment if you have a specific endpoint:
-  //           // const response = await axios.get(`${apiUrl}/api/jobs/${initialProject.id}`, ...);
-            
-  //           // Simulating refresh delay for now since we have data from list view
-  //           setTimeout(() => setLoading(false), 300);
-
-  //       } catch (error) {
-  //           console.error("Error refreshing job details:", error);
-  //       } finally {
-  //           setLoading(false);
-  //       }
-  //   };
-
-  //   fetchFreshDetails();
-  // }, []);
-// console.log(projectStatistics);
   const goBack = () => {
     navigate('/freelancer-dashboard/jobs')
   }

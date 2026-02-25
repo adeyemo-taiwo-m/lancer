@@ -88,17 +88,9 @@ const DashboardFr = () => {
               <Briefcase size={20} className="mr-3" />
               <span>Jobs</span>
             </NavLink>
-            <NavLink to="messages" className={getNavLinkClass}>
-              <LucideMessageSquareText size={20} className="mr-3" />
-              <span>Messages</span>
-            </NavLink>
              <NavLink to="settings" className={getNavLinkClass}>
               <Settings size={20} className="mr-3" />
               <span>Settings</span>
-            </NavLink>
-            <NavLink to="help" className={getNavLinkClass}>
-              <HelpCircle size={20} className="mr-3" />
-              <span>Help Center</span>
             </NavLink>
           </nav>
 

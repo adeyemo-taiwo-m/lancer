@@ -3,11 +3,14 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Send, User, Circle, Phone, Video, MoreVertical, Smile, Paperclip } from 'lucide-react';
 import TextareaAutosize from 'react-textarea-autosize';
-import { socket,
+import { initializeSocket,
   isSocketConnected, 
-  getConnectionStatus, 
-  getAPIUrl
 } from '../../Components/socket';
+import { useSearchParams } from 'react-router-dom';
+import useAxiosGetRequest from '../../hooks/services/useAxiosGetRequest';
+import useChatJoined from '../../hooks/useChatJoined';
+import { useDispatch } from 'react-redux';
+import { onMessageSend } from '../../store/slices/messengerSlice';
 
 const P2PChatComponent = ({ 
   ownId, 
@@ -17,18 +20,22 @@ const P2PChatComponent = ({
   initialMessage = null
 }) => {
 
-  console.log('🚀 P2PChatComponent loaded with props:', {
-    ownId, recipientId, recipientName, chatType
-  });
   
   const [messages, setMessages] = useState([]);
   const [newMessage, setNewMessage] = useState('');
-  const [isConnected, setIsConnected] = useState(false);
   const [isTyping, setIsTyping] = useState(false);
   const [onlineStatus, setOnlineStatus] = useState(false);
-  const [isInitialized, setIsInitialized] = useState(false);
+  const [socketInitialized, setSocketInitialized] = useState();
   const messagesEndRef = useRef(null);
   const typingTimeoutRef = useRef(null);
+  const {userJoined} = useChatJoined(ownId);
+  const dispatch = useDispatch();
+  const [serchQueryParams, setSearchQueryParama] = useSearchParams({
+    chat_type: chatType,
+    own_id: ownId,
+    recipient_id: recipientId
+  });
+  const {responseData} = useAxiosGetRequest(`chat?${serchQueryParams.toString()}`);
   
   // Helper function to normalize IDs for consistent comparison
   const normalizeId = (id) => {
@@ -46,151 +53,12 @@ const P2PChatComponent = ({
 
   // FIXED: No need to join P2P rooms - users are already in their own rooms
   useEffect(() => {
-    if (!ownId || !recipientId) return;
-
-    console.log('🏠 Chat initialized:', {
-      ownId: ownId,
-      recipientId: recipientId,
-      chatType: chatType,
-      note: "Users communicate through their individual rooms"
-    });
-
-  const initializeChat = async () => {
-  try {
-    // Fetch existing messages from the /chat endpoint
-    const token = localStorage.getItem('access_jwt');
-    const API_URL = getAPIUrl();
-
-    const response = await fetch(
-      `${API_URL}/api/chat?chat_type=${chatType}&own_id=${ownId}&recipient_id=${recipientId}`,
-      {
-        method: 'GET',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        }
-      }
-    );
-    
-    if (response.ok) {
-      const chatData = await response.json();
-      console.log('📦 Full API Response:', chatData); 
-      
-      if (chatData.messages && chatData.messages.length > 0) {
-        // Normalize message data when loading from history
-        const normalizedMessages = chatData.messages.map(msg => {
-          console.log('📩 Raw message from API:', {
-            id: msg.id,
-            sender_id: msg.sender_id,
-            sender: msg.sender,
-            own_id: msg.own_id,
-            recipient_id: msg.recipient_id,
-            recipient: msg.recipient,
-            timestamp: msg.timestamp,
-            created_at: msg.created_at,
-            message_content: msg.message_content,
-            allKeys: Object.keys(msg)
-          });
-
-          let actualSender;
-          if (msg.sender_id) {
-            actualSender = normalizeId(msg.sender_id);
-          } else if (msg.sender) {
-            actualSender = normalizeId(msg.sender);
-          } else if (msg.from_user_id) {
-            actualSender = normalizeId(msg.from_user_id);
-          } else if (msg.from) {
-            actualSender = normalizeId(msg.from);
-          } else {
-            actualSender = normalizeId(msg.own_id);
-          }
-
-          return {
-            id: msg.id || msg.message_id || Date.now(),
-            text: msg.text || msg.message || msg.content || msg.message_content,
-            sender: actualSender,
-            recipient: normalizeId(msg.recipient || msg.to || msg.recipient_id || msg.to_user_id),
-            timestamp: msg.timestamp || msg.created_at || new Date().toISOString(),
-            delivered: true
-          };
-        });
-        
-        console.log('📋 Loaded messages from history:', normalizedMessages.map(m => ({
-          id: m.id,
-          sender: m.sender,
-          recipient: m.recipient,
-          text: m.text.substring(0, 30)
-        })));
-        
-        setMessages(normalizedMessages);
-      } else if (initialMessage) {
-        // ✅ FIXED: Response successful but no messages in DB, use initialMessage
-        console.log('💬 No messages in history, using initial message from request');
-        const initialMsg = {
-          id: Date.now(),
-          text: initialMessage,
-          sender: normalizeId(recipientId), // Message is from the recipient
-          recipient: normalizeId(ownId),
-          timestamp: new Date().toISOString(),
-          delivered: true
-        };
-        setMessages([initialMsg]);
-      }
-    } else if (initialMessage) {
-      // Response failed, but we have initial message
-      console.log('⚠️ API request failed, using initial message from request');
-      const initialMsg = {
-        id: Date.now(),
-        text: initialMessage,
-        sender: normalizeId(recipientId),
-        recipient: normalizeId(ownId),
-        timestamp: new Date().toISOString(),
-        delivered: true
-      };
-      setMessages([initialMsg]);
-    } else {
-      console.warn('Failed to fetch chat history:', response.status);
-    }
-
-    // Use existing socket connection
-    const connectionStatus = getConnectionStatus();
-    setIsConnected(connectionStatus.isConnected);
-
-    setIsInitialized(true);
-
-  } catch (error) {
-    console.error('Error initializing chat:', error);
-    
-    // If there's an error but we have initialMessage, still show it
-    if (initialMessage) {
-      console.log('💬 Error occurred but using initial message from request');
-      const initialMsg = {
-        id: Date.now(),
-        text: initialMessage,
-        sender: normalizeId(recipientId),
-        recipient: normalizeId(ownId),
-        timestamp: new Date().toISOString(),
-        delivered: true
-      };
-      setMessages([initialMsg]);
-    }
-    
-    setIsInitialized(true);
-  }
-};
-
-    initializeChat();
-
-    // Socket event listeners
-    const handleConnect = () => {
-      console.log('🔗 Chat using existing socket connection');
-      setIsConnected(true);
-    };
-
-    const handleDisconnect = () => {
-      setIsConnected(false);
-      console.log('❌ Chat disconnected from existing socket');
-    };
+   const socket = initializeSocket();
+   setSocketInitialized(socket);
+   setMessages(prevM => {
+    if(prevM?.length < 0) return prevM;
+    return responseData?.message_history || [];
+   })
 
     const handleNewMessage = (messageData) => {
       console.log('📨 Received message:', messageData);
@@ -299,8 +167,7 @@ const P2PChatComponent = ({
       handleConnect();
     }
 
-    socket.on('connect', handleConnect);
-    socket.on('disconnect', handleDisconnect);
+  
     socket.on('new_message', handleNewMessage);
     socket.on('message', handleNewMessage);
     socket.on('chat_message', handleNewMessage);
@@ -313,8 +180,7 @@ const P2PChatComponent = ({
     socket.on('join_error', handleRoomJoinError);
 
     return () => {
-      socket.off('connect', handleConnect);
-      socket.off('disconnect', handleDisconnect);
+ 
       socket.off('new_message', handleNewMessage);
       socket.off('message', handleNewMessage);
       socket.off('chat_message', handleNewMessage);
@@ -330,14 +196,10 @@ const P2PChatComponent = ({
         clearTimeout(typingTimeoutRef.current);
       }
     };
-  }, [ownId, recipientId, chatType, isInitialized]);
+  }, [initializeSocket, responseData?.message_history]);
 
   const sendMessage = () => {
-    if (!newMessage.trim() || !isConnected) {
-      console.log('❌ Cannot send message:', { 
-        hasMessage: !!newMessage.trim(), 
-        isConnected 
-      });
+    if (!newMessage.trim() || !userJoined) {
       return;
     }
 
@@ -348,11 +210,6 @@ const P2PChatComponent = ({
       own_id: parseInt(ownId), 
       recipient_id: chatType === "human" ? parseInt(recipientId) : recipientId
     };
-
-    console.log('📤 Sending message:', {
-      messageData,
-      note: "Message will be routed through user rooms by backend"
-    });
 
     const localMessage = {
       id: tempId,
@@ -368,14 +225,12 @@ const P2PChatComponent = ({
     setNewMessage('');
 
     try {
-      socket.emit('send_message', messageData);
-      console.log('✅ Message emitted via socket');
+      dispatch(onMessageSend(messageData))
       
-      setTimeout(() => {
+      
         setMessages(prev => prev.map(msg => 
           msg.id === tempId ? { ...msg, pending: false, delivered: true } : msg
         ));
-      }, 2000);
       
     } catch (error) {
       console.error('❌ Error sending message via socket:', error);
@@ -384,16 +239,16 @@ const P2PChatComponent = ({
       ));
     }
 
-    socket.emit('stop_typing', { userId: ownId });
+    socketInitialized.emit('stop_typing', { userId: ownId });
   };
 
   const handleTypingIndicator = () => {
-    if (isConnected) {
-      socket.emit('typing', { userId: ownId, targetUserId: recipientId });
+    if (userJoined) {
+      socketInitialized.emit('typing', { userId: ownId, targetUserId: recipientId });
       
       clearTimeout(typingTimeoutRef.current);
       typingTimeoutRef.current = setTimeout(() => {
-        socket.emit('stop_typing', { userId: ownId, targetUserId: recipientId });
+        socketInitialized.emit('stop_typing', { userId: ownId, targetUserId: recipientId });
       }, 1000);
     }
   };
@@ -543,8 +398,8 @@ const P2PChatComponent = ({
               value={newMessage}
               onChange={handleInputChange}
               onKeyPress={handleKeyPress}
-              placeholder={isConnected ? "Type a message..." : "Connecting..."}
-              disabled={!isConnected}
+              placeholder={userJoined ? "Type a message..." : "Connecting..."}
+              disabled={!userJoined}
               className="w-full px-4 py-3 pl-16 pr-4 border-none bg-gray-100 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-200 disabled:cursor-not-allowed transition-all text-sm resize-none placeholder-gray-400"
               minRows={3}
               maxRows={4}
@@ -553,7 +408,7 @@ const P2PChatComponent = ({
             {/* Icons inside input */}
             <div className="absolute left-4 top-1/2 -translate-y-1/2 flex items-center gap-2">
               <button 
-                disabled={!isConnected}
+                disabled={!userJoined}
                 className="flex items-center justify-center hover:text-gray-700 transition-colors disabled:text-gray-300 disabled:cursor-not-allowed text-gray-500"
                 title="Attach file"
               >
@@ -563,7 +418,7 @@ const P2PChatComponent = ({
               <button 
                 className="flex items-center justify-center hover:text-gray-700 transition-colors disabled:text-gray-300 disabled:cursor-not-allowed text-gray-500"
                 title="Add emoji"
-                disabled={!isConnected}
+                disabled={!userJoined}
               >
                 <Smile size={20} />
               </button>
@@ -573,14 +428,14 @@ const P2PChatComponent = ({
           {/* Send Button */}
           <button 
             onClick={sendMessage}
-            disabled={!newMessage.trim() || !isConnected}
+            disabled={!newMessage.trim() || !userJoined}
             className="w-12 h-12 bg-blue-600 rounded-full flex items-center justify-center hover:bg-blue-700 transition-colors disabled:bg-gray-300 disabled:cursor-not-allowed shadow-sm flex-shrink-0"
           >
             <Send size={18} className="text-white ml-0.5" />
           </button>
         </div>
         
-        {!isConnected && (
+        {!userJoined && (
           <p className="text-sm text-red-500 mt-2 text-center">
             Connecting to chat...
           </p>

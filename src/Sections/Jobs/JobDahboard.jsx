@@ -5,6 +5,8 @@ import {
 } from 'lucide-react';
 import useJobs from '../../hooks/useJobs';
 import { useNavigate } from 'react-router-dom';
+import { useDispatch, useSelector } from 'react-redux';
+import { getEstimatedDate } from '../../store/slices/dateformatterSlice';
 
 // --- SUB-COMPONENT: Empty State ---
 const EmptyJobsState = () => (
@@ -41,8 +43,11 @@ export default function JobsDashboard() { // <--- Receive Prop from Parent
   
   const [filteredJobs, setFilteredJobs] = useState([]);
   const [error, setError] = useState(null);
+  const [weeks, setWeeks] = useState([]);
   const navigate = useNavigate()
   const {jobs, loading} = useJobs();
+  const dispatch = useDispatch();
+  const {estimatedDate, progress } = useSelector((state)=> state.formatter);
   const processJobsData = (jobs) => {
     return jobs?.map(job => {
       
@@ -129,7 +134,6 @@ export default function JobsDashboard() { // <--- Receive Prop from Parent
       </span>
     );
   };
-
   // --- 3. EFFECTS ---
   useEffect(() => {
     if(jobs){
@@ -159,6 +163,26 @@ export default function JobsDashboard() { // <--- Receive Prop from Parent
     }
 
   }, [activeTab, searchQuery, jobs]);
+
+  useEffect(()=>{
+    let job ;
+    jobs?.forEach((j)=>{
+      job = j;
+    })
+    const projectStat = {
+      estimatedDate: job?.init_date,
+      projectDuration: job?.duration,
+      analytics: job?.analytics
+    }
+    dispatch(getEstimatedDate(projectStat));
+    if(estimatedDate){
+      const startDate  = new Date(job?.init_date);
+      const endDate = new Date(estimatedDate);
+      const diffInMS = Math.abs((endDate - startDate));
+      const remainingWeeks = Math.floor((diffInMS / (1000 * 60 * 60 * 24 * 7) ));
+      setWeeks(prevWeek => [...prevWeek, remainingWeeks]);
+    }
+  }, [jobs])
 
   const handleJob = (jobId) => {
     sessionStorage.setItem('JOB_ID', jobId);
@@ -265,20 +289,23 @@ export default function JobsDashboard() { // <--- Receive Prop from Parent
           ) : viewMode === 'tile' ? (
             // TILE VIEW
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mx-6 pb-6">
-              {filteredJobs.map((job) => (
+              {filteredJobs.map((job, index) => (
                 <div key={job.id} className="bg-white rounded-lg shadow-sm hover:shadow-md transition-shadow border border-gray-200 overflow-hidden">
                   <div className="p-4">
                     <div className="flex items-start justify-between mb-4">
-                      <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center flex-shrink-0">
-                        <Briefcase className="w-6 h-6 text-blue-600" />
+                      <div className='flex gap-3 items-center'>
+                        <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                          <Briefcase className="w-6 h-6 text-blue-600" />
+                        </div>
+                        <div className='flex flex-col gap-1' >
+                          <h3 className="font-semibold text-gray-900 mb-1 line-clamp-2">{job.job_title}</h3>
+                          {/* <p className="text-sm text-gray-500 mb-4">{job.metrics}</p> */}
+                        </div>
                       </div>
                       {getStatusBadge(job)}
                     </div>
-
-                    <h3 className="font-semibold text-gray-900 mb-1 line-clamp-2">{job.job_title}</h3>
-                    <p className="text-sm text-gray-500 mb-4">{job.company}</p>
                     <p className="text-sm text-gray-600 mb-4 line-clamp-2 leading-relaxed h-10">
-                      {job.description}
+                      {job.metrics}
                     </p>
 
                     <div className="border-t border-gray-100 my-4"></div>
@@ -287,11 +314,11 @@ export default function JobsDashboard() { // <--- Receive Prop from Parent
                       <div className="space-y-3">
                         <div className="flex items-center gap-2 text-sm">
                           <DollarSign size={16} className="text-gray-400" />
-                          <span className="font-medium text-gray-900">${job.price?.toLocaleString()}</span>
+                          <span className="font-medium text-gray-900">{job.price} fixed price</span>
                         </div>
                         <div className="flex items-center gap-2 text-sm">
                           <Clock size={16} className="text-gray-400" />
-                          <span className="text-gray-600">{job.duration}</span>
+                          <span className="text-gray-600">Duration: {weeks[index]} { weeks[index] === 1 ? 'Week' : 'Weeks'} </span>
                         </div>
                       </div>
 
@@ -318,12 +345,13 @@ export default function JobsDashboard() { // <--- Receive Prop from Parent
                     <div className="mb-6">
                       <div className="flex items-center justify-between mb-2">
                         <span className="text-xs font-medium text-gray-600">Progress</span>
-                        <span className="text-sm font-semibold text-gray-900">{job.progress}%</span>
+                        {/* {console.log(progress)} */}
+                        <span className="text-sm font-semibold text-gray-900">{progress === 0 ? 0 : progress}%</span>
                       </div>
                       <div className="w-full bg-gray-200 rounded-full h-2">
                         <div
                           className="bg-blue-600 h-2 rounded-full transition-all duration-300"
-                          style={{ width: `${job.progress}%` }}
+                          style={{ width: `${progress === 0 ? 0 : progress}%` }}
                         />
                       </div>
                     </div>
