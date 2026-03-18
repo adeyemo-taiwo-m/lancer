@@ -1,6 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Send, Users, Circle, Settings, RefreshCw, Smile } from 'lucide-react';
-import {socket }from '../../Components/socket';
+import {initializeSocket}from '../../Components/socket';
+import useChatJoined from '../../hooks/useChatJoined';
+import { useDispatch } from 'react-redux';
+import { onMessageSend } from '../../store/slices/messengerSlice';
+import useAxiosGetRequest from '../../hooks/services/useAxiosGetRequest';
 
 const GroupChat = ({ userId, projectId, clientId, className = '' }) => {
   const [messages, setMessages] = useState([]);
@@ -13,9 +17,13 @@ const GroupChat = ({ userId, projectId, clientId, className = '' }) => {
   const [userMap, setUserMap] = useState(new Map());
   const [senderProfile, setSenderProfile] = useState(null);
   const messagesEndRef = useRef(null);
+  const disptach = useDispatch();
 
   const recipientId = projectId && clientId ? `group_chat_${projectId}_${clientId}` : null;
   const groupChatTag = projectData?.group_chat || null;
+
+  const {userJoined} = useChatJoined(userId);
+  const {responseData: profile} = useAxiosGetRequest('profile');
 
   // Calculate stats
   const activeJobs = projectData?.jobs?.filter(job => job.status === 'active') || [];
@@ -69,15 +77,16 @@ const GroupChat = ({ userId, projectId, clientId, className = '' }) => {
   };
 
   // Get user info from map
-  const getUserInfo = (senderId) => {
-    const user = userMap.get(String(senderId));
-    if (user) return user;
+  const getUserInfo = (firstname) => {
+    // const user = userMap.get(String(senderId));
+    // console.log(user)
+    // if (user) return user;
     
     // Fallback for unknown users
     return {
       id: senderId,
       username: `User ${senderId}`,
-      initials: 'U' + String(senderId).charAt(0)
+      initials: firstname.charAt(0)
     };
   };
 
@@ -191,10 +200,7 @@ const GroupChat = ({ userId, projectId, clientId, className = '' }) => {
         const newUserMap = buildUserMap(targetProject, senderProfile);
         setUserMap(newUserMap);
         
-        console.log(`Project: ${targetProject.project_title || `Project ${projectId}`} (ID: ${projectId})`);
-        console.log(`Group Chat: ${targetProject.group_chat || 'Not created'}`);
-        console.log(`Room: ${recipientId}`);
-        console.log('Team members mapped:', newUserMap.size);
+
         
         return targetProject;
       }
@@ -208,172 +214,97 @@ const GroupChat = ({ userId, projectId, clientId, className = '' }) => {
     }
   };
 
-  const fetchMessages = async () => {
-    if (!recipientId) return;
+  // const fetchMessages = async () => {
+  //   if (!recipientId) return;
     
-    try {
-      const token = localStorage.getItem('access_jwt');
-      const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+  //   try {
+  //     const token = localStorage.getItem('access_jwt');
+  //     const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
       
-      const response = await fetch(
-        `${API_URL}/api/chat?chat_type=group&recipient_id=${recipientId}`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          },
-        }
-      );
+  //     const response = await fetch(
+  //       `${API_URL}/api/chat?chat_type=group&recipient_id=${recipientId}`,
+  //       {
+  //         headers: {
+  //           Authorization: `Bearer ${token}`,
+  //           'Content-Type': 'application/json',
+  //         },
+  //       }
+  //     );
       
-      if (response.status === 404) {
-        setMessages([]);
-        return;
-      }
+  //     if (response.status === 404) {
+  //       setMessages([]);
+  //       return;
+  //     }
       
-      if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+  //     if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
       
-      const data = await response.json();
-      if (data.success && data.messages) {
-        const formattedMessages = data.messages.map((msg, idx) => ({
-          id: msg.id || `msg-${idx}`,
-          content: msg.message_content,
-          sender: msg.sender_tag,
-          timestamp: msg.timestamp || new Date().toISOString(),
-          sender_id: msg.sender_id,
-          recipient_id: msg.recipient_id
-        }));
-        setMessages(formattedMessages);
-        console.log(`Loaded ${formattedMessages.length} messages`);
-      }
-    } catch (err) {
-      console.error('Error fetching messages:', err);
-    }
-  };
+  //     const data = await response.json();
+  //     if (data.success && data.messages) {
+  //       const formattedMessages = data.messages.map((msg, idx) => ({
+  //         id: msg.id || `msg-${idx}`,
+  //         content: msg.message_content,
+  //         sender: msg.sender_tag,
+  //         timestamp: msg.timestamp || new Date().toISOString(),
+  //         sender_id: msg.sender_id,
+  //         recipient_id: msg.recipient_id
+  //       }));
+  //       setMessages(formattedMessages);
+  //       console.log(`Loaded ${formattedMessages.length} messages`);
+  //     }
+  //   } catch (err) {
+  //     console.error('Error fetching messages:', err);
+  //   }
+  // };
 
-  const joinRoom = () => {
-    if (!recipientId || !userId || !socket.connected) {
-      console.log('Cannot join room');
-      return;
-    }
-    
-    socket.emit('join', { 
-      room_name: recipientId,
-      user: parseInt(userId) 
-    });
-    
-    console.log(`Joined room: ${recipientId}`);
-  };
+  useEffect(()=>{
+    setSenderProfile(profile.profile_data);
+  }, [profile?.profile_data])
 
+  
   useEffect(() => {
-    if (!projectId || !clientId) {
-      setError('Missing project or client ID');
-      return;
-    }
-
-    const init = async () => {
-      const profile = await fetchSenderProfile();
-      await fetchProjectData();
-      await fetchMessages();
-      if (socket.connected) joinRoom();
-    };
-    
-    init();
-  }, [projectId, clientId]);
-
-  useEffect(() => {
-    const handleConnect = () => {
-      setIsConnected(true);
-      console.log('Socket connected');
-      joinRoom();
-    };
-
-    const handleDisconnect = () => {
-      setIsConnected(false);
-      console.log('Socket disconnected');
-    };
-
+   const socket = initializeSocket();
     const handleNewMessage = (data) => {
-      console.log('Message received:', {
-        from: data.sender_tag,
-        sender_id: data.sender_id,
-        to: data.recipient_id,
-        expected: recipientId
-      });
-      
-      if (String(data.recipient_id) !== String(recipientId)) {
-        console.log('Wrong room - ignored');
-        return;
-      }
-
-      const newMessage = {
-        id: data.id || `msg-${Date.now()}`,
-        content: data.message_content,
-        sender: data.sender_tag,
-        timestamp: data.timestamp || new Date().toISOString(),
-        sender_id: data.sender_id || data.own_id,
-        recipient_id: data.recipient_id
-      };
-
-      setMessages(prev => {
-        if (prev.some(m => m.id === newMessage.id)) return prev;
-        return [...prev, newMessage];
-      });
+      setMessages(prevMessage => [...prevMessage, data])
     };
 
     const handleNotification = (data) => {
       if (data.type === 'group_chat_created' && String(data.message?.project_id) === String(projectId)) {
-        setTimeout(() => {
-          fetchProjectData();
-          fetchMessages();
-        }, 1000);
+
       }
     };
 
     const handleStatusUpdate = (data) => {
       if (data.update && (data.update.includes('job_activated') || data.update.includes('worker_hired'))) {
-        setTimeout(() => {
-          fetchProjectData(); // This will rebuild the user map with new workers
-        }, 1000);
+;
       }
     };
-
-    // Initial profile fetch if not loaded
-    if (!senderProfile) {
-      fetchSenderProfile();
-    }
-
-    socket.on('connect', handleConnect);
-    socket.on('disconnect', handleDisconnect);
+   
     socket.on('new_message', handleNewMessage);
     socket.on('notification', handleNotification);
     socket.on('status_update', handleStatusUpdate);
 
-    setIsConnected(socket.connected);
-
     return () => {
-      socket.off('connect', handleConnect);
-      socket.off('disconnect', handleDisconnect);
+   
       socket.off('new_message', handleNewMessage);
       socket.off('notification', handleNotification);
       socket.off('status_update', handleStatusUpdate);
     };
-  }, [recipientId, projectId, userId, senderProfile]);
+  }, [initializeSocket]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
   const handleSendMessage = () => {
-    if (!messageInput.trim() || !recipientId || !isConnected) return;
+    if (!messageInput.trim() || !userJoined) return;
 
-    console.log('Sending to room:', recipientId);
-    
-    socket.emit('send_message', {
+    const message = {
       message_content: messageInput.trim(),
       own_id: parseInt(userId),
       recipient_id: recipientId,
-    });
-    
+    }
+
+    disptach(onMessageSend(message));
     setMessageInput('');
   };
 
@@ -410,7 +341,7 @@ const GroupChat = ({ userId, projectId, clientId, className = '' }) => {
             <div className="w-12 h-12 bg-green-500 rounded-full flex items-center justify-center">
               <Users size={24} />
             </div>
-            <div className={`absolute -bottom-1 -right-1 w-4 h-4 rounded-full border-2 border-white ${isConnected ? 'bg-green-400' : 'bg-gray-400'}`}></div>
+            <div className={`absolute -bottom-1 -right-1 w-4 h-4 rounded-full border-2 border-white ${userJoined ? 'bg-green-400' : 'bg-gray-400'}`}></div>
           </div>
           <div>
             <h3 className="font-semibold text-lg">
@@ -418,8 +349,8 @@ const GroupChat = ({ userId, projectId, clientId, className = '' }) => {
             </h3>
             <div className="flex items-center space-x-2 text-sm flex-wrap">
               <div className="flex items-center">
-                <Circle size={8} className={`${isConnected ? 'text-green-300' : 'text-red-300'} fill-current mr-1`} />
-                <span className="opacity-90">{isConnected ? 'Connected' : 'Disconnected'}</span>
+                <Circle size={8} className={`${userJoined ? 'text-green-300' : 'text-red-300'} fill-current mr-1`} />
+                <span className="opacity-90">{userJoined ? 'Connected' : 'Disconnected'}</span>
               </div>
               <span className="opacity-75">
                 • Project {projectId} • {activeJobs.length} jobs • {employedWorkers.size} members
@@ -430,9 +361,7 @@ const GroupChat = ({ userId, projectId, clientId, className = '' }) => {
         <div className="flex items-center space-x-3">
           <button 
             onClick={() => {
-              fetchSenderProfile();
-              fetchProjectData();
-              fetchMessages();
+
             }}
             className="p-3 hover:bg-green-700 rounded-full transition-colors"
           >
@@ -449,7 +378,7 @@ const GroupChat = ({ userId, projectId, clientId, className = '' }) => {
           {error}
         </div>
       )}
-
+      
       <div className="flex-1 overflow-y-auto p-6 space-y-4 bg-gray-50">
         {!groupChatTag ? (
           <div className="flex flex-col items-center justify-center h-full text-center px-4">
@@ -539,9 +468,11 @@ const GroupChat = ({ userId, projectId, clientId, className = '' }) => {
             </p>
           </div>
         ) : (
+          
           messages.map((msg) => {
+            console.log(msg)
             const isFromUser = String(msg.sender_id) === String(userId);
-            const userInfo = getUserInfo(msg.sender_id);
+            const userInfo = getUserInfo(senderProfile.firstname);
             const avatarColor = getAvatarColor(msg.sender_id);
             
             return (
@@ -564,7 +495,7 @@ const GroupChat = ({ userId, projectId, clientId, className = '' }) => {
                         {userInfo.username}
                       </p>
                     )}
-                    <p className="text-sm leading-relaxed">{msg.content}</p>
+                    <p className="text-sm leading-relaxed">{msg.message_content}</p>
                     <span className={`text-xs mt-2 block ${isFromUser ? 'text-green-100' : 'text-gray-500'}`}>
                       {formatTime(msg.timestamp)}
                     </span>
@@ -598,13 +529,13 @@ const GroupChat = ({ userId, projectId, clientId, className = '' }) => {
               className="flex-1 px-6 py-4 border border-gray-300 rounded-2xl focus:outline-none focus:ring-2 focus:ring-green-500 resize-none"
               rows="1"
               style={{ minHeight: '56px', maxHeight: '120px' }}
-              disabled={!isConnected}
+              disabled={!userJoined}
             />
             <button
               onClick={handleSendMessage}
-              disabled={!messageInput.trim() || !isConnected}
+              disabled={!messageInput.trim() || !userJoined}
               className={`p-3 rounded-full transition-colors ${
-                messageInput.trim() && isConnected
+                messageInput.trim() && userJoined
                   ? 'bg-green-600 text-white hover:bg-green-700'
                   : 'bg-gray-300 text-gray-500 cursor-not-allowed'
               }`}

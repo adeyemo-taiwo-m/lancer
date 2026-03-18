@@ -86,6 +86,7 @@ const App = () => {
                             <Route path="/job-interview" element={<Interviewee />} />
                             <Route path="/client-assistant" element={<ClientAssistant />} />
                             <Route path="/assistant-modal" element={<AssistantModal />} />
+                            {/* freelancer routes */}
                             <Route path='/freelancer-dashboard' element={<DashboardFr/>}>
                                 <Route index element={<DashboardView/>}/>
                                 <Route path='/freelancer-dashboard/jobs' element={<ProjectIndex />}>

@@ -6,11 +6,9 @@ const TeamManagementDashboard = ({ project = null }) => {
   const [potentialHires, setPotentialHires] = useState([]);
   const [projectData, setProjectData] = useState(null);
   const [error, setError] = useState(null);
-  const [jobTitle, jobTitles] = useState([]);
 
   useEffect(() => {
     if (project) {
-      console.log(project)
       setProjectData(project);
       setError(null);
       processProjectData(project);
@@ -27,23 +25,10 @@ const TeamManagementDashboard = ({ project = null }) => {
     const potential = [];
     const jobTitleArray = [];
 
-    data.jobs.forEach(job => {
-      jobTitleArray.push(job.job_title);
+    data.jobs.forEach((job) => {
       // Add employed workers with job info
       job.employed_worker_info?.forEach(worker => {
-        const existingMember = employed.find(m => m.id === worker.id);
-        if (existingMember) {
-          existingMember.tasks += 1;
-          existingMember.jobTitles.push(job.title);
-        } else {
-          employed.push({
-            ...worker,
-            tasks: 1,
-            jobTitles: [job.title],
-            role: job.title,
-            status: Math.random() > 0.3 ? 'Online' : 'Offline'
-          });
-        }
+        employed.push(worker);
       });
 
       // Add potential hires with job info
@@ -58,7 +43,7 @@ const TeamManagementDashboard = ({ project = null }) => {
         }
       });
     });
-    jobTitles(jobTitleArray);
+    
     setTeamMembers(employed);
     setPotentialHires(potential);
   };
@@ -161,7 +146,7 @@ const TeamManagementDashboard = ({ project = null }) => {
                         </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
-                        <p className="text-sm text-gray-700">{jobTitle[index]}</p>
+                        <p className="text-sm text-gray-700">{member.skill}</p>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <p className="text-sm text-gray-600">{member.email}</p>

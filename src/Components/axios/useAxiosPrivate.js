@@ -40,6 +40,7 @@ const useAxiosPrivate = () => {
                 }
                 if(error.status === 401 || location.pathname === 'login'){
                     localStorage.clear();
+                    sessionStorage.clear();
                     navigate('/login');
                 }
                 return Promise.reject(error); 

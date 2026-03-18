@@ -77,8 +77,6 @@ const GroupChat = ({ userId, projectId, clientId, className = '' }) => {
         }
       });
     });
-    
-    console.log('User map built with', map.size, 'members');
     return map;
   };
 
@@ -90,15 +88,13 @@ const GroupChat = ({ userId, projectId, clientId, className = '' }) => {
   };
 
   // Get user info from map
-  const getUserInfo = (senderId) => {
-    const user = userMap.get(String(senderId));
-    if (user) return user;
-    
+  const getUserInfo = (profile, senderId) => {
+ 
     // Fallback for unknown users
     return {
       id: senderId,
-      username: `User ${senderId}`,
-      initials: 'U' + String(senderId).charAt(0)
+      username: `${profile?.firstname} ${profile?.lastname}`,
+      initials: profile?.firstname.charAt(0)
     };
   };
 
@@ -141,21 +137,8 @@ const GroupChat = ({ userId, projectId, clientId, className = '' }) => {
   useEffect(() => {
     const socket = initializeSocket();
     const handleNewMessage = (data) => {
-      
-      if (String(data.recipient_id) !== String(recipientId)) {
-        console.log('Wrong room - ignored');
-        return;
-      }
-      const newMessage = {
-        message_content: data.message_content,
-        sender_id: userId,
-        is_read: data.is_read,
-        timestamp: data.timestamp || new Date().toISOString(),
-        sender_tag: data.sender_tag,
-      };
-
       setMessages(prev => {
-        return [...prev, newMessage];
+        return [...prev, data];
       });
     };
   
@@ -188,7 +171,7 @@ const GroupChat = ({ userId, projectId, clientId, className = '' }) => {
       socket.off('notification', handleNotification);
       socket.off('status_update', handleStatusUpdate);
     };
-  }, [recipientId, projectId, userId, initializeSocket]);
+  }, [initializeSocket()]);
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
@@ -422,7 +405,7 @@ const GroupChat = ({ userId, projectId, clientId, className = '' }) => {
                 {/* Messages for this date */}
                 {groupedMessages[dateKey].map((msg, index) => {
                   const isFromUser = String(msg.sender_id) === String(userId);
-                  const userInfo = getUserInfo(msg.sender_id);
+                  const userInfo = getUserInfo(senderProfile, msg.sender_id);
                   const avatarColor = getAvatarColor(msg.sender_id);
                   return (
                     <div key={index} className={`flex ${isFromUser ? 'justify-end' : 'justify-start'} items-start gap-3`}>
