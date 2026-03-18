@@ -43,7 +43,6 @@ const DashboardNavbar = ({
 
   const handleLogout = () => {
     // Add your actual logout logic here (clear tokens, context, etc.)
-    console.log("Logging out...");
     navigate('/login'); 
   };
 
@@ -162,7 +161,7 @@ const DashboardNavbar = ({
 
               <div className="border-t border-gray-100 mt-1 pt-1">
                 <button 
-                  onClick={handleLogout}
+                  onClick={()=> handleLogout() }
                   className="w-full flex items-center gap-3 px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors"
                 >
                   <LogOut size={16} />

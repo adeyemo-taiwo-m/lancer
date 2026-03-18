@@ -18,67 +18,29 @@ import useGetAuth from '../../utils/useGetAuth';
 // Lazy load chat component
 const DirectMessageChat = lazy(() => import('./PersonalChat')); 
 
-const MessagesComponent = ({ userId }) => {
+const MessagesComponent = ({job}) => {
   const [activeTab, setActiveTab] = useState('all');
   const [selectedConversation, setSelectedConversation] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [conversations, setConversations] = useState([]);
   const [messageRequests, setMessageRequests] = useState([]);
-  const {userJoined} = useChatJoined(userId);
+  const {userJoined} = useChatJoined(job?.id);
   const getAuth = useGetAuth();
   const {user_id} = getAuth();
 
   // Get the current user's ID
-  const currentUserId = userId || localStorage.getItem('user_id');
+  const currentUserId = job.id;
 
   // Get current user ID helper
-  const getCurrentUserId = useCallback(() => {
-    const userId = localStorage.getItem('user_id');
-    return userId ? parseInt(userId) : null;
-  }, []);
+
 
   // Initialize with mock accepted conversations and channels
   useEffect(() => {
-    // Mock accepted conversations (employed workers)
-    const mockConversations = [
-      {
-        id: 'dm-1',
-        type: 'direct',
-        name: 'John Smith',
-        avatar: 'JS',
-        isGroupChat: false,
-        isProjectManager: false,
-        recipientId: '101',
-        recipientName: 'John Smith',
-        isPotentialHire: false,
-        skill: 'Frontend Developer',
-        lastMessage: 'Thanks for the update!',
-        timestamp: '2:30 PM',
-        unreadCount: 0,
-        messages: []
-      },
-      {
-        id: 'dm-2',
-        type: 'direct',
-        name: 'Sarah Johnson',
-        avatar: 'SJ',
-        isGroupChat: false,
-        isProjectManager: false,
-        recipientId: '102',
-        recipientName: 'Sarah Johnson',
-        isPotentialHire: false,
-        skill: 'UI/UX Designer',
-        lastMessage: 'Can you review the designs?',
-        timestamp: 'Yesterday',
-        unreadCount: 2,
-        messages: []
-      }
-    ];
 
     // Mock channels (non-functional, just for display)
     const mockChannels = [
       {
-        id: 'general',
+        id: job['project_group_chat'],
         type: 'channel',
         name: 'General',
         icon: '#',
@@ -87,11 +49,12 @@ const MessagesComponent = ({ userId }) => {
         lastMessage: 'Team collaboration space...',
         timestamp: '10:45 AM',
         unreadCount: 3,
-        isMockChannel: true,
+        isMockChannel: false,
+        chartType: 'group',
         messages: []
       },
       {
-        id: 'project-manager-ai',
+        id: job.project_manager,
         type: 'channel',
         name: 'Project Manager AI',
         icon: '#',
@@ -101,30 +64,42 @@ const MessagesComponent = ({ userId }) => {
         timestamp: 'Yesterday',
         unreadCount: 0,
         isMockChannel: true,
+        chartType: '',
+        messages: []
+      },
+      {
+        id: job.client_profile.client_id,
+        type: 'client',
+        name: `${job.client_profile.firstname} ${job.client_profile.lastname}`,
+        icon: 'CL',
+        isGroupChat: false,
+        isProjectManager: true,
+        lastMessage: "Let's review the latest updates",
+        timestamp: 'Yesterday',
+        unreadCount: 0,
+        isMockChannel: false,
+        chartType: 'human',
         messages: []
       }
     ];
 
-    setConversations([...mockChannels, ...mockConversations]);
+    setConversations([...mockChannels]);
     
-    // Start with first channel selected
-    if (mockChannels.length > 0) {
-      setSelectedConversation(mockChannels[0]);
-    }
+ 
   }, []);
 
   // Handle incoming messages from socket for message requests
   const handleNewMessage = useCallback((messageData) => {
     console.log('📨 Incoming message in main component:', messageData);
-    const { message_content, own_id, recipient_id, timestamp, sender_tag } = messageData;
+    const { message_content, sender_id, recipient_id, timestamp, sender_tag } = messageData;
     const currentUserId = user_id;
     
     // Process messages TO current user OR FROM current user (for echo/confirmation)
-    const isIncomingMessage = recipient_id === currentUserId && own_id !== currentUserId;
-    const isOutgoingMessage = own_id === currentUserId && recipient_id !== currentUserId;
+    const isIncomingMessage = recipient_id === currentUserId && sender_id !== currentUserId;
+    const isOutgoingMessage = sender_id === currentUserId && recipient_id !== currentUserId;
     
     if (isIncomingMessage) {
-      const senderId = own_id;
+      const senderId = sender_id;
       
       setConversations(prevConvs => {
         const existsInConversations = prevConvs.some(conv => 
@@ -138,7 +113,7 @@ const MessagesComponent = ({ userId }) => {
               ? {
                   ...conv,
                   lastMessage: message_content,
-                  timestamp: 'Just now',
+                  timestamp: timestamp,
                   unreadCount: selectedConversation?.recipientId === String(senderId) 
                     ? 0 
                     : (conv.unreadCount || 0) + 1
@@ -511,14 +486,22 @@ const MessagesComponent = ({ userId }) => {
                     </div>
                   </div>
                 }>
-                <DirectMessageChat
-                  ownId={currentUserId}
-                  recipientId={selectedConversation.recipientId}
+                {selectedConversation.type === 'channel' && <DirectMessageChat
+                  ownId={job?.id}
+                  recipientId={selectedConversation.id}
                   recipientName={selectedConversation.recipientName}
-                  chatType="human"
+                  chatType= {selectedConversation.chartType}
                   className="h-full"
                   initialMessage={selectedConversation.lastMessage} // ✅ Pass the initial message
-                />
+                />}
+                {selectedConversation.type === 'client' && <DirectMessageChat
+                  ownId={job?.id}
+                  recipientId={selectedConversation.id}
+                  recipientName={selectedConversation.recipientName}
+                  chatType= {selectedConversation.chartType}
+                  className="h-full"
+                  initialMessage={selectedConversation.lastMessage} // ✅ Pass the initial message
+                />}
                 </Suspense>
               </div>
             )

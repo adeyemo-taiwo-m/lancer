@@ -8,7 +8,7 @@ const useChatJoined = (userId) => {
 
 
 useEffect(()=>{
-    //AlawAy use the socket instance like this to create a single instace of the socket and to avios socket leakage.
+    //AlawAy use the socket instance like this to create a single instace of the socket and to aviod socket leakage.
     const onSocketConnetion = initializeSocket();
     const joinUserRoom = ()=>{
         if(onSocketConnetion.connected && userId){

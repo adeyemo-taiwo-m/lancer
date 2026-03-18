@@ -20,7 +20,6 @@ const P2PChatComponent = ({
   initialMessage = null
 }) => {
 
-  
   const [messages, setMessages] = useState([]);
   const [newMessage, setNewMessage] = useState('');
   const [isTyping, setIsTyping] = useState(false);
@@ -35,7 +34,8 @@ const P2PChatComponent = ({
     own_id: ownId,
     recipient_id: recipientId
   });
-  const {responseData} = useAxiosGetRequest(`chat?${serchQueryParams.toString()}`);
+  const {responseData, isLoading} = useAxiosGetRequest(`chat?${serchQueryParams.toString()}`);
+
   
   // Helper function to normalize IDs for consistent comparison
   const normalizeId = (id) => {
@@ -56,7 +56,7 @@ const P2PChatComponent = ({
    const socket = initializeSocket();
    setSocketInitialized(socket);
    setMessages(prevM => {
-    if(prevM?.length < 0) return prevM;
+    if(prevM?.length > 0) return prevM;
     return responseData?.message_history || [];
    })
 
@@ -114,7 +114,6 @@ const P2PChatComponent = ({
     };
 
     const handleTyping = (data) => {
-      console.log('⌨️ Typing event:', data);
       if (data.userId === recipientId || data.user_id === recipientId) {
         setIsTyping(true);
         clearTimeout(typingTimeoutRef.current);
@@ -125,7 +124,6 @@ const P2PChatComponent = ({
     };
 
     const handleStopTyping = (data) => {
-      console.log('⏹️ Stop typing event:', data);
       if (data.userId === recipientId || data.user_id === recipientId) {
         setIsTyping(false);
         clearTimeout(typingTimeoutRef.current);
@@ -133,21 +131,18 @@ const P2PChatComponent = ({
     };
 
     const handleUserOnline = (data) => {
-      console.log('🟢 User online:', data);
       if (data.userId === recipientId || data.user_id === recipientId) {
         setOnlineStatus(true);
       }
     };
 
     const handleUserOffline = (data) => {
-      console.log('🔴 User offline:', data);
       if (data.userId === recipientId || data.user_id === recipientId) {
         setOnlineStatus(false);
       }
     };
 
     const handleMessageDelivered = (data) => {
-      console.log('✅ Message delivered:', data);
       if (data.messageId) {
         setMessages(prev => prev.map(msg => 
           msg.id === data.messageId ? { ...msg, delivered: true } : msg
@@ -155,46 +150,28 @@ const P2PChatComponent = ({
       }
     };
 
-    const handleRoomJoined = (data) => {
-      console.log('🎯 Room joined confirmation:', data);
-    };
-
-    const handleRoomJoinError = (data) => {
-      console.error('❌ Room join error:', data);
-    };
-
-    if (isSocketConnected()) {
-      handleConnect();
-    }
 
   
     socket.on('new_message', handleNewMessage);
     socket.on('message', handleNewMessage);
-    socket.on('chat_message', handleNewMessage);
     socket.on('typing', handleTyping);
     socket.on('stop_typing', handleStopTyping);
-    socket.on('user_online', handleUserOnline);
-    socket.on('user_offline', handleUserOffline);
-    socket.on('message_delivered', handleMessageDelivered);
-    socket.on('joined', handleRoomJoined);
-    socket.on('join_error', handleRoomJoinError);
+    // socket.on('user_online', handleUserOnline);
+    // socket.on('user_offline', handleUserOffline);
+    // socket.on('message_delivered', handleMessageDelivered);
 
     return () => {
  
       socket.off('new_message', handleNewMessage);
       socket.off('message', handleNewMessage);
-      socket.off('chat_message', handleNewMessage);
       socket.off('typing', handleTyping);
       socket.off('stop_typing', handleStopTyping);
-      socket.off('user_online', handleUserOnline);
-      socket.off('user_offline', handleUserOffline);
-      socket.off('message_delivered', handleMessageDelivered);
-      socket.off('joined', handleRoomJoined);
-      socket.off('join_error', handleRoomJoinError);
+      // socket.off('user_online', handleUserOnline);
+      // socket.off('user_offline', handleUserOffline);
+      // socket.off('message_delivered', handleMessageDelivered);
       
-      if (typingTimeoutRef.current) {
-        clearTimeout(typingTimeoutRef.current);
-      }
+      
+      clearTimeout(typingTimeoutRef.current);
     };
   }, [initializeSocket, responseData?.message_history]);
 
@@ -211,14 +188,12 @@ const P2PChatComponent = ({
       recipient_id: chatType === "human" ? parseInt(recipientId) : recipientId
     };
 
+
+
     const localMessage = {
-      id: tempId,
-      text: newMessage.trim(),
-      sender: normalizeId(ownId),
-      recipient: normalizeId(recipientId),
+      message_content: newMessage.trim(),
+      sender_id: ownId,
       timestamp: new Date().toISOString(),
-      delivered: false,
-      pending: true,
     };
     
     setMessages(prev => [...prev, localMessage]);
@@ -313,7 +288,8 @@ const P2PChatComponent = ({
       </div>
 
       {/* Messages Container */}
-      <div className="flex-1 overflow-y-auto p-6 space-y-4 bg-white">
+      {isLoading && <p className='text-center'>Loading messages...</p> }
+     {!isLoading &&  <div className="flex-1 overflow-y-auto p-6 space-y-4 bg-white">
         {messages.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full text-gray-500">
             <div className="w-16 h-16 bg-gray-100 rounded-full mb-4 flex items-center justify-center">
@@ -326,13 +302,13 @@ const P2PChatComponent = ({
           </div>
         ) : (
           <>
-            {messages.map((message) => (
+            {messages.map((message, index) => (
               <div
-                key={message.id}
-                className={`flex ${message.sender === normalizeId(ownId) ? 'justify-end' : 'justify-start'}`}
+                key={index}
+                className={`flex ${message.sender_id === ownId ? 'justify-end' : 'justify-start'}`}
               >
                 <div className="flex items-end space-x-2 max-w-xs sm:max-w-sm md:max-w-md">
-                  {message.sender !== normalizeId(ownId) && (
+                  {message.sender_id !== ownId && (
                     <div className="w-8 h-8 bg-gradient-to-br from-blue-400 to-blue-600 rounded-full flex items-center justify-center flex-shrink-0 mb-1">
                       <User size={16} className="text-white" />
                     </div>
@@ -340,25 +316,25 @@ const P2PChatComponent = ({
                 <div className="flex flex-col">
                     <div
                       className={`px-4 py-2.5 rounded-2xl ${
-                        message.sender === normalizeId(ownId)
+                        message.sender_id === normalizeId(ownId)
                           ? 'bg-[#2255D7] text-white rounded-lg'
                           : 'bg-[#F3F4F6] text-[#151B25] rounded-lg'
                       } ${message.failed ? 'opacity-50 border border-red-300' : ''}`}
                     >
-                      <p className="text-sm leading-relaxed">{message.text}</p>
+                      <p className="text-sm leading-relaxed">{message.message_content}</p>
                     </div>
-                    <div className={`flex items-center gap-1 mt-1 ${message.sender === normalizeId(ownId) ? 'justify-end' : 'justify-start'}`}>
+                    <div className={`flex items-center gap-1 mt-1 ${message.sender_id === ownId ? 'justify-end' : 'justify-start'}`}>
                       <span className="text-xs text-gray-500">
                         {formatTime(message.timestamp)}
                       </span>
-                      {message.sender === normalizeId(ownId) && (
+                      {message.sender_id === ownId && (
                         <span className="text-xs text-gray-500">
                           {message.pending ? '⏳' : message.failed ? '❌' : message.delivered ? '✓✓' : '✓'}
                         </span>
                       )}
                     </div>
                   </div>
-                  {message.sender === normalizeId(ownId) && (
+                  {message.sender_id === ownId && (
                     <div className="w-8 h-8 bg-gradient-to-br from-blue-400 to-blue-600 rounded-full flex items-center justify-center flex-shrink-0 mb-1">
                       <User size={16} className="text-white" />
                     </div>
@@ -388,7 +364,7 @@ const P2PChatComponent = ({
         )}
         
         <div ref={messagesEndRef} />
-      </div>
+      </div>}
 
       {/* Message Input */}
       <div className="p-4 border-t border-[#E5E7EB] bg-white flex-shrink-0">
@@ -434,7 +410,6 @@ const P2PChatComponent = ({
             <Send size={18} className="text-white ml-0.5" />
           </button>
         </div>
-        
         {!userJoined && (
           <p className="text-sm text-red-500 mt-2 text-center">
             Connecting to chat...

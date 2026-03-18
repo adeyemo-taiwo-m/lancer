@@ -79,9 +79,7 @@ const OverviewTab = ({ project, loading}) => {
         progress,
         initDate: project.init_date
       }
-      project?.jobs?.forEach(job=>{
-        setTeamMember(job?.employed_worker_info)
-      })
+      setTeamMember(project.employed_worker_info)
       setProjectStatistics( statistics );
 
       dispatch(getEstimatedDate(projectStat));
@@ -269,7 +267,7 @@ const OverviewTab = ({ project, loading}) => {
                   return <tr key={index} className="hover:bg-gray-50 transition-colors">
                     {/* Task Title */}
                     <td className="px-6 py-4">
-                        <p className="text-sm font-medium text-gray-900 line-clamp-1" title={task.tasks[index].title}>{task.tasks[index].title}</p>
+                        <p className="text-sm font-medium text-gray-900 line-clamp-1" title={task?.tasks[index]?.title}>{task?.tasks[index]?.title}</p>
                     </td>
                     
                     {/* Client Name (Using Project Company as fallback) */}
@@ -408,7 +406,7 @@ const TasksTab = ({ project }) => {
 
 const MessagesTab = ({ project }) => (
     <div className="p-6 h-full">
-      <MessagesComponent userId={project?.client_id} />
+      <MessagesComponent job={project}  />
     </div>
 );
 
@@ -433,17 +431,18 @@ export default function FullJobsDashboard() {
  
   const navigate = useNavigate();
   const id = sessionStorage.getItem('JOB_ID');
-  const {responseData, isLoading} = useAxiosGetRequest(`projects/${id}`);
+  const {responseData, isLoading} = useAxiosGetRequest(`jobs/${id}`);
   const goBack = () => {
     navigate('/freelancer-dashboard/jobs')
   }
 
   // const data = projects.rawJob || projects;
-  const todoCount =  responseData?.project.tasks?.filter(t => t.status === 'to-do').length;
+  // const todoCount =  responseData?.project.tasks?.filter(t => t.status === 'to-do').length;
 
   const tabs = [
     { id: 'overview', label: 'Overview' },
-    { id: 'tasks', label: 'Tasks', badge: todoCount },
+    // { id: 'tasks', label: 'Tasks', badge: todoCount },
+    { id: 'tasks', label: 'Tasks' },
     { id: 'messages', label: 'Messages' },
     { id: 'analytics', label: 'Analytics' },
     { id: 'documents', label: 'Documents' }
@@ -466,16 +465,16 @@ export default function FullJobsDashboard() {
             <div className='flex flex-col'>
               <div className="flex items-center gap-3">
                   <h1 className="text-xl font-bold text-gray-900">
-                    {responseData?.project.project_title}
+                    {responseData?.job.job_title}
                   </h1>
                   <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium border uppercase ${
-                     (responseData?.project.status === 'completed') ? 'bg-green-50 text-green-700 border-green-200' : 'bg-blue-50 text-blue-700 border-blue-200'
+                     (responseData?.job.status === 'completed') ? 'bg-green-50 text-green-700 border-green-200' : 'bg-blue-50 text-blue-700 border-blue-200'
                   }`}>
-                    {responseData?.project.status}
+                    {responseData?.job.status}
                   </span>
               </div>
               <p className='text-sm text-gray-500 flex items-center gap-2 mt-1'>
-                Project ID: #{responseData?.project.id}
+                Project ID: #{responseData?.job.id}
               </p>
             </div>
           </div>
@@ -508,11 +507,11 @@ export default function FullJobsDashboard() {
         
       {/* Tab Content Area */}
       <div className="flex-1 overflow-hidden">
-        {activeTab === 'overview' && <OverviewTab project={responseData?.project} loading={isLoading} />}
-        {activeTab === 'tasks' && <TasksTab project={responseData?.project} />}
-        {activeTab === 'messages' && <MessagesTab project={responseData?.project} />}
-        {activeTab === 'analytics' && <AnalyticsTab project={responseData?.project} />}
-        {activeTab === 'documents' && <DocumentsTab project={responseData?.project} />}
+        {activeTab === 'overview' && <OverviewTab project={responseData?.job} loading={isLoading} />}
+        {activeTab === 'tasks' && <TasksTab project={responseData?.job} />}
+        {activeTab === 'messages' && <MessagesTab project={responseData?.job} />}
+        {activeTab === 'analytics' && <AnalyticsTab project={responseData?.job} />}
+        {activeTab === 'documents' && <DocumentsTab project={responseData?.job} />}
       </div>
     </div>
   );

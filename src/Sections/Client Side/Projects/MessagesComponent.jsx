@@ -77,17 +77,16 @@ const MessagesComponent = ({ project }) => {
     // Helper function to add a worker/potential hire to the list
     const addWorker = (worker, isPotential = false) => {
         // Prevent duplicates based on ID
-        if (workers.some(w => w.id === `dm-${worker.id}`)) return;
+        if (workers.some(w => w.id === worker.id)) return;
 
         workers.push({
-            id: `dm-${worker.id}`,
+            id: worker.id,
             type: 'direct',
             name: `${worker.firstname} ${worker.lastname}`,
             avatar: `${worker.firstname[0]}${worker.lastname[0]}`,
             isGroupChat: false,
             isProjectManager: false,
             // REQUIRED PROPS FOR DirectMessageChat
-            recipientId: worker.id, 
             recipientName: `${worker.firstname} ${worker.lastname}`,
             // NEW FLAG
             isPotentialHire: isPotential,
@@ -297,10 +296,11 @@ const MessagesComponent = ({ project }) => {
 (
                   <Suspense fallback=''>
                     <GroupChat 
-                      userId={user_id} 
+                      userId={user_id}
                       projectId={project?.id} 
                       clientId={project?.client_id}
                       className="h-full"
+                      chatOptionType={'client'}
                     />
                   </Suspense>
                 )}
@@ -342,9 +342,9 @@ const MessagesComponent = ({ project }) => {
                 }>
                   <DirectMessageChat
                     ownId={project?.client_id}
-                    recipientId={project?.id}
+                    recipientId={selectedConversation.id}
                     recipientName={selectedConversation.recipientName}
-                    chatType="human" // Differentiate chat type if needed
+                    chatType="human" 
                     className="h-full"
                   />
                 </Suspense>

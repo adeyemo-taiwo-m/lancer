@@ -31,7 +31,7 @@ const P2PChatComponent = ({
     recipient_id: recipientId
   });
 
-  const {responseData} = useAxiosGetRequest(`chat?${queryParams.toString()}`);
+  const {responseData, isLoading} = useAxiosGetRequest(`chat?${queryParams.toString()}`);
 
   // Scroll to bottom of messages
   const scrollToBottom = () => {
@@ -39,18 +39,14 @@ const P2PChatComponent = ({
   };
 
   useEffect(()=>{
-    //Always check on the previous message, if it has messge update it with previous message, else update it with the coming message
-    setMessages(prev => {
-      if(prev?.length > 0) return prev;
-      return responseData?.message_history;
-    });
+    setMessages(responseData?.message_history);
   }, [responseData?.message_history])
 
   useEffect(()=>{
     const socketInstance = initializeSocket();
     setSocketIo(socketInstance);
     const handleNewMessage = (message) => {
-      setMessages(prev => [...prev, message]);
+      setMessages(prev =>  [...prev, message]);
     }
     const handleStatusUpdate = (update) => {
       setMessages(oldUpdate => {
@@ -75,7 +71,7 @@ const P2PChatComponent = ({
       return;
     }
 
-    const tempId = Date.now();
+    
     
     // FIXED: Clean message data according to API docs
     const messageData = {
@@ -84,18 +80,6 @@ const P2PChatComponent = ({
       recipient_id: chatType === "human" ? parseInt(recipientId) : recipientId
     };
 
-    // Add message to local state immediately
-    const localMessage = {
-      message_content: newMessage.trim(),
-      own_id: ownId,
-      recipient_id: recipientId,
-      timestamp: new Date().getTime(),
-      is_read: false,
-    };
-
-    setMessages(messageUpdate =>{
-      return [...messageUpdate, localMessage];
-    })
     dispatch(onMessageSend(messageData))
     setNewMessage('');
 
@@ -122,7 +106,7 @@ const P2PChatComponent = ({
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       sendMessage();
-    } else if (e.key !== 'Enter' && newMessage.trim()) {
+    } else if (e.key !== 'Enter') {
       handleTypingIndicator();
     }
   };
@@ -180,7 +164,10 @@ const P2PChatComponent = ({
       </div>
 
       {/* Messages Container */}
-      <div className="flex-1 overflow-y-auto p-6 space-y-4 bg-white">
+      {isLoading && <div className='flex-1 relative'>
+          <p className='absolute top-50 left-75'>Loading {recipientName} chat...</p>
+         </div> }
+      {!isLoading && <div className="flex-1 overflow-y-auto p-6 space-y-4 bg-white">
         {messages?.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full text-gray-500">
             <div className="w-16 h-16 bg-gray-100 rounded-full mb-4 flex items-center justify-center">
@@ -196,7 +183,7 @@ const P2PChatComponent = ({
             {messages?.map((message, index) => (
               <div
                 key={index}
-                className={`flex ${message.sender_id === ownId || message.sender_id === ownId ? 'justify-end' : 'justify-start'}`}
+                className={`flex ${ message.sender_tag === "sender_a" ? 'justify-end' : 'justify-start'}`}
               >
                 <div className="flex items-end space-x-2 max-w-xs sm:max-w-sm md:max-w-md">
                   {/* {(message.sender !== ownId && message.sender != ownId) && (
@@ -206,24 +193,24 @@ const P2PChatComponent = ({
                   )} */}
                   <div
                     className={`px-4 py-2.5 rounded-2xl ${
-                      (message.sender_id === ownId || message.sender_id === ownId)
+                      (message.sender_tag === 'sender_a')
                         ? 'bg-[#2255D7] text-white rounded-lg'
                         : 'bg-[#F3F4F6] text-[#151B25] rounded-lg'
                     } ${message.failed ? 'opacity-50 border border-red-300' : ''}`}
                   >
                     <p className="text-sm leading-relaxed">{message.message_content}</p>
                     <div className="flex items-center justify-end mt-1">
-                      <span className={`text-xs ${(message.sender_id === ownId || message.sender_id === ownId) ? 'text-blue-100' : 'text-gray-500'}`}>
+                      <span className={`text-xs ${(message.sender_tag === 'sender_a') ? 'text-blue-100' : 'text-gray-500'}`}>
                         {formatTime(message.timestamp)}
                       </span>
-                      {(message.sender_id === ownId || message.sender_id == ownId) && (
+                      {message.sender_tag === 'sender_a' && (
                         <span className="text-xs text-blue-100 ml-2">
-                          {message.pending ? '⏳' : message.failed ? '❌' : message.delivered ? '✓✓' : '✓'}
+                          {message.is_read ? '✓✓' : '✓'}
                         </span>
                       )}
                     </div>
                   </div>
-                  {(message.sender_id === ownId || message.sender_id == ownId) && (
+                  { message.sender_tag === 'sender_a' && (
                     <div className="w-8 h-8 bg-gradient-to-br from-blue-400 to-blue-600 rounded-full flex items-center justify-center flex-shrink-0 mb-1">
                       <User size={16} className="text-white" />
                     </div>
@@ -232,28 +219,28 @@ const P2PChatComponent = ({
               </div>
             ))}
             
-            {/* Typing Indicator */}
-            {isTyping && (
-              <div className="flex justify-start">
-                <div className="flex items-end space-x-2">
-                  <div className="w-8 h-8 bg-gradient-to-br from-blue-400 to-blue-600 rounded-full flex items-center justify-center flex-shrink-0">
-                    <User size={16} className="text-white" />
-                  </div>
-                  <div className="bg-gray-100 text-gray-800 px-4 py-3 rounded-2xl rounded-bl-sm">
-                    <div className="flex space-x-1">
-                      <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce"></div>
-                      <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0.1s' }}></div>
-                      <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0.2s' }}></div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
+            {/* Typing Indicator
+            // {isTyping && (
+            //   <div className="flex justify-start">
+            //     <div className="flex items-end space-x-2">
+            //       <div className="w-8 h-8 bg-gradient-to-br from-blue-400 to-blue-600 rounded-full flex items-center justify-center flex-shrink-0">
+            //         <User size={16} className="text-white" />
+            //       </div>
+            //       <div className="bg-gray-100 text-gray-800 px-4 py-3 rounded-2xl rounded-bl-sm">
+            //         <div className="flex space-x-1">
+            //           <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce"></div>
+            //           <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0.1s' }}></div>
+            //           <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0.2s' }}></div>
+            //         </div>
+            //       </div>
+            //     </div>
+            //   </div>
+            // )} */}
           </>
         )}
         
         <div ref={messagesEndRef} />
-      </div>
+      </div>}
 
       {/* Message Input */}
       <div className="p-4 border-t border-[#E5E7EB] bg-white flex-shrink-0">
