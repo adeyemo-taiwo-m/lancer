@@ -67,7 +67,7 @@ const MessagesComponent = ({job}) => {
         chartType: '',
         messages: []
       },
-      {
+      { 
         id: job.client_profile.client_id,
         type: 'client',
         name: `${job.client_profile.firstname} ${job.client_profile.lastname}`,
@@ -82,6 +82,7 @@ const MessagesComponent = ({job}) => {
         messages: []
       }
     ];
+
 
     setConversations([...mockChannels]);
     
@@ -495,7 +496,7 @@ const MessagesComponent = ({job}) => {
                   initialMessage={selectedConversation.lastMessage} // ✅ Pass the initial message
                 />}
                 {selectedConversation.type === 'client' && <DirectMessageChat
-                  ownId={job?.id}
+                  ownId={job?.employed_worker_info[0]?.id}
                   recipientId={selectedConversation.id}
                   recipientName={selectedConversation.recipientName}
                   chatType= {selectedConversation.chartType}
