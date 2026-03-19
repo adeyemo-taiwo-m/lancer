@@ -80,6 +80,7 @@ const FullProjectDashboard = () => {
         if(!messageRead?.is_read){
           unreadMessages++
         }
+        return;
       })
       setMessagesUnread(unreadMessages);
     } 

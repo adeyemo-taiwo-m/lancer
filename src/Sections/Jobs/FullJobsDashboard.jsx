@@ -49,6 +49,7 @@ const calculateDueDate = (startDateString, durationWeeks) => {
 const OverviewTab = ({ project, loading}) => {
   const [projectStatistics, setProjectStatistics] = useState({});
   const [teamMember, setTeamMember] = useState([]);
+  const [unreadMessages, setUnreadMessages] = useState(0);
   const {
     estimatedDate,
     completedCount,
@@ -59,8 +60,15 @@ const OverviewTab = ({ project, loading}) => {
     teams
   } = useSelector((state) => state.formatter);
   const dispatch = useDispatch();
-  
-    useEffect(()=>{
+  // const [serchQueryParams, setSearchQueryParama] = useSearchParams({
+  //   chat_type: chatType,
+  //   own_id: ownId,
+  //   recipient_id: recipientId
+  // });
+  // const {responseData} = useAxiosGetRequest(`chat?${serchQueryParams.toString()}`);
+
+ 
+  useEffect(()=>{
     if(project){
       const initdate = project.init_date;
       const duration = project?.duration;
@@ -83,11 +91,24 @@ const OverviewTab = ({ project, loading}) => {
       setProjectStatistics( statistics );
 
       dispatch(getEstimatedDate(projectStat));
+
+      let unredMessageCount = 0;
+      // responseData?.message_history?.forEach((message => {
+      //   if(!message.is_read){
+      //     unredMessageCount ++;
+      //   }
+      //   return;
+      // }))
+      setUnreadMessages(unredMessageCount);
     }
   }, [project]) 
 
   const getJobStat = useCallback((job)=>{
-    const timer = setTimeout(() => {
+    let timer;
+    if(timer){
+      clearTimeout(timer);
+    }
+    timer = setTimeout(() => {
       dispatch(getEstimatedDate({jobEstimatedDate: job.init_date, jobDuration: job.duration}));
     }, 1000);
     return ()=> clearTimeout(timer)
@@ -232,7 +253,7 @@ const OverviewTab = ({ project, loading}) => {
           </div>
           <div className='flex flex-row justify-between items-center mt-2'>
             <div className='flex flex-col gap-1'>
-              <p className="text-3xl font-bold text-gray-900">4</p>
+              <p className="text-3xl font-bold text-gray-900">{unreadMessages}</p>
               <p className="text-xs text-gray-500">New Messages</p>
             </div>
             <span className='h-10 w-10 flex rounded-full justify-center items-center bg-[#DBEAFE]'>
@@ -425,9 +446,10 @@ const DocumentsTab = ({ project }) => (
 // --- MAIN COMPONENT ---
 export default function FullJobsDashboard() {
   const [activeTab, setActiveTab] = useState('overview');
+  const dispatch = useDispatch();
+  const {budgets} = useSelector((state)=> state.formatter)
   
-  // State for fresh data
-  const [loading, setLoading] = useState(false);
+
  
   const navigate = useNavigate();
   const id = sessionStorage.getItem('JOB_ID');
@@ -435,6 +457,10 @@ export default function FullJobsDashboard() {
   const goBack = () => {
     navigate('/freelancer-dashboard/jobs')
   }
+
+  useEffect(()=>{
+    dispatch(getEstimatedDate({budgets: responseData?.job?.budget}))
+  }, [responseData?.job])
 
   // const data = projects.rawJob || projects;
   // const todoCount =  responseData?.project.tasks?.filter(t => t.status === 'to-do').length;
@@ -478,8 +504,12 @@ export default function FullJobsDashboard() {
               </p>
             </div>
           </div>
-          
-         
+
+          <div>
+            <button className="p-6 bg-[#2255D7] text-white text-sm font-semibold rounded-lg hover:bg-blue-700 transition-colors">
+              Custom Offer: ${budgets}
+            </button>
+          </div>
         </div>
 
         {/* Navigation Tabs */}

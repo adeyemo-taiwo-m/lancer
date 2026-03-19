@@ -28,9 +28,6 @@ const MessagesComponent = ({job}) => {
   const getAuth = useGetAuth();
   const {user_id} = getAuth();
 
-  // Get the current user's ID
-  const currentUserId = job.id;
-
   // Get current user ID helper
 
 
@@ -91,16 +88,15 @@ const MessagesComponent = ({job}) => {
 
   // Handle incoming messages from socket for message requests
   const handleNewMessage = useCallback((messageData) => {
-    console.log('📨 Incoming message in main component:', messageData);
-    const { message_content, sender_id, recipient_id, timestamp, sender_tag } = messageData;
+    const { message_content, own_id, recipient_id, timestamp, sender_tag } = messageData;
     const currentUserId = user_id;
     
     // Process messages TO current user OR FROM current user (for echo/confirmation)
-    const isIncomingMessage = recipient_id === currentUserId && sender_id !== currentUserId;
-    const isOutgoingMessage = sender_id === currentUserId && recipient_id !== currentUserId;
+    const isIncomingMessage = recipient_id === currentUserId && own_id !== currentUserId;
+    const isOutgoingMessage = own_id === currentUserId && recipient_id !== currentUserId;
     
     if (isIncomingMessage) {
-      const senderId = sender_id;
+      const senderId = own_id;
       
       setConversations(prevConvs => {
         const existsInConversations = prevConvs.some(conv => 
@@ -126,6 +122,7 @@ const MessagesComponent = ({job}) => {
       });
 
       setMessageRequests(prevReqs => {
+        console.warn(prevReqs);
         const existsInRequests = prevReqs.some(req => 
           req.recipientId === String(senderId)
         );
@@ -137,7 +134,7 @@ const MessagesComponent = ({job}) => {
               ? {
                   ...req,
                   lastMessage: message_content,
-                  timestamp: 'Just now',
+                  timestamp: timestamp,
                   unreadCount: (req.unreadCount || 0) + 1
                 }
               : req
@@ -169,7 +166,7 @@ const MessagesComponent = ({job}) => {
             messages: []
           };
 
-          console.log('✅ New message request created:', newRequest);
+          console.warn('✅ New message request created:', newRequest);
           return [newRequest, ...prevReqs];
         }
 
@@ -178,16 +175,18 @@ const MessagesComponent = ({job}) => {
     } else if (isOutgoingMessage) {
       // Update conversation list when we send a message
       const recipientIdStr = String(recipient_id);
+      console.warn('outgoing message forwrded')
       
       setConversations(prevConvs => 
         prevConvs.map(conv => 
-          conv.recipientId === recipientIdStr
+           { 
+            return conv.id === recipient_id
             ? {
                 ...conv,
                 lastMessage: message_content,
                 timestamp: 'Just now'
               }
-            : conv
+            : conv}
         )
       );
     }

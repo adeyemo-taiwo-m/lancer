@@ -51,30 +51,31 @@ const P2PChatComponent = ({
     scrollToBottom();
   }, [messages]);
 
+  useEffect(()=>{
+    setMessages(prevM => {
+      if(prevM?.length > 0) return prevM;
+      return responseData?.message_history || [];
+   })
+  }, [responseData?.message_history])
+
   // FIXED: No need to join P2P rooms - users are already in their own rooms
   useEffect(() => {
    const socket = initializeSocket();
    setSocketInitialized(socket);
-   setMessages(prevM => {
-    if(prevM?.length > 0) return prevM;
-    return responseData?.message_history || [];
-   })
 
     const handleNewMessage = (messageData) => {
-      console.log('📨 Received message:', messageData);
       
       const msgSender = normalizeId(messageData.sender || messageData.from || messageData.own_id);
       const msgRecipient = normalizeId(messageData.recipient || messageData.to || messageData.recipient_id);
 
       const normalizedOwnId = normalizeId(ownId);
       const normalizedRecipientId = normalizeId(recipientId);
-
       const isForThisChat = (
         (msgSender === normalizedRecipientId && msgRecipient === normalizedOwnId) ||
         (msgSender === normalizedOwnId && msgRecipient === normalizedRecipientId)
       );
 
-      console.log('🎯 Message routing check:', {
+      console.warn('🎯 Message routing check:', {
         messageFrom: msgSender,
         messageTo: msgRecipient,
         expectedFrom: normalizedRecipientId,
@@ -83,31 +84,10 @@ const P2PChatComponent = ({
       });
       
       if (isForThisChat) {
-        const newMsg = {
-          id: messageData.id || messageData.message_id || Date.now(),
-          text: messageData.text || messageData.message || messageData.content || messageData.message_content,
-          sender: normalizeId(messageData.sender || messageData.from || messageData.own_id),
-          recipient: normalizeId(messageData.recipient || messageData.to || messageData.recipient_id),
-          timestamp: messageData.timestamp || messageData.created_at || new Date().toISOString(),
-          delivered: true
-        };
         
-        console.log('✅ Adding message to chat:', newMsg);
-        
-        setMessages(prev => {
-          const exists = prev.some(msg => 
-            msg.id === newMsg.id || 
-            (msg.text === newMsg.text && 
-             msg.sender === newMsg.sender && 
-             Math.abs(new Date(msg.timestamp) - new Date(newMsg.timestamp)) < 1000)
-          );
-          
-          if (!exists) {
-            return [...prev, newMsg];
-          }
-          console.log('⚠️ Duplicate message detected, skipping');
-          return prev;
-        });
+        setMessages(prev =>{ 
+          console.warn(prev, messageData);
+          return [...prev, messageData]});
       } else {
         console.log('🚫 Message not for this chat, ignoring');
       }
@@ -173,46 +153,20 @@ const P2PChatComponent = ({
       
       clearTimeout(typingTimeoutRef.current);
     };
-  }, [initializeSocket, responseData?.message_history]);
+  }, [initializeSocket]);
 
   const sendMessage = () => {
     if (!newMessage.trim() || !userJoined) {
       return;
     }
-
-    const tempId = Date.now();
     
     const messageData = {
       message_content: newMessage.trim(),
       own_id: parseInt(ownId), 
       recipient_id: chatType === "human" ? parseInt(recipientId) : recipientId
     };
-
-
-
-    const localMessage = {
-      message_content: newMessage.trim(),
-      sender_id: ownId,
-      timestamp: new Date().toISOString(),
-    };
-    
-    setMessages(prev => [...prev, localMessage]);
+    dispatch(onMessageSend(messageData))
     setNewMessage('');
-
-    try {
-      dispatch(onMessageSend(messageData))
-      
-      
-        setMessages(prev => prev.map(msg => 
-          msg.id === tempId ? { ...msg, pending: false, delivered: true } : msg
-        ));
-      
-    } catch (error) {
-      console.error('❌ Error sending message via socket:', error);
-      setMessages(prev => prev.map(msg => 
-        msg.id === tempId ? { ...msg, failed: true, pending: false } : msg
-      ));
-    }
 
     socketInitialized.emit('stop_typing', { userId: ownId });
   };
