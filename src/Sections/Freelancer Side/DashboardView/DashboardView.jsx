@@ -2,13 +2,14 @@ import React, { useState, useEffect } from 'react';
 import { Calendar, Clock, User, ArrowRight, MessageSquare, CheckCircle } from 'lucide-react';
 import useAxiosGetRequest from '../../../hooks/services/useAxiosGetRequest';
 import useProfile from '../../../hooks/useProfile';
+import { useNavigate } from 'react-router-dom';
 
 const DashboardView = () => {
   const [jobs, setJobs] = useState([]);
   const [tasks, setTasks] = useState([]);
   const [activities, setActivities] = useState([]);
   const [error, setError] = useState(null);
-
+  const navigate = useNavigate();
  
   const {responseData : jobResponse, isLoading} = useAxiosGetRequest('jobs');
   const {profileData} = useProfile();
@@ -30,12 +31,10 @@ const DashboardView = () => {
 
   const getStatusColor = (status) => {
     const statusMap = {
-      'in progress': 'bg-yellow-100 text-yellow-800',
-      'not started': 'bg-red-100 text-red-800',
-      'in review': 'bg-blue-100 text-blue-800',
+      'in_progress': 'bg-red-100 text-red-800',
+      'to-do': 'bg-blue-100 text-blue-800',
       'complete': 'bg-green-100 text-green-800',
       'active': 'bg-blue-100 text-blue-800',
-      'inactive': 'bg-gray-100 text-gray-800'
     };
     return statusMap[status?.toLowerCase()] || 'bg-gray-100 text-gray-800';
   };
@@ -81,6 +80,10 @@ const DashboardView = () => {
       year: 'numeric'
     });
   };
+
+  const allProjects = ()=> {
+    navigate('jobs')
+  }
 
 
   if (isLoading) {
@@ -142,7 +145,7 @@ const DashboardView = () => {
                         <div className="text-sm text-gray-600">{formatDate(task.due_date)}</div>
                       </td>
                       <td className="px-6 py-4">
-                        <span className={`inline-flex px-3 py-1 text-xs font-medium rounded-full ${getStatusColor(task.status)}`}>
+                        <span className={`inline-flex px-3 py-1 text-xs font-medium w-[100px] justify-center rounded-full ${getStatusColor(task.status)}`}>
                           {task.status || 'Not Started'}
                         </span>
                       </td>
@@ -178,16 +181,15 @@ const DashboardView = () => {
                     <div key={job.id}>
                       <div className="flex items-start justify-between mb-2">
                         <div>
-                          <h3 className="text-base font-semibold text-gray-900">{job.title}</h3>
-                          <p className="text-sm text-gray-600 mt-1">{job.client_id || 'Client'}</p>
+                          <h3 className="text-base font-semibold text-gray-900">{job.job_title}</h3>
+                          <p className="text-sm text-gray-600 mt-1">{job.metrics}</p>
                         </div>
                         <span className={`inline-flex px-3 py-1 text-xs font-medium rounded-full ${getStatusColor(job.status)}`}>
                           {job.status || 'Active'}
                         </span>
                       </div>
-                      <div className='border-b '></div>
                       
-                      <div className="mt-4">
+                      {/* <div className="mt-4">
                         <div className="flex items-center justify-between text-sm mb-2">
                           <span className="text-gray-600">Progress</span>
                           <span className="font-medium text-gray-900">{progress}%</span>
@@ -198,12 +200,12 @@ const DashboardView = () => {
                             style={{ width: `${progress}%` }}
                           />
                         </div>
-                      </div>
+                      </div> */}
                       
-                      <div className="mt-4 text-sm text-gray-600">
+                      {/* <div className="mt-4 text-sm text-gray-600">
                         <span>Due: {dueDate}</span>
                       </div>
-                       <div className='border-b '></div>
+                       <div className='border-b '></div> */}
                       
                       {job?.tasks && job?.tasks?.length > 0 && (
                         <div className="mt-4 flex -space-x-2">
@@ -218,7 +220,7 @@ const DashboardView = () => {
                         </div>
                       )}
                       
-                      <button className="mt-4 text-blue-600 hover:text-blue-800 text-sm font-medium flex items-center gap-1">
+                      <button className="mt-4 text-blue-600 hover:text-blue-800 text-sm font-medium flex items-center gap-1" onClick={()=> allProjects()} >
                         View projects
                         <ArrowRight size={16} />
                       </button>

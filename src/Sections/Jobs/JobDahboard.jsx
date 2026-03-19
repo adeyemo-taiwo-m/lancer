@@ -175,7 +175,7 @@ export default function JobsDashboard() { // <--- Receive Prop from Parent
       analytics: job?.analytics
     }
     dispatch(getEstimatedDate(projectStat));
-    if(estimatedDate){
+    if(job){
       const startDate  = new Date(job?.init_date);
       const endDate = new Date(estimatedDate);
       const diffInMS = Math.abs((endDate - startDate));
@@ -291,8 +291,8 @@ export default function JobsDashboard() { // <--- Receive Prop from Parent
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mx-6 pb-6">
               {filteredJobs.map((job, index) => (
                 <div key={job.id} className="bg-white rounded-lg shadow-sm hover:shadow-md transition-shadow border border-gray-200 overflow-hidden">
-                  <div className="p-4">
-                    <div className="flex items-start justify-between mb-4">
+                  <div className="pt-[10px] pb-[6px]">
+                    <div className="flex items-start justify-between mb-4 px-4">
                       <div className='flex gap-3 items-center'>
                         <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center flex-shrink-0">
                           <Briefcase className="w-6 h-6 text-blue-600" />
@@ -304,13 +304,13 @@ export default function JobsDashboard() { // <--- Receive Prop from Parent
                       </div>
                       {getStatusBadge(job)}
                     </div>
-                    <p className="text-sm text-gray-600 mb-4 line-clamp-2 leading-relaxed h-10">
+                    <p className="text-sm text-gray-600 mb-4 line-clamp-2 px-4 leading-relaxed h-10">
                       {job.metrics}
                     </p>
 
-                    <div className="border-t border-gray-100 my-4"></div>
+                  <div className="border-t border-gray-100 mt-4 bg-[#F9FAFB]">
 
-                    <div className="flex items-start justify-between mb-4">
+                    <div className="flex items-start justify-between px-4 pt-6 mb-4">
                       <div className="space-y-3">
                         <div className="flex items-center gap-2 text-sm">
                           <DollarSign size={16} className="text-gray-400" />
@@ -342,7 +342,7 @@ export default function JobsDashboard() { // <--- Receive Prop from Parent
                       </div>
                     </div>
 
-                    <div className="mb-6">
+                    <div className="mb-6 px-4">
                       <div className="flex items-center justify-between mb-2">
                         <span className="text-xs font-medium text-gray-600">Progress</span>
                         {/* {console.log(progress)} */}
@@ -356,7 +356,7 @@ export default function JobsDashboard() { // <--- Receive Prop from Parent
                       </div>
                     </div>
 
-                    <div className="flex justify-end">
+                    <div className="flex justify-end px-4">
                       <button
                         // CRITICAL: Calling parent prop
                         onClick={() => handleJob(job.id)}
@@ -365,6 +365,7 @@ export default function JobsDashboard() { // <--- Receive Prop from Parent
                         View Details
                       </button>
                     </div>
+                  </div>
                   </div>
                 </div>
               ))}
