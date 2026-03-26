@@ -23,7 +23,6 @@ const P2PChatComponent = ({
 
   const [messages, setMessages] = useState([]);
   const [newMessage, setNewMessage] = useState('');
-  const [user, setUser] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const [groupChat, setGroupChat] = useState(false);
   const [onlineStatus, setOnlineStatus] = useState(false);
@@ -102,11 +101,6 @@ const P2PChatComponent = ({
           return [...prev, messageData]});
       } else if(incomingGroupMessaage || outgoingGroupmessage) {
         setGroupChat(true);
-        if(incomingGroupMessaage){
-          setUser(getUserFirstName(messageData.sender_name));
-        }else{
-          setUser(messageData.sender_name)
-        }
         setMessages(prev => {
           return [...prev, messageData];
         });
@@ -281,23 +275,26 @@ const P2PChatComponent = ({
         ) : (
           <>
             
-            {messages?.map((message, index) => (
-              
-              <div
+            {messages?.map((message, index) => {
+              let user;
+              if(groupChat) {
+                user = getUserFirstName(message.sender_name)
+              };
+              return <div
                 key={index}
                 className={`flex ${(message.sender_id === ownId) || (message.sender_id === user_id) ? 'justify-end' : 'justify-start'}`}
               >
                 <div className="flex items-end space-x-2 max-w-xs sm:max-w-sm md:max-w-md">
-                  {(message.sender_id !== ownId) && (
+                  {(message.sender_id !== ownId && !groupChat) && (
                     <div className="w-8 h-8 bg-gradient-to-br from-blue-400 to-blue-600 rounded-full flex items-center justify-center flex-shrink-0 mb-1">
                       <User size={16} className="text-white" />
                     </div>
                   )}
-                  {/* {groupChat && (
+                  {groupChat && (
                     <div className="w-8 h-8 bg-gradient-to-br from-blue-400 to-blue-600 rounded-full flex items-center justify-center flex-shrink-0 mb-1">
                       {user}
                     </div>
-                  )} */}
+                  )}
                 <div className="flex flex-col">
                     <div
                       className={`px-4 py-2.5 rounded-2xl ${
@@ -326,7 +323,7 @@ const P2PChatComponent = ({
                   )}
                 </div>
               </div>
-            ))}
+            })}
             
             {/* Typing Indicator */}
             {isTyping && (
