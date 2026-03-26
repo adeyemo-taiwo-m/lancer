@@ -172,7 +172,6 @@ export default function JobsDashboard() { // <--- Receive Prop from Parent
     const projectStat = {
       estimatedDate: job?.init_date,
       projectDuration: job?.duration,
-      analytics: job?.analytics
     }
     dispatch(getEstimatedDate(projectStat));
     if(job){
@@ -345,13 +344,12 @@ export default function JobsDashboard() { // <--- Receive Prop from Parent
                     <div className="mb-6 px-4">
                       <div className="flex items-center justify-between mb-2">
                         <span className="text-xs font-medium text-gray-600">Progress</span>
-                        {/* {console.log(progress)} */}
-                        <span className="text-sm font-semibold text-gray-900">{progress === 0 ? 0 : progress}%</span>
+                        <span className="text-sm font-semibold text-gray-900">{Math.floor(job?.analytics['duration_progress_percent'])}%</span>
                       </div>
                       <div className="w-full bg-gray-200 rounded-full h-2">
                         <div
                           className="bg-blue-600 h-2 rounded-full transition-all duration-300"
-                          style={{ width: `${progress === 0 ? 0 : progress}%` }}
+                          style={{ width: `${Math.floor(job?.analytics['duration_progress_percent'])}%` }}
                         />
                       </div>
                     </div>

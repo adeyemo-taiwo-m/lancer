@@ -212,10 +212,10 @@ const OverviewTab = ({ project, loading}) => {
               {projectStatistics?.completedCount}/{projectStatistics?.totalCount} Done
             </span>
           </div>
-          <p className="text-3xl font-bold text-[#151B25] mb-1">{Math.round(projectStatistics?.progress)}%</p>
+          <p className="text-3xl font-bold text-[#151B25] mb-1">{Math.floor(project?.analytics['duration_progress_percent'])}%</p>
           <p className="text-xs text-gray-500 mb-4">Completion Rate</p>
           <div className="w-full bg-gray-200 rounded-full h-2">
-            <div className="bg-blue-600 h-2 rounded-full transition-all duration-500" style={{ width: `${projectStatistics?.progress}%` }}></div>
+            <div className="bg-blue-600 h-2 rounded-full transition-all duration-500" style={{ width: `${Math.floor(project?.analytics['duration_progress_percent'])}%` }}></div>
           </div>
         </div>
 
