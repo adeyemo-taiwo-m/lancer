@@ -146,29 +146,29 @@ const MessagesComponent = ({job}) => {
           conv.recipientId === String(senderId) && !conv.isMockChannel
         );
 
-        if (!alreadyAccepted) {
-          // New message request from unknown sender
-          const newRequest = {
-            id: `dm-req-${senderId}`,
-            type: 'direct',
-            name: `User ${senderId}`,
-            avatar: `U${senderId.toString().slice(-1)}`,
-            isGroupChat: false,
-            isProjectManager: false,
-            recipientId: String(senderId),
-            recipientName: `User ${senderId}`,
-            isPotentialHire: true,
-            skill: 'New Contact',
-            lastMessage: message_content,
-            timestamp: 'Just now',
-            unreadCount: 1,
-            hasUnreadRequest: true,
-            messages: []
-          };
+        // if (!alreadyAccepted) {
+        //   // New message request from unknown sender
+        //   const newRequest = {
+        //     id: `dm-req-${senderId}`,
+        //     type: 'direct',
+        //     name: `User ${senderId}`,
+        //     avatar: `U${senderId.toString().slice(-1)}`,
+        //     isGroupChat: false,
+        //     isProjectManager: false,
+        //     recipientId: String(senderId),
+        //     recipientName: `User ${senderId}`,
+        //     isPotentialHire: true,
+        //     skill: 'New Contact',
+        //     lastMessage: message_content,
+        //     timestamp: 'Just now',
+        //     unreadCount: 1,
+        //     hasUnreadRequest: true,
+        //     messages: []
+        //   };
 
-          console.warn('✅ New message request created:', newRequest);
-          return [newRequest, ...prevReqs];
-        }
+        //   console.warn('✅ New message request created:', newRequest);
+        //   return [newRequest, ...prevReqs];
+        // }
 
         return prevReqs;
       });
@@ -487,7 +487,7 @@ const MessagesComponent = ({job}) => {
                   </div>
                 }>
                 {selectedConversation.type === 'channel' && <DirectMessageChat
-                  ownId={job?.id}
+                  ownId={selectedConversation.id}
                   recipientId={selectedConversation.id}
                   recipientName={selectedConversation.recipientName}
                   chatType= {selectedConversation.chartType}

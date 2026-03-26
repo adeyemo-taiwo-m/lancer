@@ -1,7 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Send, Users, Phone, Video, MoreVertical, RefreshCw, Paperclip, Hash } from 'lucide-react';
-
-// Import your actual initializeSocket()
 import {initializeSocket} from '../../../Components/socket';
 import useAxiosGetRequest from '../../../hooks/services/useAxiosGetRequest';
 import { useSearchParams } from 'react-router-dom';
@@ -13,11 +11,8 @@ const GroupChat = ({ userId, projectId, clientId, className = '' }) => {
   const [messages, setMessages] = useState([]);
   const [messageInput, setMessageInput] = useState('');
   const [projectData, setProjectData] = useState(null);
-  const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
   const [groupId, setGroupId] = useState('');
-  const [userMap, setUserMap] = useState(new Map());
-  const [senderProfile, setSenderProfile] = useState(null);
   const messagesEndRef = useRef(null);
   const recipientId = projectId && clientId ? `group_chat_${projectId}_${clientId}` : null;
   const [searchParams, setSearchParams] = useSearchParams({
@@ -89,12 +84,13 @@ const GroupChat = ({ userId, projectId, clientId, className = '' }) => {
 
   // Get user info from map
   const getUserInfo = (profile, senderId) => {
- 
+    const username = profile.split(' ');
+    const firstname = username[0].charAt(0);
     // Fallback for unknown users
     return {
       id: senderId,
-      username: `${profile?.firstname} ${profile?.lastname}`,
-      initials: profile?.firstname.charAt(0)
+      username: `${username[0]} ${username[1]}`,
+      initials: firstname
     };
   };
 
@@ -125,7 +121,6 @@ const GroupChat = ({ userId, projectId, clientId, className = '' }) => {
       if(prev?.length > 0) return prev;
       return groupMessgeResponse?.message_history || [] ;
     });
-    setSenderProfile(profileResponse?.profile_data);
     setProjectData(projectResponse?.projects)
 
     projectResponse?.projects?.forEach((p)=>{
@@ -138,8 +133,7 @@ const GroupChat = ({ userId, projectId, clientId, className = '' }) => {
     const socket = initializeSocket();
     const handleNewMessage = (data) => {
       setMessages(prev => {
-        return [...prev, data];
-      });
+        return [...prev, data]});
     };
   
 
@@ -171,7 +165,7 @@ const GroupChat = ({ userId, projectId, clientId, className = '' }) => {
       socket.off('notification', handleNotification);
       socket.off('status_update', handleStatusUpdate);
     };
-  }, [initializeSocket()]);
+  }, [initializeSocket]);
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
@@ -239,7 +233,7 @@ const GroupChat = ({ userId, projectId, clientId, className = '' }) => {
     return grouped;
   };
 
-  if (isLoading && !projectData) {
+  if (!projectData) {
     return (
       <div className={`flex flex-col h-screen bg-white ${className}`}>
         <div className="flex-1 flex items-center justify-center">
@@ -405,7 +399,7 @@ const GroupChat = ({ userId, projectId, clientId, className = '' }) => {
                 {/* Messages for this date */}
                 {groupedMessages[dateKey].map((msg, index) => {
                   const isFromUser = String(msg.sender_id) === String(userId);
-                  const userInfo = getUserInfo(senderProfile, msg.sender_id);
+                  const userInfo = getUserInfo(msg.sender_name, msg.sender_id);
                   const avatarColor = getAvatarColor(msg.sender_id);
                   return (
                     <div key={index} className={`flex ${isFromUser ? 'justify-end' : 'justify-start'} items-start gap-3`}>

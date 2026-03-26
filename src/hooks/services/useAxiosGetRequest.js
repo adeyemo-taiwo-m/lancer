@@ -6,7 +6,7 @@ import useAxiosPrivate from '../../Components/axios/useAxiosPrivate'
 const useAxiosGetRequest = (link) => {
     const request = useAxiosPrivate();
     const [errorMessage, setErrorMessage] = useState({});
-    const [responseData, setResoponseData] = useState();
+    const [responseData, setResponseData] = useState();
     const [isLoading, setIsLoading] = useState(false);
 
     useEffect(()=>{
@@ -19,7 +19,7 @@ const useAxiosGetRequest = (link) => {
         const response  = await request.get(link);
          if(response.status === 200){
             // console.log(response.data)
-             setResoponseData(response?.data);
+             setResponseData(response?.data);
         }
         } catch (error) {
             setErrorMessage(error);

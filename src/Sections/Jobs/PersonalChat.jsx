@@ -1,16 +1,17 @@
 // P2PChatComponent.js - Updated UI to match design
 
 import React, { useState, useEffect, useRef } from 'react';
-import { Send, User, Circle, Phone, Video, MoreVertical, Smile, Paperclip } from 'lucide-react';
+import { Send, User, Phone, Video, MoreVertical, Smile, Paperclip } from 'lucide-react';
 import TextareaAutosize from 'react-textarea-autosize';
-import { initializeSocket,
-  isSocketConnected, 
+import { initializeSocket
 } from '../../Components/socket';
 import { useSearchParams } from 'react-router-dom';
 import useAxiosGetRequest from '../../hooks/services/useAxiosGetRequest';
 import useChatJoined from '../../hooks/useChatJoined';
 import { useDispatch } from 'react-redux';
 import { onMessageSend } from '../../store/slices/messengerSlice';
+import useGetAuth from '../../utils/useGetAuth';
+
 
 const P2PChatComponent = ({ 
   ownId, 
@@ -22,19 +23,23 @@ const P2PChatComponent = ({
 
   const [messages, setMessages] = useState([]);
   const [newMessage, setNewMessage] = useState('');
+  const [user, setUser] = useState('');
   const [isTyping, setIsTyping] = useState(false);
+  const [groupChat, setGroupChat] = useState(false);
   const [onlineStatus, setOnlineStatus] = useState(false);
   const [socketInitialized, setSocketInitialized] = useState();
   const messagesEndRef = useRef(null);
   const typingTimeoutRef = useRef(null);
   const {userJoined} = useChatJoined(ownId);
   const dispatch = useDispatch();
+  const getAuth = useGetAuth();
+  const {user_id} = getAuth();
   const [serchQueryParams, setSearchQueryParama] = useSearchParams({
     chat_type: chatType,
     own_id: ownId,
     recipient_id: recipientId
   });
-  const {responseData, isLoading} = useAxiosGetRequest(`chat?${serchQueryParams.toString()}`);
+  const {responseData, isLoading, errorMessage} = useAxiosGetRequest(`chat?${serchQueryParams.toString()}`);
 
   
   // Helper function to normalize IDs for consistent comparison
@@ -54,9 +59,19 @@ const P2PChatComponent = ({
   useEffect(()=>{
     setMessages(prevM => {
       if(prevM?.length > 0) return prevM;
-      return responseData?.message_history || [];
+      return responseData?.message_history;
    })
+   if(chatType.includes('group')){
+    setGroupChat(true);
+   }
+
   }, [responseData?.message_history])
+
+  const getUserFirstName =(username) =>{
+    const user = username.split(' ');
+    const firstname  = user[0].charAt(0);
+    return firstname;
+  }
 
   // FIXED: No need to join P2P rooms - users are already in their own rooms
   useEffect(() => {
@@ -64,32 +79,40 @@ const P2PChatComponent = ({
    setSocketInitialized(socket);
 
     const handleNewMessage = (messageData) => {
-      
-      const msgSender = normalizeId(messageData.sender || messageData.from || messageData.own_id);
-      const msgRecipient = normalizeId(messageData.recipient || messageData.to || messageData.recipient_id);
+      // const msgSender = normalizeId(messageData.sender || messageData.from || messageData.own_id);
+      const msgSender = normalizeId(messageData.sender_id);
+      const msgRecipient = normalizeId(messageData.recipient_id);
+      // const msgRecipient = normalizeId(messageData.recipient || messageData.to || messageData.recipient_id);
 
       const normalizedOwnId = normalizeId(ownId);
       const normalizedRecipientId = normalizeId(recipientId);
+      const incomingGroupMessaage = (messageData?.sender_id !== user_id) && messageData?.recipient_id === null ;
+      const outgoingGroupmessage = (messageData?.sender_id === user_id) && messageData?.recipient_id === null ;
+      
       const isForThisChat = (
         (msgSender === normalizedRecipientId && msgRecipient === normalizedOwnId) ||
         (msgSender === normalizedOwnId && msgRecipient === normalizedRecipientId)
       );
 
-      console.warn('🎯 Message routing check:', {
-        messageFrom: msgSender,
-        messageTo: msgRecipient,
-        expectedFrom: normalizedRecipientId,
-        expectedTo: normalizedOwnId,
-        isForThisChat
-      });
+ 
       
       if (isForThisChat) {
-        
+        setGroupChat(false);
         setMessages(prev =>{ 
-          console.warn(prev, messageData);
           return [...prev, messageData]});
-      } else {
-        console.log('🚫 Message not for this chat, ignoring');
+      } else if(incomingGroupMessaage || outgoingGroupmessage) {
+        setGroupChat(true);
+        if(incomingGroupMessaage){
+          setUser(getUserFirstName(messageData.sender_name));
+        }else{
+          setUser(messageData.sender_name)
+        }
+        setMessages(prev => {
+          return [...prev, messageData];
+        });
+      }else{
+         console.warn('🚫 Message not for this chat, ignoring');
+         return;
       }
     };
 
@@ -133,7 +156,7 @@ const P2PChatComponent = ({
 
   
     socket.on('new_message', handleNewMessage);
-    socket.on('message', handleNewMessage);
+    // socket.on('message', handleNewMessage);
     socket.on('typing', handleTyping);
     socket.on('stop_typing', handleStopTyping);
     // socket.on('user_online', handleUserOnline);
@@ -143,7 +166,7 @@ const P2PChatComponent = ({
     return () => {
  
       socket.off('new_message', handleNewMessage);
-      socket.off('message', handleNewMessage);
+      // socket.off('message', handleNewMessage);
       socket.off('typing', handleTyping);
       socket.off('stop_typing', handleStopTyping);
       // socket.off('user_online', handleUserOnline);
@@ -162,7 +185,7 @@ const P2PChatComponent = ({
     
     const messageData = {
       message_content: newMessage.trim(),
-      own_id: parseInt(ownId), 
+      own_id: chatType === 'human' ? parseInt(ownId) : user_id, 
       recipient_id: chatType === "human" ? parseInt(recipientId) : recipientId
     };
     dispatch(onMessageSend(messageData))
@@ -242,9 +265,10 @@ const P2PChatComponent = ({
       </div>
 
       {/* Messages Container */}
-      {isLoading && <p className='text-center'>Loading messages...</p> }
+    { errorMessage.message && (<p className="text-red-500 text-center flex-1">{errorMessage?.message}</p>)}
+    {isLoading && <p className='text-center flex-1'>Loading messages...</p> }
      {!isLoading &&  <div className="flex-1 overflow-y-auto p-6 space-y-4 bg-white">
-        {messages.length === 0 ? (
+        {messages?.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full text-gray-500">
             <div className="w-16 h-16 bg-gray-100 rounded-full mb-4 flex items-center justify-center">
               <User size={28} className="text-gray-400" />
@@ -256,17 +280,24 @@ const P2PChatComponent = ({
           </div>
         ) : (
           <>
-            {messages.map((message, index) => (
+            
+            {messages?.map((message, index) => (
+              
               <div
                 key={index}
-                className={`flex ${message.sender_id === ownId ? 'justify-end' : 'justify-start'}`}
+                className={`flex ${(message.sender_id === ownId) || (message.sender_id === user_id) ? 'justify-end' : 'justify-start'}`}
               >
                 <div className="flex items-end space-x-2 max-w-xs sm:max-w-sm md:max-w-md">
-                  {message.sender_id !== ownId && (
+                  {(message.sender_id !== ownId) && (
                     <div className="w-8 h-8 bg-gradient-to-br from-blue-400 to-blue-600 rounded-full flex items-center justify-center flex-shrink-0 mb-1">
                       <User size={16} className="text-white" />
                     </div>
                   )}
+                  {/* {groupChat && (
+                    <div className="w-8 h-8 bg-gradient-to-br from-blue-400 to-blue-600 rounded-full flex items-center justify-center flex-shrink-0 mb-1">
+                      {user}
+                    </div>
+                  )} */}
                 <div className="flex flex-col">
                     <div
                       className={`px-4 py-2.5 rounded-2xl ${
@@ -277,18 +308,18 @@ const P2PChatComponent = ({
                     >
                       <p className="text-sm leading-relaxed">{message.message_content}</p>
                     </div>
-                    <div className={`flex items-center gap-1 mt-1 ${message.sender_id === ownId ? 'justify-end' : 'justify-start'}`}>
+                    <div className={`flex items-center gap-1 mt-1 ${(message.sender_id === ownId ) || (message.sender_id === user_id) ? 'justify-end' : 'justify-start'}`}>
                       <span className="text-xs text-gray-500">
                         {formatTime(message.timestamp)}
                       </span>
-                      {message.sender_id === ownId && (
+                      {(message.sender_id === ownId) || (message.sender_id === user_id) && (
                         <span className="text-xs text-gray-500">
                           {message.pending ? '⏳' : message.failed ? '❌' : message.delivered ? '✓✓' : '✓'}
                         </span>
                       )}
                     </div>
                   </div>
-                  {message.sender_id === ownId && (
+                  {(message.sender_id === ownId )  && (
                     <div className="w-8 h-8 bg-gradient-to-br from-blue-400 to-blue-600 rounded-full flex items-center justify-center flex-shrink-0 mb-1">
                       <User size={16} className="text-white" />
                     </div>
