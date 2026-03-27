@@ -175,7 +175,8 @@ const GroupChat = ({ userId, projectId, clientId, className = '' }) => {
     const message = {
       message_content: messageInput.trim(),
       own_id: userId,
-      recipient_id: recipientId
+      recipient_id: recipientId,
+      type: 'human'
     }
  
 

@@ -3,7 +3,8 @@ import { socket } from "../../Components/socket";
 const initialState = {
     message_content: '',
     own_id: '',
-    recipient_id: ''    //must be of string if it is ai else number human string | number
+    recipient_id: '', //must be of string if it is ai else number human string | number
+    type: 'ai' | 'human'
 }
 
 const messengerSlice = createSlice({
@@ -11,14 +12,24 @@ const messengerSlice = createSlice({
     initialState,
     reducers: {
         onMessageSend: (state, action)=>{
-            const {message_content, own_id, recipient_id} = action.payload;
+            const {message_content, own_id, recipient_id, type} = action.payload;
             state = action.payload;
             state.recipient_id = typeof recipient_id === 'string' ? recipient_id : +recipient_id;
             if(message_content === '' || !own_id || !recipient_id ){
                 return;
             }else{
                 state = action.payload;
-                socket.emit('send_message', state);
+                const {message_content, own_id, recipient_id, type} = state;
+                const message = {
+                    message_content,
+                    own_id,
+                    recipient_id
+                }
+                if(type === 'ai'){
+                    socket.emit('send_agent_message', message);
+                }else{
+                    socket.emit('send_message', message);
+                } 
             }
         }
     }
