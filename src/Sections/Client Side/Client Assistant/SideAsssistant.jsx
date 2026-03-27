@@ -30,6 +30,7 @@ const AISidebarChat = ({
   const [inputValue, setInputValue] = useState('');
   const [messages, setMessages] = useState([]);
   const [isTyping, setIsTyping] = useState(false);
+  const [agentUpdateMessage, setAgentUpdateMessge] = useState([]);
   const [isLoadingAnswer, setIsLoadingAnswer] = useState(false);
   const [attachments, setAttachments] = useState([]);
   const [isLoadingChat, setIsLoadingChat] = useState(true);
@@ -117,10 +118,11 @@ const AISidebarChat = ({
     },
     
     onStatusUpdate: (statusMessage) => {
-      setMessages(prev => {
-        const withCompletedStatus = StatusManager.markLastStatusComplete(prev);
-        return [...withCompletedStatus, statusMessage];
-      });
+      console.warn(statusMessage)
+      // setMessages(prev => {
+      //   const withCompletedStatus = StatusManager.markLastStatusComplete(prev);
+      //   return [...withCompletedStatus, statusMessage];
+      // });
     },
     
     onError: (error) => {
@@ -136,7 +138,7 @@ const AISidebarChat = ({
 
   // DEFINE "READY" STATE
   // The chat is only ready if the socket is connected AND we have joined the room
-  const isChatReady = isSocketConnected && hasJoinedRoom;
+  
 
   const fetchUserProfile = useCallback( () => {
     const firstInitial = responseData?.profile_data?.firstname.charAt(0).toUpperCase();
@@ -148,10 +150,26 @@ const AISidebarChat = ({
   }, [responseData?.profile_data]);
 
   const initializeChat = useCallback( () => {
-    setMessages(prev => {
-      if(prev.length > 0) return prev;
-      return chatQuery?.message_history || [];
-    });
+    let msg = [];
+    let messageContent;
+    chatQuery?.message_history?.forEach((cht) => {
+      if(cht.stream_type.includes('status_update')){
+        setAgentUpdateMessge(prevUpdate => {
+          return [...prevUpdate, cht.message_content];
+        })
+      }else{
+        if(cht.message_content.includes('client_MESSAGE')){
+          messageContent = cht.message_content.split('-> ')[1];
+          cht.message_content = messageContent;
+        }
+        msg.push(cht);
+        setMessages(prev => {
+          if(prev.length > 0) return prev;
+          return msg || [];
+        });
+      }
+    })
+ 
   }, [chatQuery?.message_history]);
 
   // useEffect(() => {
@@ -186,13 +204,16 @@ const AISidebarChat = ({
     }
 
     const handleStatusUpdate = (update)=>{
-      console.log(update);
+      setAgentUpdateMessge(prevUpdate => {
+        return [...prevUpdate, ...update.update];
+      })
     }
     
-    socket.on('new_message', handleNewMessage);
+    socket.on('new_agent_message', handleNewMessage);
     socket.on('status_update', handleStatusUpdate);
     return ()=> {
-      socket.off('new_message', handleNewMessage);
+      socket.off('new_agent_message', handleNewMessage);
+      socket.off('status_update', handleStatusUpdate)
     }
   }, [socket]);
 
@@ -262,17 +283,15 @@ const AISidebarChat = ({
       const message = {
         message_content: userMessage.message_content,
         own_id: userMessage.sender_id,
-        recipient_id: userMessage.recipient_id
+        recipient_id: userMessage.recipient_id,
+        type: 'ai'
       }
-
-      setMessages(prevMessage => {
-        return [...prevMessage, message];
-      });
+      const {message_content, own_id, recipient_id} = message;
+      setMessages(prev => [...prev, {message_content, own_id, recipient_id}]);
       dispatch(onMessageSend(message));
-      // socketSendMessage(inputValue.trim());
     }
     setIsTyping(true);
-    setInputValue('');
+    setInputValue('')
     setAttachments([]);
     setIsLoadingAnswer(true);
     
@@ -359,15 +378,18 @@ const AISidebarChat = ({
                 </div>
                 <p className="text-xs text-gray-400 mt-1">{formatTime(!message?.timestamp ? new Date(): message.timestamp)}</p>
               </div>
-              {/* {message.recipient_id === 'client_assistant' || message.sender_tag === 'sender_a'  && (
-                <div className="w-8 h-8 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full flex items-center justify-center flex-shrink-0">
-                  <span className="text-white font-semibold text-xs">{userAvatar}</span>
-                </div>
-              )} */}
             </div>
           );
         })}
-        
+        {/* {(agentUpdateMessage) && <div>
+                {agentUpdateMessage.map((agn, index)=>{
+                  return <div key={index} className='flex self-start flex-col gap-2 w-[300px]'>
+                    <small>{agn}</small>
+                  </div>
+                })}
+              </div> }
+         */}
+
         {isTyping && (
           <div className="flex gap-3 justify-start">
              <small>Thinking...</small>

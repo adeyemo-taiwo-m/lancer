@@ -180,7 +180,8 @@ const P2PChatComponent = ({
     const messageData = {
       message_content: newMessage.trim(),
       own_id: chatType === 'human' ? parseInt(ownId) : user_id, 
-      recipient_id: chatType === "human" ? parseInt(recipientId) : recipientId
+      recipient_id: chatType === "human" ? parseInt(recipientId) : recipientId,
+      type: 'human'
     };
     dispatch(onMessageSend(messageData))
     setNewMessage('');
