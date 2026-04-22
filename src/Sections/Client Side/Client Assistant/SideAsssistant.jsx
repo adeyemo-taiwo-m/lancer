@@ -4,7 +4,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useDispatch, useSelector } from 'react-redux'; // <--- NEW IMPORT
 import { Send, Paperclip, Loader2, CheckCircle, Bot, X, FileText } from 'lucide-react';
-import  { socket,sendFileToUser, setupFileTransferHandlers, removeFileTransferHandlers } from '../../../Components/socket';
+import  { socket,sendFileToUser, setupFileTransferHandlers, removeFileTransferHandlers, onSendMessage } from '../../../Components/socket';
 import TextareaAutosize from 'react-textarea-autosize';
 import { useChatSocket } from '../../../hooks/useChatSocket';
 import { MessageProcessor } from '../../../utils/chat/messageProcessor';
@@ -30,9 +30,9 @@ const AISidebarChat = ({
   const [inputValue, setInputValue] = useState('');
   const [messages, setMessages] = useState([]);
   const [isTyping, setIsTyping] = useState(false);
-  const [agentUpdateMessage, setAgentUpdateMessge] = useState([]);
   const [isLoadingAnswer, setIsLoadingAnswer] = useState(false);
   const [attachments, setAttachments] = useState([]);
+  const [agentStatusUpdate, setAgentStatusUpdate] = useState({});
   const [isLoadingChat, setIsLoadingChat] = useState(true);
   const [socketError, setSocketError] = useState('');
   const [userName, setSenderName] = useState('You');
@@ -153,11 +153,6 @@ const AISidebarChat = ({
     let msg = [];
     let messageContent;
     chatQuery?.message_history?.forEach((cht) => {
-      if(cht.stream_type.includes('status_update')){
-        setAgentUpdateMessge(prevUpdate => {
-          return [...prevUpdate, cht.message_content];
-        })
-      }else{
         if(cht.message_content.includes('client_MESSAGE')){
           messageContent = cht.message_content.split('-> ')[1];
           cht.message_content = messageContent;
@@ -168,8 +163,7 @@ const AISidebarChat = ({
           return msg || [];
         });
       }
-    })
- 
+    )
   }, [chatQuery?.message_history]);
 
   // useEffect(() => {
@@ -203,9 +197,11 @@ const AISidebarChat = ({
       });
     }
 
-    const handleStatusUpdate = (update)=>{
-      setAgentUpdateMessge(prevUpdate => {
-        return [...prevUpdate, ...update.update];
+    const handleStatusUpdate = (incoming)=>{
+      const {update} = incoming;
+      //update the update key in the status update to display the stuat update message 
+      setAgentStatusUpdate(prevUpdate => {
+        return {...prevUpdate, update: update}
       })
     }
     
@@ -288,7 +284,7 @@ const AISidebarChat = ({
       }
       const {message_content, own_id, recipient_id} = message;
       setMessages(prev => [...prev, {message_content, own_id, recipient_id}]);
-      dispatch(onMessageSend(message));
+      dispatch(onMessageSend(message))
     }
     setIsTyping(true);
     setInputValue('')
@@ -356,6 +352,8 @@ const AISidebarChat = ({
       {/* Messages Area */}
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
         {messages?.map((message, index) => {
+          //if status update skip it from processing as a normal message 
+          if(message.stream_type === 'status_update') return null;
           const isFromCurrentUser = message.sender_tag === 'sender_a' || message.own_id;
           return (
             <div key={index} className={`flex gap-3 ${message.recipient_id === 'client_assistant' || message.sender_tag !== 'sender_b' ? 'justify-end' : 'justify-start'}`}>
@@ -363,6 +361,7 @@ const AISidebarChat = ({
                 <div className="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center flex-shrink-0">
                   <Bot size={16} className="text-white" />
                 </div>
+                
               )}
               <div className={`flex flex-col ${message.recipient_id === 'client_assistant'|| message.sender_tag !== 'sender_b' ? 'items-end' : 'items-start'} max-w-[80%]`}>
                 <div className={`px-3 py-2 text-sm rounded-xl shadow-sm ${message.recipient_id === 'client_assistant'|| message.sender_tag !== 'sender_b'? 'bg-blue-600 text-white rounded-tr-none' : 'bg-gray-100 text-gray-800 rounded-tl-none'}`}>
@@ -374,21 +373,29 @@ const AISidebarChat = ({
                     </a>
                   ) : (
                     <p className="whitespace-pre-wrap leading-relaxed">{message.message_content}</p>
-                  )}
+                  ) }
                 </div>
+                {(message.sender_tag === 'sender_b' &&
+                  messages[index + 1]?.stream_type === 'status_update')  && (
+                    <div className="mt-1">
+                      <div className="bg-yellow-100 text-yellow-800 text-xs px-3 py-1 rounded-lg shadow-sm inline-block">
+                        { messages[index + 1].message_content }
+                      </div>
+                    </div>
+                )}
+                {(agentStatusUpdate?.update  && message.sender_tag === 'sender_b' ) && (
+                    <div className="mt-1">
+                      <div className="bg-yellow-100 text-yellow-800 text-xs px-3 py-1 rounded-lg shadow-sm inline-block">
+                        { agentStatusUpdate.update }
+                      </div>
+                    </div>
+                )}
                 <p className="text-xs text-gray-400 mt-1">{formatTime(!message?.timestamp ? new Date(): message.timestamp)}</p>
               </div>
             </div>
           );
         })}
-        {/* {(agentUpdateMessage) && <div>
-                {agentUpdateMessage.map((agn, index)=>{
-                  return <div key={index} className='flex self-start flex-col gap-2 w-[300px]'>
-                    <small>{agn}</small>
-                  </div>
-                })}
-              </div> }
-         */}
+
 
         {isTyping && (
           <div className="flex gap-3 justify-start">
