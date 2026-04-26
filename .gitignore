@@ -24,3 +24,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+
+# For testing the rest apis
+*.http
+*.rest
