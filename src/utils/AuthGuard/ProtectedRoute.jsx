@@ -1,10 +1,9 @@
 
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import useGetAuth from '../useGetAuth';
-
+const getAuth = useGetAuth();
 const ProtectedRoute = () => {
     const location = useLocation();
-    const getAuth = useGetAuth();
   return getAuth()?.access_jwt ? (
     <Outlet/>
   ) : (
