@@ -1,8 +1,55 @@
 import React, { useState, useEffect } from 'react';
-import { Calendar, Clock, User, ArrowRight, MessageSquare, CheckCircle } from 'lucide-react';
+import { Calendar, Clock, User, ArrowRight, MessageSquare, CheckCircle, Dot, Circle, Calendar1, CalendarClock } from 'lucide-react';
 import useAxiosGetRequest from '../../../hooks/services/useAxiosGetRequest';
 import useProfile from '../../../hooks/useProfile';
 import { useNavigate } from 'react-router-dom';
+import { HiListBullet } from 'react-icons/hi2';
+import { GiBullets } from 'react-icons/gi';
+
+
+const ActivityCard = ({ }) => {
+  return <div className="activity-card p-4 border gap-4 border-[#E5E7EB] my-4 flex items-center bg-white rounded-lg">
+    <span className="bullet">
+      <Circle fill='#000' size={12} />
+    </span>
+    <div className="info">
+      <h1 className="activity-text font-semibold  text-[14px]">New Message from Sarah. G</h1>
+      <p className="activity-time font-light text-[12px] text-gray-500">10 minutes ago</p>
+    </div>
+  </div>
+}
+
+
+const ProjectCard = ({ name, owner, status }) => {
+  const statusMap = {
+    "complete": "#22C55E",    // Green
+    "in progress": "#2255D7", // Blue
+    "to-do": "#F59E0B",      // Amber
+    "active": "#8B5CF6",     // Purple 
+  };
+
+
+  const badgeColor = statusMap[status?.toLowerCase()] || "#6B7280"; // Gray fallback
+
+  return (
+    <div className="main-content p-4 border border-[#E5E7EB] my-4 flex justify-between items-center bg-white rounded-lg">
+      <div className="info flex-1">
+        <h1 className="project-name font-bold text-[1rem] text-slate-800">{name}</h1>
+        <h1 className="project-owner font-light text-[.8rem] text-gray-500">{owner}</h1>
+      </div>
+
+      <div
+        className="status text-center flex items-center py-[5px] px-[16px] rounded-[100px] transition-colors duration-200"
+        style={{ backgroundColor: badgeColor }}
+      >
+        <span className="text-[10px] text-white font-semibold uppercase tracking-wider">
+          {status}
+        </span>
+      </div>
+    </div>
+  );
+};
+
 
 const DashboardView = () => {
   const [jobs, setJobs] = useState([]);
@@ -10,19 +57,19 @@ const DashboardView = () => {
   const [activities, setActivities] = useState([]);
   const [error, setError] = useState(null);
   const navigate = useNavigate();
- 
-  const {responseData : jobResponse, isLoading} = useAxiosGetRequest('jobs');
-  const {profileData} = useProfile();
+
+  const { responseData: jobResponse, isLoading } = useAxiosGetRequest('jobs');
+  const { profileData } = useProfile();
 
   useEffect(() => {
     setJobs(jobResponse?.jobs);
-      const allTasks = jobResponse?.jobs?.flatMap(job => 
-        (job.tasks || []).map(task => ({
-            ...task,
-            jobTitle: job.job_title,
-            jobId: job.id
-        }))
-      );
+    const allTasks = jobResponse?.jobs?.flatMap(job =>
+      (job.tasks || []).map(task => ({
+        ...task,
+        jobTitle: job.job_title,
+        jobId: job.id
+      }))
+    );
     const recentActivities = allTasks;
     setActivities(recentActivities);
     setTasks(allTasks);
@@ -38,6 +85,34 @@ const DashboardView = () => {
     };
     return statusMap[status?.toLowerCase()] || 'bg-gray-100 text-gray-800';
   };
+
+
+  const sampleProjects = [
+    {
+      id: 1,
+      name: "Q3 Brand Refresh",
+      owner: "Alex Rivera",
+      status: "complete"
+    },
+    {
+      id: 2,
+      name: "Mobile App Beta Test",
+      owner: "Sarah Chen",
+      status: "in progress"
+    },
+    {
+      id: 3,
+      name: "API Documentation Review",
+      owner: "Jordan Smyth",
+      status: "to-do"
+    },
+    {
+      id: 4,
+      name: "E-commerce Opertions ",
+      owner: "Fashion Boutiques inc.",
+      status: "complete"
+    },
+  ];
 
   const formatDate = (dateString) => {
     if (!dateString) return 'N/A';
@@ -81,7 +156,7 @@ const DashboardView = () => {
     });
   };
 
-  const allProjects = ()=> {
+  const allProjects = () => {
     navigate('jobs')
   }
 
@@ -162,10 +237,49 @@ const DashboardView = () => {
           </div>
         </div>
 
+
+
+
         {/* Bottom Grid: Project & Recent Activity */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-4 lg:gap-6">
           {/* Project Card */}
-          <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+
+          <div id="projectsCard" className='shadow border-[#E5E7EB] rounded-[10px]  p-4 col-span-2'>
+            <div className="header flex justify-between items-center border-b border-[#E5E7EB] p-[16px]">
+              <h1 className="font-semibold  text-[22px] ">
+                Projects
+              </h1>
+              <span className="text-gray-500">
+                <CalendarClock />
+              </span>
+            </div>
+            <div className="main-content">
+              {
+                sampleProjects.map((project) => (
+                  <ProjectCard name={project.name} owner={project.owner} status={project.status} key={project.id} />
+                ))
+              }
+            </div>
+          </div>
+
+          {/* Recent Activity Card */}
+          <div id="activitiesCard" className='shadow border-[#E5E7EB] rounded-[10px]  p-4 col-span- md:col-span-2 lg:col-span-1'>
+            <div className="header flex justify-between items-center border-b border-[#E5E7EB] p-[16px]">
+              <h1 className="font-semibold  text-[22px] ">
+                Recent Activity
+              </h1>
+            </div>
+            <div className="main-content">
+              <ActivityCard />
+              <ActivityCard />
+              <ActivityCard />
+            </div>
+          </div>
+        </div>
+
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
             <div className="flex items-center justify-between mb-6">
               <h2 className="text-lg font-semibold text-gray-900">Project</h2>
               <Calendar className="text-gray-400" size={20} />
@@ -189,7 +303,7 @@ const DashboardView = () => {
                         </span>
                       </div>
                       
-                      {/* <div className="mt-4">
+                      <div className="mt-4">
                         <div className="flex items-center justify-between text-sm mb-2">
                           <span className="text-gray-600">Progress</span>
                           <span className="font-medium text-gray-900">{progress}%</span>
@@ -200,12 +314,12 @@ const DashboardView = () => {
                             style={{ width: `${progress}%` }}
                           />
                         </div>
-                      </div> */}
+                      </div>
                       
-                      {/* <div className="mt-4 text-sm text-gray-600">
+                      <div className="mt-4 text-sm text-gray-600">
                         <span>Due: {dueDate}</span>
                       </div>
-                       <div className='border-b '></div> */}
+                       <div className='border-b '></div>
                       
                       {job?.tasks && job?.tasks?.length > 0 && (
                         <div className="mt-4 flex -space-x-2">
@@ -231,10 +345,9 @@ const DashboardView = () => {
             ) : (
               <p className="text-gray-500 text-center py-8">No projects found.</p>
             )}
-          </div>
+          </div> */}
 
-          {/* Recent Activity Card */}
-          <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+          {/* <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
             <h2 className="text-lg font-semibold text-gray-900 mb-6">Recent Activity</h2>
              <div className='border-b '></div>
             
@@ -260,7 +373,7 @@ const DashboardView = () => {
             ) : (
               <p className="text-gray-500 text-center py-8">No recent activity.</p>
             )}
-          </div>
+          </div> */}
         </div>
       </div>
     </div>
