@@ -242,7 +242,6 @@ const DashboardView = () => {
 
         {/* Bottom Grid: Project & Recent Activity */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-4 lg:gap-6">
-          {/* Project Card */}
 
           <div id="projectsCard" className='shadow border-[#E5E7EB] rounded-[10px]  p-4 col-span-2'>
             <div className="header flex justify-between items-center border-b border-[#E5E7EB] p-[16px]">
@@ -262,7 +261,6 @@ const DashboardView = () => {
             </div>
           </div>
 
-          {/* Recent Activity Card */}
           <div id="activitiesCard" className='shadow border-[#E5E7EB] rounded-[10px]  p-4 col-span- md:col-span-2 lg:col-span-1'>
             <div className="header flex justify-between items-center border-b border-[#E5E7EB] p-[16px]">
               <h1 className="font-semibold  text-[22px] ">
@@ -275,105 +273,6 @@ const DashboardView = () => {
               <ActivityCard />
             </div>
           </div>
-        </div>
-
-
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-lg font-semibold text-gray-900">Project</h2>
-              <Calendar className="text-gray-400" size={20} />
-            </div>
-            
-            {jobs?.length > 0 ? (
-              <div className="space-y-4">
-                {jobs.slice(0, 1).map((job) => {
-                  const progress = calculateProgress(job);
-                  const dueDate = calculateDueDate(job.init_date, job.duration);
-                  
-                  return (
-                    <div key={job.id}>
-                      <div className="flex items-start justify-between mb-2">
-                        <div>
-                          <h3 className="text-base font-semibold text-gray-900">{job.job_title}</h3>
-                          <p className="text-sm text-gray-600 mt-1">{job.metrics}</p>
-                        </div>
-                        <span className={`inline-flex px-3 py-1 text-xs font-medium rounded-full ${getStatusColor(job.status)}`}>
-                          {job.status || 'Active'}
-                        </span>
-                      </div>
-                      
-                      <div className="mt-4">
-                        <div className="flex items-center justify-between text-sm mb-2">
-                          <span className="text-gray-600">Progress</span>
-                          <span className="font-medium text-gray-900">{progress}%</span>
-                        </div>
-                        <div className="w-full bg-gray-200 rounded-full h-2">
-                          <div 
-                            className="bg-blue-600 h-2 rounded-full transition-all duration-300"
-                            style={{ width: `${progress}%` }}
-                          />
-                        </div>
-                      </div>
-                      
-                      <div className="mt-4 text-sm text-gray-600">
-                        <span>Due: {dueDate}</span>
-                      </div>
-                       <div className='border-b '></div>
-                      
-                      {job?.tasks && job?.tasks?.length > 0 && (
-                        <div className="mt-4 flex -space-x-2">
-                          {job.tasks.slice(0, 3).map((task, idx) => (
-                            <div 
-                              key={idx}
-                              className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-400 to-purple-500 border-2 border-white flex items-center justify-center text-white text-xs font-medium"
-                            >
-                              {(task?.assignee || 'U').charAt(0).toUpperCase()}
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                      
-                      <button className="mt-4 text-blue-600 hover:text-blue-800 text-sm font-medium flex items-center gap-1" onClick={()=> allProjects()} >
-                        View projects
-                        <ArrowRight size={16} />
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <p className="text-gray-500 text-center py-8">No projects found.</p>
-            )}
-          </div> */}
-
-          {/* <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-            <h2 className="text-lg font-semibold text-gray-900 mb-6">Recent Activity</h2>
-             <div className='border-b '></div>
-            
-            {activities?.length > 0 ? (
-              <div className="space-y-4">
-                {activities?.map((activity) => (
-                  <div key={activity.id} className="flex items-start gap-3">
-                    <div className={`w-2 h-2 rounded-full mt-2 ${
-                      activity.type === 'completion' ? 'bg-green-500' : 'bg-blue-500'
-                    }`} />
-                    <div className="flex-1">
-                      <p className="text-sm text-gray-900">{activity?.message}</p>
-                      <p className="text-xs text-gray-500 mt-1">{getTimeAgo(activity?.time)}</p>
-                    </div>
-                  </div>
-                ))}
-                
-                <button className="mt-4 text-blue-600 hover:text-blue-800 text-sm font-medium flex items-center gap-1">
-                  View all activity
-                  <ArrowRight size={16} />
-                </button>
-              </div>
-            ) : (
-              <p className="text-gray-500 text-center py-8">No recent activity.</p>
-            )}
-          </div> */}
         </div>
       </div>
     </div>
