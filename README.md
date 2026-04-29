@@ -1,93 +1,488 @@
-# Lancer_frontend
+# Lancer Frontend
+
+The Lancer frontend is a `React` + `Vite` application that powers the public marketing site, authentication flows, client dashboards, freelancer dashboards, project and job workspaces, and realtime chat interfaces for human and AI-assisted interactions.
 
 
+## Tech Stack
 
-## Getting started
+The frontend currently uses:
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+- `react` and `react-dom` for UI rendering
+- `vite` for local development and production builds
+- `react-router-dom` for routing and nested layouts
+- `@reduxjs/toolkit` and `react-redux` for shared state
+- `axios` for HTTP requests
+- `socket.io-client` for realtime chat and event delivery
+- `tailwindcss` and `@tailwindcss/vite` for styling
+- `lucide-react` and `react-icons` for icons
+- `framer-motion` for animation
+- `recharts` for charts and analytics visualizations
+- `react-helmet-async` for document metadata
+- `react-textarea-autosize` for chat input ergonomics
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+Project-level configuration lives in:
 
-## Add your files
+- `package.json`
+- `vite.config.js`
+- `eslint.config.js`
 
-* [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+## Scripts
 
+Common scripts:
+
+```bash
+npm install
+npm run dev
+npm run build
+npm run preview
+npm run lint
 ```
-cd existing_repo
-git remote add origin https://gitlab.com/ursa-tech-base/lancer_frontend.git
-git branch -M main
-git push -uf origin main
+
+What they do:
+
+- `npm run dev` starts the Vite development server
+- `npm run build` creates a production build in `dist/`
+- `npm run preview` serves the production build locally
+- `npm run lint` runs ESLint
+
+## Application Entry Points
+
+The application starts from:
+
+- `src/main.jsx`
+- `src/App.jsx`
+
+### `src/main.jsx`
+
+This file:
+
+- creates the React root
+- imports global styles
+- wraps the app in the Redux `Provider`
+
+### `src/App.jsx`
+
+This file defines the route tree and top-level providers:
+
+- `HelmetProvider`
+- `BrowserRouter`
+- `Suspense` for lazy-loaded screens
+- `ProtectedRoute` for authenticated sections
+
+## Source Structure
+
+The `src/` directory is organized mostly by responsibility and feature surface.
+
+```text
+src/
+  Components/
+  Pages/
+  Sections/
+  hooks/
+  store/
+  utils/
+  assets/
+  index.css
+  App.jsx
+  main.jsx
 ```
 
-## Integrate with your tools
+### `src/Components`
 
-* [Set up project integrations](https://gitlab.com/ursa-tech-base/lancer_frontend/-/settings/integrations)
+Shared UI and shared infrastructure-style code live here.
 
-## Collaborate with your team
+Examples:
 
-* [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+- `Components/New users/Signup.jsx`
+- `Components/Platform Users/signin.jsx`
+- `Components/Platform Users/Logout.jsx`
+- `Components/axios/axios.js`
+- `Components/axios/useAxiosPrivate.js`
+- `Components/axios/useRefreshToken.js`
+- `Components/socket.js`
+- `Components/Navbar/Navbar.jsx`
+- `Components/Footer/Footer.jsx`
 
-## Test and Deploy
+This folder contains both reusable UI and some application plumbing such as Axios and Socket.IO setup.
 
-Use the built-in continuous integration in GitLab.
+### `src/Pages`
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+This folder contains route-level screens and dashboard shells.
 
-***
+Examples:
 
-# Editing this README
+- `Pages/Setup/Setup.jsx`
+- `Pages/Interview/Interview.jsx`
+- `Pages/TaskPage/Taskpage.jsx`
+- `Pages/DashboardClient/DashboardCL.jsx`
+- `Pages/DashboardClient/DashboardMain.jsx`
+- `Pages/DashboardClient/ProjectReport.jsx`
+- `Pages/DashboardLancer/DashboardFr.jsx`
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+In practice, these files either represent full routes or act as layout containers that render nested routes with `<Outlet />`.
 
-## Suggestions for a good README
+### `src/Sections`
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+This is where most feature implementation lives. It is grouped primarily by role or workspace.
 
-## Name
-Choose a self-explaining name for your project.
+Top-level groupings include:
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+- `Sections/Client Side/`
+- `Sections/Freelancer Side/`
+- `Sections/Jobs/`
+- `Sections/ChatSpace/`
+- `Sections/Profile Settings/`
+- `Sections/Gethelp/`
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+Examples:
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+- `Sections/Client Side/Projects/`
+- `Sections/Client Side/Client Assistant/`
+- `Sections/Freelancer Side/DashboardView/`
+- `Sections/Freelancer Side/Interview/`
+- `Sections/Jobs/`
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+If a change is specific to a user role or a workspace surface, it will usually be implemented here.
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+### `src/hooks`
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+Reusable hooks for data loading and realtime setup live here.
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+Key files:
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+- `hooks/useProject.js`
+- `hooks/useJobs.js`
+- `hooks/useProfile.js`
+- `hooks/useChatSocket.js`
+- `hooks/useChatJoined.js`
+- `hooks/services/useAxiosGetRequest.js`
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+These hooks are commonly used to keep page and section components thinner by moving request and socket logic out of the UI.
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+### `src/store`
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+Redux store setup, slices, and middleware live here.
 
-## License
-For open source projects, say how it is licensed.
+Key files:
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+- `store/index.js`
+- `store/slices/userSlice.js`
+- `store/slices/socketSlice.js`
+- `store/slices/messengerSlice.js`
+- `store/slices/dateformatterSlice.js`
+- `store/middleware/socketMiddleware.js`
+
+### `src/utils`
+
+Utility logic that does not fit cleanly into UI, hooks, or store lives here.
+
+Examples:
+
+- `utils/AuthGuard/ProtectedRoute.jsx`
+- `utils/useAuth.js`
+- `utils/useGetAuth.js`
+- `utils/chat/chatConstant.js`
+- `utils/chat/messageProcessor.js`
+- `utils/chat/socketMessenger.js`
+- `utils/componentUtility.js`
+
+### `src/assets`
+
+Static assets such as images, logos, SVGs, and illustration files live here.
+
+## Routing Overview
+
+Routing is defined in `src/App.jsx`.
+
+### Public Routes
+
+These routes do not require authentication:
+
+- `/`
+- `/signup`
+- `/login`
+
+### Protected Routes
+
+Authenticated sections are wrapped in `ProtectedRoute`.
+
+Protected examples include:
+
+- `/profile_setup`
+- `/interview`
+- `/task`
+- `/client-dashboard`
+- `/client-dashboard/projects`
+- `/client-dashboard/settings`
+- `/freelancer-dashboard`
+- `/freelancer-dashboard/jobs`
+- `/client-assistant`
+- `/assistant-modal`
+- `/job-interview`
+
+### Nested Layout Pattern
+
+The dashboards use nested routes. Layout files render shared navigation and a nested `<Outlet />` for child content.
+
+Important layout files:
+
+- `Pages/DashboardClient/DashboardCL.jsx`
+- `Pages/DashboardLancer/DashboardFr.jsx`
+- `Sections/Client Side/Projects/ProjectIndex.jsx`
+
+## Authentication Model
+
+Authentication currently relies heavily on `localStorage`.
+
+Important pieces:
+
+- `utils/useAuth.js` stores auth data in `AUTHDATA`
+- `utils/useGetAuth.js` reads auth data back out of `AUTHDATA`
+- `utils/AuthGuard/ProtectedRoute.jsx` checks for `access_jwt`
+- `Components/Platform Users/signin.jsx` handles login and redirects by role
+
+This means route access and authenticated request behavior depend on auth data being present in browser storage.
+
+## API Layer
+
+The HTTP layer is built on Axios.
+
+Core files:
+
+- `Components/axios/axios.js`
+- `Components/axios/useAxiosPrivate.js`
+- `Components/axios/useRefreshToken.js`
+- `hooks/services/useAxiosGetRequest.js`
+
+### Axios Instances
+
+`Components/axios/axios.js` defines:
+
+- `axiosInstance` for general/public use
+- `axiosPrivateInstance` for authenticated requests
+
+### Authenticated Requests
+
+`useAxiosPrivate.js` adds request and response interceptors so authenticated routes can attach authorization headers and retry refresh logic when needed.
+
+### Shared GET Hook
+
+`hooks/services/useAxiosGetRequest.js` is a convenience hook used across many dashboards and sections to fetch backend data with the authenticated Axios client.
+
+## State Management
+
+Redux is configured in `store/index.js`.
+
+The store currently registers these slices:
+
+- `user`
+- `socket`
+- `messenger`
+- `formatter`
+
+### `userSlice`
+
+File: `store/slices/userSlice.js`
+
+Responsibilities:
+
+- stores `userData`
+- stores normalized auth state
+- tracks `user_id`
+- stores access and refresh tokens
+- exposes actions such as `setAuthData` and `clearAuthData`
+
+### `socketSlice`
+
+File: `store/slices/socketSlice.js`
+
+Responsibilities:
+
+- tracks whether the socket is connected
+- tracks whether a connection is in progress
+- tracks whether the room has been joined
+- stores socket ID and connection errors
+
+### `messengerSlice`
+
+File: `store/slices/messengerSlice.js`
+
+Responsibilities:
+
+- stores message send payload state
+- emits either `send_message` or `send_agent_message` depending on message type
+
+### `dateformatterSlice`
+
+File: `store/slices/dateformatterSlice.js`
+
+Responsibilities:
+
+- derives estimated dates
+- derives progress values
+- exposes project/job summary values used in dashboard cards and analytics views
+
+## Realtime And Chat Architecture
+
+Realtime communication is handled through `socket.io-client`.
+
+Core files:
+
+- `Components/socket.js`
+- `hooks/useChatJoined.js`
+- `hooks/useChatSocket.js`
+- `utils/chat/chatConstant.js`
+- `utils/chat/messageProcessor.js`
+- `utils/chat/socketMessenger.js`
+
+### Socket Bootstrap
+
+`Components/socket.js` contains low-level socket initialization and connection lifecycle handling.
+
+### Room Join Flow
+
+`hooks/useChatJoined.js` is responsible for joining the logged-in user into their socket room after connection.
+
+### Chat Binding
+
+`hooks/useChatSocket.js` connects a socket instance to a specific chat UI and wires up:
+
+- `connect`
+- `disconnect`
+- `connect_error`
+- `new_message`
+- `status_update`
+- `control_instruction`
+
+### Message Normalization
+
+The codebase uses helper classes to normalize chat history and live socket events into consistent UI message objects:
+
+- `utils/chat/messageProcessor.js`
+- `utils/chat/socketMessenger.js`
+
+These helpers handle concerns like:
+
+- message type detection
+- sender labeling
+- deduplication
+- file message formatting
+- status message formatting
+
+## Styling Approach
+
+Global styling begins in `src/index.css`.
+
+The project uses:
+
+- Tailwind CSS utility classes directly in components
+- CSS variables in `:root` for colors and fonts
+- a few custom utility classes under `@layer utilities`
+
+This means styling is mostly co-located with JSX, while design tokens are centralized in the global stylesheet.
+
+## Main Functional Areas
+
+### Public Marketing And Entry Flow
+
+The marketing and entry experience is mostly under `Components/` and includes:
+
+- landing page UI
+- navigation
+- hero and supporting sections
+- signup and login
+
+Representative files:
+
+- `Components/Landing Page/home.jsx`
+- `Components/Hero/Hero.jsx`
+- `Components/Navbar/Navbar.jsx`
+- `Components/Footer/Footer.jsx`
+
+### Client Experience
+
+Client-facing product areas are primarily under:
+
+- `Pages/DashboardClient/`
+- `Sections/Client Side/`
+
+This includes:
+
+- dashboard shell
+- projects
+- analytics
+- team management
+- task management
+- documents
+- personal and group messaging
+- client assistants
+- settings
+
+### Freelancer Experience
+
+Freelancer-facing product areas are primarily under:
+
+- `Pages/DashboardLancer/`
+- `Sections/Freelancer Side/`
+- `Sections/Jobs/`
+
+This includes:
+
+- freelancer dashboard shell
+- job workspace views
+- interview flows
+- tools and assistants
+- messaging
+- dashboard task views
+
+## Suggested Reading Order
+
+A good onboarding path through the codebase is:
+
+1. `src/main.jsx`
+2. `src/App.jsx`
+3. `src/store/index.js`
+4. `src/Components/axios/axios.js`
+5. `src/Components/axios/useAxiosPrivate.js`
+6. `src/utils/AuthGuard/ProtectedRoute.jsx`
+7. One dashboard shell:
+   `Pages/DashboardClient/DashboardCL.jsx` or `Pages/DashboardLancer/DashboardFr.jsx`
+8. One feature-heavy workspace:
+   `Sections/Client Side/Projects/Projects.jsx` or `Sections/Jobs/FullJobsDashboard.jsx`
+9. The realtime layer:
+   `Components/socket.js`, `hooks/useChatSocket.js`, and `utils/chat/socketMessenger.js`
+
+## Current Architectural Notes
+
+There are a few patterns worth knowing early:
+
+- The codebase is organized well enough to navigate, but naming is not fully standardized yet.
+- Some route-level views live in `Pages/`, while much of the real feature logic lives in `Sections/`.
+- Authentication behavior is split between Redux state and `localStorage`, but the practical source of truth for route protection is `localStorage`.
+- The socket middleware file exists, but the middleware is currently commented out in the store setup.
+- Chat functionality has both newer abstractions and older code paths, so changes in this area should be traced carefully from the specific UI surface being edited.
+
+## Where To Start When Making Changes
+
+A practical way to trace a feature is:
+
+1. Start in `src/App.jsx` and identify the owning route.
+2. Find the page or layout shell that renders that route.
+3. Move into the feature implementation under `Sections/`.
+4. Check whether data comes from a custom hook, Redux slice, or browser storage.
+5. If chat is involved, trace the socket path through `Components/socket.js`, `hooks/useChatSocket.js`, and the `utils/chat/` helpers.
+
+## Summary
+
+The frontend is structured around role-based user experiences, with shared systems for routing, auth, state, requests, and realtime messaging.
+
+The most useful mental model is:
+
+- `Pages` define route-level containers
+- `Sections` implement most feature behavior
+- `hooks` encapsulate repeated request and socket setup logic
+- `store` manages shared state
+- `Components` contains shared UI plus some infrastructure code
+- `utils` contains low-level app helpers, especially around auth and chat
+
+Starting from that model makes the codebase much easier to navigate and extend.
