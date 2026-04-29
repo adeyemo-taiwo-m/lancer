@@ -71,6 +71,7 @@ export const ASSISTANT_NAMES = {
 };
 
 export const ASSISTANT_ID = ASSISTANT_IDS.CLIENT_ASSISTANT;
+export const PROJECTMANAGER_ID = ASSISTANT_IDS.PROJECT_MANAGER;
 
 /**
  * Get assistant name for chat type

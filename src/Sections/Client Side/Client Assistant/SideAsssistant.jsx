@@ -9,7 +9,7 @@ import TextareaAutosize from 'react-textarea-autosize';
 import { useChatSocket } from '../../../hooks/useChatSocket';
 import { MessageProcessor } from '../../../utils/chat/messageProcessor';
 import { StatusManager } from '../../../utils/chat/statusManager';
-import { ASSISTANT_ID } from '../../../utils/chat/chatConstant';
+import { ASSISTANT_ID, PROJECTMANAGER_ID } from '../../../utils/chat/chatConstant';
 import useGetAuth from '../../../utils/useGetAuth';
 import useAxiosGetRequest from '../../../hooks/services/useAxiosGetRequest';
 import { useSearchParams } from 'react-router-dom';
@@ -17,8 +17,7 @@ import useChatJoined from '../../../hooks/useChatJoined';
 import { onMessageSend } from '../../../store/slices/messengerSlice';
 
 const AISidebarChat = ({
-  assistantName = 'Client Assistant',
-  onActionClick,
+  assistantName ,
   onClose,
   className = ''
 }) => {
@@ -33,10 +32,11 @@ const AISidebarChat = ({
   const [isLoadingAnswer, setIsLoadingAnswer] = useState(false);
   const [attachments, setAttachments] = useState([]);
   const [agentStatusUpdate, setAgentStatusUpdate] = useState({});
-  const [isLoadingChat, setIsLoadingChat] = useState(true);
-  const [socketError, setSocketError] = useState('');
+  // const [isLoadingChat, setIsLoadingChat] = useState(true);
+  // const [socketError, setSocketError] = useState('');
   const [userName, setSenderName] = useState('You');
   const [userAvatar, setUserAvatar] = useState('U');
+
   const [uploadingFiles, setUploadingFiles] = useState(false);
 
 
@@ -52,9 +52,12 @@ const AISidebarChat = ({
   
  
   const [searchParams, setSearchParams] = useSearchParams({
-      chat_type: 'client_assistant',
+      // chat_type: 'client_assistant',
+      chat_type: `${assistantName?.agentName === 'Client Assistant'
+         ? ASSISTANT_ID : PROJECTMANAGER_ID}`,
       own_id: user_id,
-      recipient_id: ASSISTANT_ID
+      recipient_id: `${assistantName?.agentName === 'Client Assistant'
+        ? ASSISTANT_ID : assistantName?.agentType}`
   });
   const queryParams = searchParams.toString();
   const {responseData: chatQuery, isLoading: chatLoading} = useAxiosGetRequest(`chat?${queryParams}`);
@@ -66,6 +69,8 @@ const AISidebarChat = ({
       messageProcessorRef.current = new MessageProcessor(user_id, assistantName, userName);
     }
   }, [assistantName, userName, user_id]);
+
+ 
 
 
   // Handle file received callback
@@ -331,6 +336,16 @@ const AISidebarChat = ({
     );
   }
 
+  if( !agentStatusUpdate?.update && messages.length === 0){
+    return (<div className={`flex flex-col h-full bg-white ${className} border-l border-gray-200`}>
+      <div className="flex-1 flex items-center justify-center">
+        <div className="text-center">
+          {assistantName?.agentName} has an Empty History
+        </div>
+      </div>
+    </div>)
+  }
+
 
   return (
     <div className={`flex flex-col h-full bg-white shadow-xl border-l border-gray-200 ${className}`}>
@@ -338,7 +353,7 @@ const AISidebarChat = ({
       <div className="flex items-center justify-between p-4 border-b border-gray-200 bg-white">
         <div className="flex items-center gap-2">
           <Bot size={20} className='text-blue-600' />
-          <h3 className="font-semibold text-gray-800 text-base">{assistantName}</h3>
+          <h3 className="font-semibold text-gray-800 text-base" >{assistantName?.agentName}</h3>
         </div>
         <div className="flex items-center gap-1">
           {onClose && (
@@ -357,6 +372,7 @@ const AISidebarChat = ({
           const isFromCurrentUser = message.sender_tag === 'sender_a' || message.own_id;
           return (
             <div key={index} className={`flex gap-3 ${message.recipient_id === 'client_assistant' || message.sender_tag !== 'sender_b' ? 'justify-end' : 'justify-start'}`}>
+              
               {message.sender_tag === 'sender_b' && (
                 <div className="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center flex-shrink-0">
                   <Bot size={16} className="text-white" />
@@ -375,10 +391,11 @@ const AISidebarChat = ({
                     <p className="whitespace-pre-wrap leading-relaxed">{message.message_content}</p>
                   ) }
                 </div>
-                {(message.sender_tag === 'sender_b' &&
+                {( messages[index + 1]?.sender_tag === 'system' &&
                   messages[index + 1]?.stream_type === 'status_update')  && (
                     <div className="mt-1">
                       <div className="bg-yellow-100 text-yellow-800 text-xs px-3 py-1 rounded-lg shadow-sm inline-block">
+                        
                         { messages[index + 1].message_content }
                       </div>
                     </div>

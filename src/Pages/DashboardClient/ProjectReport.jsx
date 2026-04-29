@@ -6,6 +6,7 @@ import  { isSocketConnected, socket } from '../../Components/socket';
 import AISidebarChat from '../../Sections/Client Side/Client Assistant/SideAsssistant';
 import useAxiosGetRequest from '../../hooks/services/useAxiosGetRequest';
 import useProfile from '../../hooks/useProfile';
+import { ASSISTANT_ID, PROJECTMANAGER_ID } from '../../utils/chat/chatConstant';
 
 
 
@@ -17,6 +18,9 @@ const DynamicDashboard = () => {
   const [upcomingDeadline, setUpcomingDeadline] = useState(0);
   const [projectPercentage, setProjectPercentage] = useState(0);
   const [budget, setBudget] = useState(0);
+  const [aiAssistanceList, setAiAssistantList] = useState([{id: 1, agentName: 'Client Assistant', agentType: ASSISTANT_ID}]);
+  const [isAssistantOpen, setisAiAssistantOpen] = useState(false);
+  const [assistantType, setAssistantType] = useState({id: 1, agentName: 'Client Assistant', agentType: ASSISTANT_ID});
   
   const navigate = useNavigate();
   
@@ -177,6 +181,19 @@ const DynamicDashboard = () => {
 
   useEffect(()=>{
     projects(projectsData?.projects);
+    const agentStacks = new Map();
+    projectsData?.projects?.forEach((project, index)=>{
+      const agent = {id: index++, agentName: `Project Manger ${index++}`, agentType: project?.agent_stack[0]};
+      agentStacks.set(index, agent);
+    })
+    setAiAssistantList((prevList) => {
+      const agents = [...agentStacks.values()];
+      const newAgents = agents.filter(
+        //This checks for duplicate using the negation gate logic !(not), this is a must else duplicte items are returned 
+        (agent) => !prevList.some((p)=> p.agentName === agent.agentName)
+      )
+      return [...prevList, ...newAgents]
+    });
   }, [projectsData?.projects])
 
    const fetchNotifications = async () => {
@@ -199,6 +216,7 @@ const DynamicDashboard = () => {
         };  
 
   useEffect(() => {
+
     const handleClientNotification = (newNotification) => {
         console.log('Dashboard received real-time notification:', newNotification);
         setNotifications(prev => {
@@ -520,22 +538,45 @@ const DynamicDashboard = () => {
       {isChatOpen && (
         <div className="hidden lg:flex lg:w-96 h-full bg-white border-l border-gray-200 flex-col pt-4">
           <div className="p-2 pt-10 border-b border-gray-200 flex-shrink-0">
-            <div className="relative">
-              {/* Static Header instead of Dropdown */}
+            <div className="relative cursor-pointer">
+              {/*Dropdown */}
+               <div 
+              className={`absolute flex flex-col gap-2 border border-white rounded-xl
+                transition-all duration-200 transform
+                bg-white z-30 w-full
+                ${isAssistantOpen ? 'opacity-100 translate-y-[50px] pointer-events-auto' : 'opacity-0 translate-y-0 pointer-events-none'}
+              `}>
+                {aiAssistanceList.map((assistant, index)=>{
+                  return <div key={index} 
+                  onClick={()=>{
+                    setAssistantType(assistant);
+                    setisAiAssistantOpen(false)
+                  }}
+                  className='hover:font-bold transition-all duration-200' 
+                  >{assistant.agentName}</div>
+                })}
+              </div>
               <div className="w-full flex items-center gap-2 px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm font-medium text-gray-700">
                 <Bot size={16} className="text-blue-600" />
-                <span>Client Assistant</span>
+                <span onClick={()=> {
+                    setisAiAssistantOpen(prev => !prev)
+                  }}  >{assistantType.agentName}</span>
               </div>
             </div>
           </div>
 
-          <div className="flex-1 overflow-hidden">
+          <div className="flex-1 overflow-hidden" onClick={()=> setisAiAssistantOpen(false)}>
              {/* Always render Client Assistant */}
-             <AISidebarChat 
+             {/* { assistantType.agentType === ASSISTANT_ID  && <AISidebarChat 
                onClose={toggleChat}
-               onActionClick={handleChatAction}
+               assistantName={assistantType}
                className="w-full h-full"
-             />
+             />} */}
+             { assistantType.agentType !== ASSISTANT_ID && <AISidebarChat 
+               onClose={toggleChat}
+               assistantName={assistantType}
+               className="w-full h-full"
+             />}
           </div>
         </div>
       )}
