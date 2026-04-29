@@ -567,11 +567,11 @@ const DynamicDashboard = () => {
 
           <div className="flex-1 overflow-hidden" onClick={()=> setisAiAssistantOpen(false)}>
              {/* Always render Client Assistant */}
-             { assistantType.agentType === ASSISTANT_ID  && <AISidebarChat 
+             {/* { assistantType.agentType === ASSISTANT_ID  && <AISidebarChat 
                onClose={toggleChat}
                assistantName={assistantType}
                className="w-full h-full"
-             />}
+             />} */}
              { assistantType.agentType !== ASSISTANT_ID && <AISidebarChat 
                onClose={toggleChat}
                assistantName={assistantType}
