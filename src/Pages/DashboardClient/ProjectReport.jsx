@@ -6,7 +6,7 @@ import  { isSocketConnected, socket } from '../../Components/socket';
 import AISidebarChat from '../../Sections/Client Side/Client Assistant/SideAsssistant';
 import useAxiosGetRequest from '../../hooks/services/useAxiosGetRequest';
 import useProfile from '../../hooks/useProfile';
-import { ASSISTANT_ID } from '../../utils/chat/chatConstant';
+import { ASSISTANT_ID, PROJECTMANAGER_ID } from '../../utils/chat/chatConstant';
 
 
 
@@ -183,11 +183,16 @@ const DynamicDashboard = () => {
     projects(projectsData?.projects);
     const agentStacks = new Map();
     projectsData?.projects?.forEach((project, index)=>{
-      let agent = {id: index++, agentName: `Project Manger ${index++}`, agentType: project?.agent_stack[0]};
+      const agent = {id: index++, agentName: `Project Manger ${index++}`, agentType: project?.agent_stack[0]};
       agentStacks.set(index, agent);
     })
     setAiAssistantList((prevList) => {
-      return [...prevList, ...agentStacks.values()]
+      const agents = [...agentStacks.values()];
+      const newAgents = agents.filter(
+        //This checks for duplicate using the negation gate logic !(not), this is a must else duplicte items are returned 
+        (agent) => !prevList.some((p)=> p.agentName === agent.agentName)
+      )
+      return [...prevList, ...newAgents]
     });
   }, [projectsData?.projects])
 
@@ -544,7 +549,8 @@ const DynamicDashboard = () => {
                 {aiAssistanceList.map((assistant, index)=>{
                   return <div key={index} 
                   onClick={()=>{
-                    setAssistantType(assistant)
+                    setAssistantType(assistant);
+                    setisAiAssistantOpen(false)
                   }}
                   className='hover:font-bold transition-all duration-200' 
                   >{assistant.agentName}</div>
@@ -561,11 +567,16 @@ const DynamicDashboard = () => {
 
           <div className="flex-1 overflow-hidden" onClick={()=> setisAiAssistantOpen(false)}>
              {/* Always render Client Assistant */}
-             <AISidebarChat 
+             { assistantType.agentType === ASSISTANT_ID  && <AISidebarChat 
                onClose={toggleChat}
                assistantName={assistantType}
                className="w-full h-full"
-             />
+             />}
+             { assistantType.agentType !== ASSISTANT_ID && <AISidebarChat 
+               onClose={toggleChat}
+               assistantName={assistantType}
+               className="w-full h-full"
+             />}
           </div>
         </div>
       )}

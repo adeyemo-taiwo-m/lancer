@@ -18,7 +18,6 @@ import { onMessageSend } from '../../../store/slices/messengerSlice';
 
 const AISidebarChat = ({
   assistantName ,
-  agentStack,
   onClose,
   className = ''
 }) => {
@@ -33,8 +32,8 @@ const AISidebarChat = ({
   const [isLoadingAnswer, setIsLoadingAnswer] = useState(false);
   const [attachments, setAttachments] = useState([]);
   const [agentStatusUpdate, setAgentStatusUpdate] = useState({});
-  const [isLoadingChat, setIsLoadingChat] = useState(true);
-  const [socketError, setSocketError] = useState('');
+  // const [isLoadingChat, setIsLoadingChat] = useState(true);
+  // const [socketError, setSocketError] = useState('');
   const [userName, setSenderName] = useState('You');
   const [userAvatar, setUserAvatar] = useState('U');
 
@@ -335,6 +334,16 @@ const AISidebarChat = ({
         </div>
       </div>
     );
+  }
+
+  if( !agentStatusUpdate?.update && messages.length === 0){
+    return (<div className={`flex flex-col h-full bg-white ${className} border-l border-gray-200`}>
+      <div className="flex-1 flex items-center justify-center">
+        <div className="text-center">
+          {assistantName?.agentName} has an Empty History
+        </div>
+      </div>
+    </div>)
   }
 
 
