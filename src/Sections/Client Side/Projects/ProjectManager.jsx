@@ -75,7 +75,7 @@ const ProjectManager = ({
 
     const handleStatusUpdate = (newUpdate) => {
       setAgentUpdate((oldUpdate)=>{
-        return {...oldUpdate, update: newUpdate.update};
+        return {...oldUpdate, update: newUpdate?.update};
       })
     }
     socket.on('new_agent_message', handleNewMessage);
@@ -252,7 +252,7 @@ const ProjectManager = ({
               <div className="flex items-start gap-3 px-2 ml-[36px]">
                 <div className="flex-1 rounded-xl px-4 py-2 bg-green-500 max-w-[80%]">
                   <p className="text-sm text-white leading-relaxed font-medium">
-                    {agentUpdate.update}
+                    {agentUpdate?.update}
                   </p>
                 </div>
               </div>

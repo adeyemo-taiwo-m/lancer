@@ -556,11 +556,13 @@ const DynamicDashboard = () => {
                   >{assistant.agentName}</div>
                 })}
               </div>
-              <div className="w-full flex items-center gap-2 px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm font-medium text-gray-700">
+              <div className="w-full flex items-center gap-2 px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm font-medium text-gray-700"
+                onClick={()=> {
+                  setisAiAssistantOpen(prev => !prev)
+                }}
+              >
                 <Bot size={16} className="text-blue-600" />
-                <span onClick={()=> {
-                    setisAiAssistantOpen(prev => !prev)
-                  }}  >{assistantType.agentName}</span>
+                <span >{assistantType.agentName}</span>
               </div>
             </div>
           </div>
