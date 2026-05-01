@@ -48,55 +48,7 @@ const SettingsPage = () => {
 
         {/* Main Content Area */}
         <div className="flex-1 bg-white p-8 rounded-xl border border-gray-100 shadow-sm">
-          <section className="mb-10">
-            <div className="my-6">
-              <h2 className="text-lg font-bold text-gray-900">Preferences</h2>
-            </div>
-            <div className="space-y-6 ">
-              <h3 className="text-sm font-medium text-gray-400 uppercase tracking-wider">Language & Region</h3>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <CustomSelect label="Language" defaultValue="English" />
-                <CustomSelect label="Time Zone" defaultValue="Pacific Time (US & Canada)" />
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <CustomSelect label="Currency" defaultValue="USD - US Dollar" />
-              </div>
-            </div>
-          </section>
-
-          <hr className="my-10 border-gray-100" />
-
-          <section>
-            <h2 className="text-lg font-bold text-gray-900 mb-2">Appearance Settings</h2>
-            <p className="text-gray-400 text-sm mb-8">Customize the look and feel of the platform.</p>
-
-            <h3 className="text-sm font-medium text-gray-900 mb-4">Theme</h3>
-            <div className="flex flex-wrap gap-6">
-
-
-              <div className="flex flex-wrap gap-6">
-                <ThemeOption
-                  label="Light"
-                  value="light"
-                  active={selectedTheme === 'light'}
-                  onChange={setSelectedTheme}
-                  dots={['#F59E0B', '#EF4444', '#22C55E']}
-                />
-
-                <ThemeOption
-                  label="Dark"
-                  value="dark"
-                  isDark
-                  active={selectedTheme === 'dark'}
-                  onChange={setSelectedTheme}
-                  dots={['#F59E0B', '#EF4444', '#22C55E']}
-                />
-              </div>
-              );
-            </div>
-          </section>
         </div>
       </div>
     </div>

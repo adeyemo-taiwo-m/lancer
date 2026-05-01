@@ -1,7 +1,7 @@
 import { ChevronDown } from 'lucide-react';
 import React from 'react'
 
-const CustomSelect = ({ label, options = [], defaultValue }) => (
+const CustomSelect = ({ label, options = [], defaultValue, onChange, name }) => (
   <div className="space-y-2 flex flex-col">
     <label className="text-sm font-medium text-gray-700">
       {label}
@@ -10,6 +10,8 @@ const CustomSelect = ({ label, options = [], defaultValue }) => (
     <div className="relative">
       <select
         defaultValue={defaultValue}
+        onChange={onChange}
+        name={name}
         className="w-full p-3 pr-10 border border-gray-200 rounded-lg text-sm text-gray-600 bg-white cursor-pointer hover:border-gray-300 transition-colors appearance-none focus:outline-none focus:ring-2 focus:ring-indigo-50 focus:border-indigo-500"
       >
         {/* If no options are passed, we show the defaultValue as a fallback */}
