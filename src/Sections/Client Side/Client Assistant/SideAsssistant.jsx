@@ -198,7 +198,13 @@ const AISidebarChat = ({
         setIsTyping(false);
       }
       setMessages(prevM => {
-        return [...prevM, message]
+        const duplicatMessaging = prevM.some(m=>
+        ((m.sender_id === message.sender_id) && (m.message_content === m.message_content))
+        )
+        if(!duplicatMessaging){
+          return [...prevM, message]
+        }
+        return prevM;
       });
     }
 
