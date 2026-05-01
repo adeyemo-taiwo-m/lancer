@@ -25,6 +25,7 @@ const ProjectManager = ({
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
   const [messages, setMessages] = useState([]);
+  const [agentUpdate, setAgentUpdate] = useState({});
   const [isWaitingForResponse, setIsWaitingForResponse] = useState(false);
   const [socketError, setSocketError] = useState('');
   const [isLoadingAnswer, setIsLoadingAnswer] = useState(false);
@@ -61,13 +62,23 @@ const ProjectManager = ({
     const socket = initializeSocket();
     const handleNewMessage = (msg)=>{
       setMessages(prevM =>{
-        return [...prevM, msg];
+        //check for duplicate message
+        const duplicateMessaging = prevM?.some(m => 
+          ((m.sender_id === msg.sender_id) && ( m.message_content === msg.message_content)));
+        if(!duplicateMessaging){
+          return [...prevM, msg]
+        }
+        return prevM;
       })
       clearLoadingStates();
     }
 
-    const handleStatusUpdate = (update)
-    socket.on('new_message', handleNewMessage);
+    const handleStatusUpdate = (newUpdate) => {
+      setAgentUpdate((oldUpdate)=>{
+        return {...oldUpdate, update: newUpdate.update};
+      })
+    }
+    socket.on('new_agent_message', handleNewMessage);
     socket.on('status_update', handleStatusUpdate);
     return ()=>{
       socket.off('new_message', handleNewMessage);
@@ -100,7 +111,8 @@ const ProjectManager = ({
     const messagePayload = {
       message_content: inputValue.trim(),
       own_id: parseInt(userId),
-      recipient_id: projectId
+      recipient_id: projectId,
+      type: 'ai'
     };
 
     dispatch(onMessageSend(messagePayload));
@@ -125,6 +137,10 @@ const ProjectManager = ({
       hour12: true
     });
   };
+
+  const getTime = () => {
+    return new Date().getTime();
+  }
 
   if (isLoading) {
     return (
@@ -173,35 +189,30 @@ const ProjectManager = ({
       {/* Chat Messages */}
       <div className="flex-1 overflow-y-auto px-4 py-6">
         <div className="space-y-6">
+
           {messages?.map((message, index) => {
             const isFromCurrentUser = message.sender_tag !== 'sender_b';
-            
             return (
               <div key={index} className={`flex gap-3 ${
-                message.isStatus ? 'justify-start' :
+               ( message.stream_type === 'status_update') ? 'justify-start' :
                 isFromCurrentUser ? 'justify-end' : 'justify-start'
               }`}>
                 {/* ✅ UPDATED: Status message with spinner/checkmark */}
-                {message.isStatus && (
-                  <div className="flex items-start gap-3 px-2 py-1">
-                    <div className="flex-shrink-0 mt-0.5">
-                      {!message.isComplete ? (
-                        <Loader2 className="h-4 w-4 text-blue-600 animate-spin" />
-                      ) : (
-                        <CheckCircle className="h-4 w-4 text-green-600" />
-                      )}
-                    </div>
-                    <div className="flex-1">
-                      <p className={`text-sm leading-relaxed transition-colors duration-300 ${
+                {(message.stream_type === 'status_update') && (
+                  <div className="flex items-start gap-3 px-2 ml-[36px]">
+                    <div className="flex-1 rounded-xl px-4 py-2 text-white bg-green-500 max-w-[80%] sm:max-w-[75%] md:max-w-[70%] lg:max-w-[65%]">
+                      <p className={`text-sm text-white leading-relaxed transition-colors duration-300 
+                      ${
                         message.isComplete ? 'text-gray-500' : 'text-gray-600 font-medium'
-                      }`}>
+                      }`
+                      }>
                         {message.message_content}
                       </p>
                     </div>
                   </div>
                 )}
-                {!message.isStatus && (
-                  <>
+
+                  { message.stream_type !== 'status_update'  && <>
                     {!isFromCurrentUser && (
                       <div className="w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center flex-shrink-0 mt-1">
                         <span className="text-white font-semibold text-xs">{assistantAvatar}</span>
@@ -223,7 +234,7 @@ const ProjectManager = ({
                       <p className={`text-xs text-gray-500 mt-1 px-1 ${
                         isFromCurrentUser ? 'text-right' : 'text-left'
                       }`}>
-                        {formatTime(message.timestamp)} 
+                        {formatTime(getTime())} 
                       </p>
                     </div>
                     {isFromCurrentUser && (
@@ -231,11 +242,22 @@ const ProjectManager = ({
                         <span className="text-white font-semibold text-xs">U</span>
                       </div>
                     )}
-                  </>
-                )}
+                  </>}
+                
               </div>
             );
           })}
+          {agentUpdate?.update && (
+            <div className="flex justify-start">
+              <div className="flex items-start gap-3 px-2 ml-[36px]">
+                <div className="flex-1 rounded-xl px-4 py-2 bg-green-500 max-w-[80%]">
+                  <p className="text-sm text-white leading-relaxed font-medium">
+                    {agentUpdate.update}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
           {isTyping && (
             <div className="flex gap-3 justify-start">
               <div className="w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center flex-shrink-0 mt-1">
