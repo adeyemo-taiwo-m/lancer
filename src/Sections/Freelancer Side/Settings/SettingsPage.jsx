@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { User, Bell, Shield, Settings, Camera, Mail, Phone, MapPin, Menu, X, ShieldCheck, CreditCard } from 'lucide-react'; // Import Menu and X icons
+import { User, Bell, Shield, Settings, Camera, Mail, Phone, MapPin, Menu, X, ShieldCheck, CreditCard, HelpCircle } from 'lucide-react';
 import CustomSelect from './Components/CustomSelect';
 import ThemeOption from './Components/ThemeOption';
 import ProfileSettings from './Tabs/ProfileSettings';
@@ -7,20 +7,11 @@ import PreferencesSettings from './Tabs/PreferencesSettings';
 import SecuritySettings from './Tabs/SecuritySettings';
 import BillingSettings from './Tabs/BillingSettings';
 import NotificationSettings from './Tabs/NotificationSettings';
+import SidebarItem from './Components/SidebarItem';
 
 const SettingsPage = () => {
   const [activeTab, setActiveTab] = useState('profile');
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false); // State for mobile menu
-  const [selectedTheme, setSelectedTheme] = useState('light');
-
-
-  const handleInputChange = (e) => {
-    const { name, value } = e.target;
-    setFormData(prev => ({
-      ...prev,
-      [name]: value
-    }));
-  };
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   const settingsTabs = [
     {
@@ -61,8 +52,6 @@ const SettingsPage = () => {
     }
   ];
 
-
-
   const renderProfileSettings = () => (<ProfileSettings />);
   const renderNotificationSettings = () => (<NotificationSettings />);
   const renderSecuritySettings = () => (<SecuritySettings />);
@@ -98,34 +87,40 @@ const SettingsPage = () => {
         </button>
       </div>
 
-      {/* Left Sidebar - Settings Navigation */}
-      {/* Added responsive classes: hidden on mobile by default, flex when menu is open, lg:flex for large screens */}
-      <div className={`w-full lg:w-64 bg-white rounded-lg border border-gray-200 p-4 h-fit shadow-sm ${isMobileMenuOpen ? 'block' : 'hidden'} lg:block`}>
-        <nav className="space-y-2">
+      {/* Sidebar Navigation */}
+      <div className={`w-full lg:w-72 space-y-2 ${isMobileMenuOpen ? 'block' : 'hidden'} lg:block`}>
+        <nav className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm space-y-1">
           {settingsTabs.map((tab) => {
             const IconComponent = tab.icon;
+
             return (
-              <button
-                key={tab.id}
+              <SidebarItem
                 onClick={() => {
                   setActiveTab(tab.id);
                   setIsMobileMenuOpen(false); // Close menu on tab selection
                 }}
-                className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg text-left transition-colors ${activeTab === tab.id
-                  ? 'bg-blue-50 text-blue-700 border-l-4 border-blue-700'
-                  : 'text-gray-700 hover:bg-gray-50'
-                  }`}
-              >
-                <IconComponent size={20} className={activeTab === tab.id ? 'text-blue-700' : 'text-gray-400'} />
-                <span className="font-medium">{tab.label}</span>
-              </button>
+                active={activeTab === tab.id}
+                key={tab.id}
+                icon={<IconComponent size={18} />}
+                label={tab.label}
+              />
             );
           })}
+
+          {/* Help Box */}
+          <div className="mt-6 p-4 bg-gray-50 rounded-xl">
+            <div className="flex items-center gap-2 mb-2 text-gray-700">
+              <HelpCircle size={18} />
+              <span className="font-semibold text-sm">Need help?</span>
+            </div>
+            <p className="text-xs text-gray-500 leading-relaxed">
+              Check our documentation or contact support
+            </p>
+          </div>
         </nav>
       </div>
 
       {/* Right Content Area */}
-      {/* Show content area on mobile only if the menu is closed OR on large screens */}
       <div className={`flex-1 ${isMobileMenuOpen ? 'hidden' : 'block'} lg:block`}>
         {renderContent()}
       </div>
