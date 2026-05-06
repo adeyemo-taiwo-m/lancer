@@ -5,15 +5,23 @@ import useProfile from '../../../hooks/useProfile';
 import { useNavigate } from 'react-router-dom';
 import { HiListBullet } from 'react-icons/hi2';
 import { GiBullets } from 'react-icons/gi';
+import { axiosPrivateInstance } from '../../../Components/axios/axios';
 
 
-const ActivityCard = ({ }) => {
+const statusMap = {
+  "complete": "#22C55E",    // Green
+  "in progress": "#2255D7", // Blue
+  "to-do": "#F59E0B",      // Amber
+  "active": "#8B5CF6",     // Purple 
+};
+
+const ActivityCard = ({ title, age, type }) => {
   return <div className="activity-card p-4 border gap-4 border-[#E5E7EB] my-4 flex items-center bg-white rounded-lg">
     <span className="bullet">
       <Circle fill='#000' size={12} />
     </span>
     <div className="info">
-      <h1 className="activity-text font-semibold  text-[14px]">New Message from Sarah. G</h1>
+      <h1 className="activity-text font-semibold  text-[14px]">{title}</h1>
       <p className="activity-time font-light text-[12px] text-gray-500">10 minutes ago</p>
     </div>
   </div>
@@ -21,12 +29,12 @@ const ActivityCard = ({ }) => {
 
 
 const ProjectCard = ({ name, owner, status }) => {
-  const statusMap = {
-    "complete": "#22C55E",    // Green
-    "in progress": "#2255D7", // Blue
-    "to-do": "#F59E0B",      // Amber
-    "active": "#8B5CF6",     // Purple 
-  };
+  // const statusMap = {
+  //   "complete": "#22C55E",    // Green
+  //   "in progress": "#2255D7", // Blue
+  //   "to-do": "#F59E0B",      // Amber
+  //   "active": "#8B5CF6",     // Purple 
+  // };
 
 
   const badgeColor = statusMap[status?.toLowerCase()] || "#6B7280"; // Gray fallback
@@ -76,6 +84,20 @@ const DashboardView = () => {
 
   }, [jobResponse?.jobs]);
 
+  const { responseData: dashboardResponse, errorMessage } = useAxiosGetRequest("dashboard")
+  const [dashboardData, setDashboardData] = useState([])
+
+
+  useEffect(() => {
+    if (dashboardResponse) {
+      setDashboardData(dashboardResponse.dashboard_data)
+      setTasks(dashboardData[0]?.tasks)
+      // console.log(dashboardResponse)
+    }
+  }, [dashboardResponse])
+
+
+
   const getStatusColor = (status) => {
     const statusMap = {
       'in_progress': 'bg-red-100 text-red-800',
@@ -85,6 +107,7 @@ const DashboardView = () => {
     };
     return statusMap[status?.toLowerCase()] || 'bg-gray-100 text-gray-800';
   };
+
 
 
   const sampleProjects = [
@@ -268,9 +291,9 @@ const DashboardView = () => {
               </h1>
             </div>
             <div className="main-content">
-              <ActivityCard />
-              <ActivityCard />
-              <ActivityCard />
+              {activities?.map((activity, idx) => (
+                <ActivityCard key={idx} title={activity.title} />
+              ))}
             </div>
           </div>
         </div>

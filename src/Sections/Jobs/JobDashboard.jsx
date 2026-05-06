@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Search, Filter, LayoutDashboard, List, Briefcase, DollarSign, 
-  Clock, CheckCircle, ChevronRight, AlertCircle, FileText 
+import {
+  Search, Filter, LayoutDashboard, List, Briefcase, DollarSign,
+  Clock, CheckCircle, ChevronRight, AlertCircle, FileText
 } from 'lucide-react';
 import useJobs from '../../hooks/useJobs';
 import { useNavigate } from 'react-router-dom';
@@ -39,18 +39,18 @@ export default function JobsDashboard() { // <--- Receive Prop from Parent
   const [activeTab, setActiveTab] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState('tile');
-  
-  
+
+
   const [filteredJobs, setFilteredJobs] = useState([]);
   const [error, setError] = useState(null);
   const [weeks, setWeeks] = useState([]);
   const navigate = useNavigate()
-  const {jobs, loading} = useJobs();
+  const { jobs, loading } = useJobs();
   const dispatch = useDispatch();
-  const {estimatedDate, progress } = useSelector((state)=> state.formatter);
+  const { estimatedDate, progress } = useSelector((state) => state.formatter);
   const processJobsData = (jobs) => {
     return jobs?.map(job => {
-      
+
       // A. UPDATED TITLE LOGIC: Use first task title if available
       let displayTitle = job.job_title || 'Untitled Job';
       if (job.tasks && job.tasks.length > 0 && job.tasks[0].title) {
@@ -100,7 +100,7 @@ export default function JobsDashboard() { // <--- Receive Prop from Parent
         status: formattedStatus,
         progress: progress,
         teamMembers: teamMembers,
-        rawJob: job 
+        rawJob: job
       };
     });
   };
@@ -136,37 +136,37 @@ export default function JobsDashboard() { // <--- Receive Prop from Parent
   };
   // --- 3. EFFECTS ---
   useEffect(() => {
-    if(jobs){
+    if (jobs) {
       processJobsData(jobs)
       let filtered = [];
       let filterJobList = []
-    switch (activeTab) {
-      case 'active':
-        filtered = jobs.filter(j => j.status === 'In Progress');
-        break;
-      case 'completed':
-        filtered = jobs.filter(j => j.status === 'Completed');
-      default:
-        filtered = jobs;
-        break;
-    }
+      switch (activeTab) {
+        case 'active':
+          filtered = jobs.filter(j => j.status === 'In Progress');
+          break;
+        case 'completed':
+          filtered = jobs.filter(j => j.status === 'Completed');
+        default:
+          filtered = jobs;
+          break;
+      }
 
-    if (searchQuery) {
-      const q = searchQuery.toLowerCase();
-      filtered = filtered.filter(j =>
-        j.title.toLowerCase().includes(q) ||
-        j.company.toLowerCase().includes(q)
-      );
-    }
+      if (searchQuery) {
+        const q = searchQuery.toLowerCase();
+        filtered = filtered.filter(j =>
+          j.title.toLowerCase().includes(q) ||
+          j.company.toLowerCase().includes(q)
+        );
+      }
 
-    setFilteredJobs(filtered)
+      setFilteredJobs(filtered)
     }
 
   }, [activeTab, searchQuery, jobs]);
 
-  useEffect(()=>{
-    let job ;
-    jobs?.forEach((j)=>{
+  useEffect(() => {
+    let job;
+    jobs?.forEach((j) => {
       job = j;
     })
     const projectStat = {
@@ -174,11 +174,11 @@ export default function JobsDashboard() { // <--- Receive Prop from Parent
       projectDuration: job?.duration,
     }
     dispatch(getEstimatedDate(projectStat));
-    if(job){
-      const startDate  = new Date(job?.init_date);
+    if (job) {
+      const startDate = new Date(job?.init_date);
       const endDate = new Date(estimatedDate);
       const diffInMS = Math.abs((endDate - startDate));
-      const remainingWeeks = Math.floor((diffInMS / (1000 * 60 * 60 * 24 * 7) ));
+      const remainingWeeks = Math.floor((diffInMS / (1000 * 60 * 60 * 24 * 7)));
       setWeeks(prevWeek => [...prevWeek, remainingWeeks]);
     }
   }, [jobs])
@@ -215,30 +215,29 @@ export default function JobsDashboard() { // <--- Receive Prop from Parent
             <p className="text-sm text-gray-600">Manage your jobs and track your progress.</p>
           </div>
         </div>
-        
+
         {error && (
-            <div className="mb-6 p-4 bg-red-50 border border-red-200 text-red-700 rounded-lg">
-                {error}
-                <button onClick={fetchJobsData} className="ml-4 underline font-medium">Retry</button>
-            </div>
+          <div className="mb-6 p-4 bg-red-50 border border-red-200 text-red-700 rounded-lg">
+            {error}
+            <button onClick={fetchJobsData} className="ml-4 underline font-medium">Retry</button>
+          </div>
         )}
 
         <section className='main-section rounded-lg min-h-screen w-full bg-white'>
           {/* Tabs and Controls */}
           <div className="bg-white mb-6 border-b-2 border-gray-200">
             <div className="flex items-center justify-between px-6 py-4 flex-wrap gap-4">
-              
+
               {/* Tabs */}
               <div className="flex items-center gap-2">
                 {['all', 'active', 'completed'].map((tab) => (
                   <button
                     key={tab}
                     onClick={() => setActiveTab(tab)}
-                    className={`px-4 py-2 font-medium text-sm rounded-lg transition-colors capitalize ${
-                      activeTab === tab
+                    className={`px-4 py-2 font-medium text-sm rounded-lg transition-colors capitalize ${activeTab === tab
                         ? 'text-blue-600 bg-blue-50'
                         : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
-                    }`}
+                      }`}
                   >
                     {tab === 'all' ? 'All Jobs' : tab}
                   </button>
@@ -262,17 +261,15 @@ export default function JobsDashboard() { // <--- Receive Prop from Parent
                 </button>
                 <button
                   onClick={() => setViewMode('tile')}
-                  className={`p-2 border rounded-lg transition-colors ${
-                    viewMode === 'tile' ? 'border-blue-600 bg-blue-50' : 'border-gray-300 hover:bg-gray-50'
-                  }`}
+                  className={`p-2 border rounded-lg transition-colors ${viewMode === 'tile' ? 'border-blue-600 bg-blue-50' : 'border-gray-300 hover:bg-gray-50'
+                    }`}
                 >
                   <LayoutDashboard size={18} className={viewMode === 'tile' ? 'text-blue-600' : 'text-gray-600'} />
                 </button>
                 <button
                   onClick={() => setViewMode('line')}
-                  className={`p-2 border rounded-lg transition-colors ${
-                    viewMode === 'line' ? 'border-blue-600 bg-blue-50' : 'border-gray-300 hover:bg-gray-50'
-                  }`}
+                  className={`p-2 border rounded-lg transition-colors ${viewMode === 'line' ? 'border-blue-600 bg-blue-50' : 'border-gray-300 hover:bg-gray-50'
+                    }`}
                 >
                   <List size={18} className={viewMode === 'line' ? 'text-blue-600' : 'text-gray-600'} />
                 </button>
@@ -307,63 +304,63 @@ export default function JobsDashboard() { // <--- Receive Prop from Parent
                       {job.metrics}
                     </p>
 
-                  <div className="border-t border-gray-100 mt-4 bg-[#F9FAFB]">
+                    <div className="border-t border-gray-100 mt-4 bg-[#F9FAFB]">
 
-                    <div className="flex items-start justify-between px-4 pt-6 mb-4">
-                      <div className="space-y-3">
-                        <div className="flex items-center gap-2 text-sm">
-                          <DollarSign size={16} className="text-gray-400" />
-                          <span className="font-medium text-gray-900">{job.price} fixed price</span>
+                      <div className="flex items-start justify-between px-4 pt-6 mb-4">
+                        <div className="space-y-3">
+                          <div className="flex items-center gap-2 text-sm">
+                            <DollarSign size={16} className="text-gray-400" />
+                            <span className="font-medium text-gray-900">{job.price} fixed price</span>
+                          </div>
+                          <div className="flex items-center gap-2 text-sm">
+                            <Clock size={16} className="text-gray-400" />
+                            <span className="text-gray-600">Duration: {weeks[index]} {weeks[index] === 1 ? 'Week' : 'Weeks'} </span>
+                          </div>
                         </div>
-                        <div className="flex items-center gap-2 text-sm">
-                          <Clock size={16} className="text-gray-400" />
-                          <span className="text-gray-600">Duration: {weeks[index]} { weeks[index] === 1 ? 'Week' : 'Weeks'} </span>
+
+                        <div className="flex -space-x-2">
+                          {job.employed_worker_info?.slice(0, 3).map((member) => (
+                            <div
+                              key={member.id}
+                              className={`w-8 h-8 ${member.color} rounded-full border-2 border-white flex items-center justify-center text-xs font-medium text-gray-700`}
+                            >
+                              {member.initials}
+                            </div>
+                          ))}
+                          {job.employed_worker_info?.length > 3 && (
+                            <div className="w-8 h-8 bg-gray-200 rounded-full border-2 border-white flex items-center justify-center text-xs font-medium text-gray-700">
+                              +{job.employed_worker_info.length - 3}
+                            </div>
+                          )}
+                          {job.employed_worker_info?.length === 0 && (
+                            <div className="w-8 h-8 bg-gray-100 rounded-full border-2 border-white flex items-center justify-center text-xs text-gray-400">--</div>
+                          )}
                         </div>
                       </div>
 
-                      <div className="flex -space-x-2">
-                        {job.employed_worker_info?.slice(0, 3).map((member) => (
+                      <div className="mb-6 px-4">
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-xs font-medium text-gray-600">Progress</span>
+                          <span className="text-sm font-semibold text-gray-900">{Math.floor(job?.analytics['duration_progress_percent'])}%</span>
+                        </div>
+                        <div className="w-full bg-gray-200 rounded-full h-2">
                           <div
-                            key={member.id}
-                            className={`w-8 h-8 ${member.color} rounded-full border-2 border-white flex items-center justify-center text-xs font-medium text-gray-700`}
-                          >
-                            {member.initials}
-                          </div>
-                        ))}
-                        {job.employed_worker_info?.length > 3 && (
-                          <div className="w-8 h-8 bg-gray-200 rounded-full border-2 border-white flex items-center justify-center text-xs font-medium text-gray-700">
-                            +{job.employed_worker_info.length - 3}
-                          </div>
-                        )}
-                        {job.employed_worker_info?.length === 0 && (
-                          <div className="w-8 h-8 bg-gray-100 rounded-full border-2 border-white flex items-center justify-center text-xs text-gray-400">--</div>
-                        )}
+                            className="bg-blue-600 h-2 rounded-full transition-all duration-300"
+                            style={{ width: `${Math.floor(job?.analytics['duration_progress_percent'])}%` }}
+                          />
+                        </div>
                       </div>
-                    </div>
 
-                    <div className="mb-6 px-4">
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="text-xs font-medium text-gray-600">Progress</span>
-                        <span className="text-sm font-semibold text-gray-900">{Math.floor(job?.analytics['duration_progress_percent'])}%</span>
-                      </div>
-                      <div className="w-full bg-gray-200 rounded-full h-2">
-                        <div
-                          className="bg-blue-600 h-2 rounded-full transition-all duration-300"
-                          style={{ width: `${Math.floor(job?.analytics['duration_progress_percent'])}%` }}
-                        />
+                      <div className="flex justify-end px-4">
+                        <button
+                          // CRITICAL: Calling parent prop
+                          onClick={() => handleJob(job.id)}
+                          className="px-6 py-2.5 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition-colors text-sm"
+                        >
+                          View Details
+                        </button>
                       </div>
                     </div>
-
-                    <div className="flex justify-end px-4">
-                      <button
-                        // CRITICAL: Calling parent prop
-                        onClick={() => handleJob(job.id)}
-                        className="px-6 py-2.5 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition-colors text-sm"
-                      >
-                        View Details
-                      </button>
-                    </div>
-                  </div>
                   </div>
                 </div>
               ))}

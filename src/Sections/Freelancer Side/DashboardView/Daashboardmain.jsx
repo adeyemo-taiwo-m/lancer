@@ -4,7 +4,7 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 
 // -- Imports --
 import DashboardView from "./DashboardView"; // The Overview
-import JobsDashboard from "../../Jobs/JobDahboard"; // The List View
+import JobsDashboard from "../../Jobs/JobDashboard"; // The List View
 import FullProjectDashboard from "../../Jobs/FullJobsDashboard"; // The Detail View
 import Notifications from "../../../Pages/Notifications/Notifications";
 
@@ -21,7 +21,7 @@ const Daashboardmain = () => {
   // --- SYNC STATE WITH URL ---
   // useEffect(() => {
   //   const path = location.pathname;
-    
+
   //   // Adjusted logic to look for '/jobs' based on your imports
   //   if (path.endsWith('/jobs')) {
   //     setViewMode('list');
@@ -39,7 +39,7 @@ const Daashboardmain = () => {
   // }, [location.pathname]); // Removed viewMode from dependency to avoid loops
 
   // --- NAVIGATION ACTIONS ---
-  
+
   // const handleViewAllJobs = () => {
   //   // Navigate to 'jobs' instead of 'projects'
   //   navigate('jobs', { state: { fromOverview: true } });
@@ -77,7 +77,7 @@ const Daashboardmain = () => {
 
   return (
     <div className="w-full h-full">
-      
+
       {/* 1. OVERVIEW VIEW
       {viewMode === 'overview' && (
         <DashboardView 
@@ -88,8 +88,8 @@ const Daashboardmain = () => {
       )} */}
 
       {/* 2. LIST VIEW */}
-       
-        <JobsDashboard  />
+
+      {/* <JobsDashboard /> */}
 
       {/* 3. NOTIFICATIONS VIEW */}
       {/* {viewMode === 'notifications' && (
