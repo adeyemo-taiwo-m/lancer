@@ -89,7 +89,7 @@ const Daashboardmain = () => {
 
       {/* 2. LIST VIEW */}
 
-      <JobsDashboard />
+      {/* <JobsDashboard /> */}
 
       {/* 3. NOTIFICATIONS VIEW */}
       {/* {viewMode === 'notifications' && (
