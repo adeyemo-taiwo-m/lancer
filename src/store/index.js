@@ -13,9 +13,20 @@ const store = configureStore({
         messenger: messengerReducer,
         formatter: dateformatterReducer,
     },
-    // This connects the middleware 
-    // middleware: (getDefaultMiddleware) =>
-    //     getDefaultMiddleware().concat(socketMiddleware),
+    // This middle wear is created because i am sending a non-serializable content
+    //with the redux, so in order to support it, there is need to do this configuration for the middlewear
+    middleware: (getDefaultMiddleware) =>
+        getDefaultMiddleware({
+            serializableCheck: {
+                //for info on how this is implement use the url : https://redux-toolkit.js.org/usage/usage-guide#working-with-non-serializable-data
+                //ignore action type
+                ignoreActions: ['messenger/onMessageSend'],
+                // Ignore these field paths in actions
+                ignoredActionPaths: ['payload.file_packet'],
+                // Ignore these paths in the state
+                ignoredPaths: ['messenger.file_packet']
+            }
+        }),
 });
 
 export default store;
