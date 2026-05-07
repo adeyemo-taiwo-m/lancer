@@ -470,7 +470,6 @@ const GroupChat = ({ userId, projectId, clientId, className = '' }) => {
         ) : (
           
           messages.map((msg) => {
-            console.log(msg)
             const isFromUser = String(msg.sender_id) === String(userId);
             const userInfo = getUserInfo(senderProfile.firstname);
             const avatarColor = getAvatarColor(msg.sender_id);

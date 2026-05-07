@@ -4,7 +4,8 @@ const initialState = {
     message_content: '',
     own_id: '',
     recipient_id: '', //must be of string if it is ai else number human string | number
-    type: 'ai' | 'human'
+    type: 'ai' | 'human',
+    file_packet: null
 }
 
 const messengerSlice = createSlice({
@@ -19,11 +20,12 @@ const messengerSlice = createSlice({
                 return;
             }else{
                 state = action.payload;
-                const {message_content, own_id, recipient_id, type} = state;
+                const {message_content, own_id, recipient_id, type, file_packet} = state;
                 const message = {
                     message_content,
                     own_id,
-                    recipient_id
+                    recipient_id,
+                    file_packet: type === 'human' ? file_packet : null
                 }
                 if(type === 'ai'){
                     socket.emit('send_agent_message', message);

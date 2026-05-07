@@ -1,13 +1,15 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { Send, Users, Phone, Video, MoreVertical, RefreshCw, Paperclip, Hash } from 'lucide-react';
+import React, { useState, useEffect, useRef, useContext } from 'react';
+import { Send, Users, Phone, Video, MoreVertical, RefreshCw, File, Hash, CircleArrowDown } from 'lucide-react';
 import {initializeSocket} from '../../../Components/socket';
 import useAxiosGetRequest from '../../../hooks/services/useAxiosGetRequest';
 import { useSearchParams } from 'react-router-dom';
 import useChatJoined from '../../../hooks/useChatJoined';
 import { useDispatch } from 'react-redux';
 import { onMessageSend } from '../../../store/slices/messengerSlice';
+import FilePicker from '../../../utils/components/filePicker';
+import { PickerContext } from '../../../utils/contexts/pickerContext';
 
-const GroupChat = ({ userId, projectId, clientId, className = '' }) => {
+const GroupChat = ({ userId, projectId, clientId, className = '', picker }) => {
   const [messages, setMessages] = useState([]);
   const [messageInput, setMessageInput] = useState('');
   const [projectData, setProjectData] = useState(null);
@@ -27,7 +29,8 @@ const GroupChat = ({ userId, projectId, clientId, className = '' }) => {
   const {responseData: groupMessgeResponse} = useAxiosGetRequest(`chat?${queryParams}`);
   const {userJoined} = useChatJoined(recipientId);
   const dispatch = useDispatch();
-
+  const currentFile = useContext(PickerContext);
+  const {selectedFile, onFileReset} = currentFile;
  
 
 
@@ -93,6 +96,15 @@ const GroupChat = ({ userId, projectId, clientId, className = '' }) => {
       initials: firstname
     };
   };
+
+  const handleFileDownLoad =(fileName, fileUrl)=>{
+    const a = document.createElement('a');
+    a.href = fileUrl;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  }
 
   // Get avatar color based on user ID
   const getAvatarColor = (senderId) => {
@@ -166,22 +178,23 @@ const GroupChat = ({ userId, projectId, clientId, className = '' }) => {
       socket.off('status_update', handleStatusUpdate);
     };
   }, [initializeSocket]);
+
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
   const handleSendMessage = () => {
-    if (!recipientId || !userJoined) return;
+    if (!recipientId || !userJoined || !selectedFile) return;
+    const file = [selectedFile?.name, selectedFile];
     const message = {
-      message_content: messageInput.trim(),
+      message_content: (selectedFile && !messageInput) ? null : messageInput.trim(),
       own_id: userId,
       recipient_id: recipientId,
-      type: 'human'
+      type: 'human',
+      file_packet: selectedFile ? file : []
     }
- 
-
     dispatch(onMessageSend(message));
-    
+    onFileReset();
     setMessageInput('');
   };
 
@@ -418,13 +431,35 @@ const GroupChat = ({ userId, projectId, clientId, className = '' }) => {
                             {userInfo.firstname} {userInfo.lastname}
                           </p>
                         )}
-                        <div className={`px-4 py-2.5 rounded-2xl text-sm leading-relaxed shadow-sm ${
+                        {(msg?.message_content?.trim() !== null && !msg?.file_data) && <div
+                         className={`px-4 py-2.5 rounded-2xl
+                          text-sm leading-relaxed shadow-sm ${
                           isFromUser
                             ? 'bg-blue-600 text-white'
                             : 'bg-white text-gray-900 border border-gray-200'
                         }`}>
+                          
                           {msg.message_content}
-                        </div>
+                         
+                        </div>}
+                        { msg?.file_data && <div 
+                          className={`px-4 py-2.5 rounded-2xl text-sm 
+                            flex items-center gap-4 justify-between
+                            leading-relaxed shadow-sm ${
+                          isFromUser
+                            ? 'bg-blue-600 text-white'
+                            : 'bg-white text-gray-900 border border-gray-200'
+                        }`}>
+                          <div><File size={18} className="text-white ml-0.5" /></div>
+                          <div>
+                            {msg?.file_data[0]?.file_name}
+                          </div>
+                          {!isFromUser && <div className="cursor-pointer"
+                            onClick={()=>handleFileDownLoad(msg?.file_data[0].file_name, msg?.file_data[0].file_url)}
+                          >
+                            <CircleArrowDown size={18} className="text-white ml-0.5" /></div>}
+                        </div>}
+                        
                         <span className={`text-xs mt-1 px-1 ${isFromUser ? 'text-gray-500' : 'text-gray-400'}`}>
                           {formatTime(msg.timestamp)}
                         </span>
@@ -450,26 +485,25 @@ const GroupChat = ({ userId, projectId, clientId, className = '' }) => {
       {/* Message Input Area */}
       <div className="px-6 py-4 border-t border-gray-200 bg-white flex-shrink-0">
         {groupId ? (
-          <div className="flex items-center gap-2">
-            <button className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors">
-              <Paperclip size={20} />
-            </button>
-            
+          <div className="flex items-center gap-2 relative">
+            <div className='absolute'>
+              <FilePicker disabled={!userJoined} picker={picker} />
+            </div>
             <input
               type="text"
               value={messageInput}
               onChange={(e) => setMessageInput(e.target.value)}
               onKeyPress={handleKeyPress}
               placeholder="Type a message..."
-              className="flex-1 px-4 py-2.5 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm placeholder-gray-400 bg-gray-50"
+              className="flex-1 px-4 py-2.5 ml-[30px] border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm placeholder-gray-400 bg-gray-50"
               disabled={!userJoined}
             />
             
             <button
               onClick={handleSendMessage}
-              disabled={!messageInput.trim() || !userJoined}
+              disabled={((!messageInput.trim() && !selectedFile) || !userJoined )}
               className={`p-2.5 rounded-lg transition-all flex-shrink-0 ${
-                messageInput.trim() && userJoined
+                ((messageInput.trim() && userJoined) || selectedFile)
                   ? 'bg-blue-600 text-white hover:bg-blue-700'
                   : 'bg-gray-200 text-gray-400 cursor-not-allowed'
               }`}

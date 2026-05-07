@@ -13,6 +13,8 @@ import {
   Users // 
 } from 'lucide-react';
 import useGetAuth from '../../../utils/useGetAuth';
+import { PickerContext } from '../../../utils/contexts/pickerContext';
+import useFilePicker from '../../../hooks/useFilePicker';
 
 // Lazy load chat components
 const GroupChat = lazy(() => import('./GroupChatMessage'));
@@ -31,6 +33,8 @@ const MessagesComponent = ({ project }) => {
     
     const getAuth = useGetAuth();
     const {user_id} = getAuth();
+    const pickerOption  = useFilePicker();
+    const groupPicker = useFilePicker();
 
   useEffect(() => {
     if (project) {
@@ -295,13 +299,16 @@ const MessagesComponent = ({ project }) => {
 //                 ) : 
 (
                   <Suspense fallback=''>
+                    <PickerContext.Provider value={groupPicker}>
                     <GroupChat 
                       userId={user_id}
                       projectId={project?.id} 
                       clientId={project?.client_id}
                       className="h-full"
                       chatOptionType={'client'}
+                      picker={groupPicker}
                     />
+                    </PickerContext.Provider>
                   </Suspense>
                 )}
               </div>
@@ -340,13 +347,16 @@ const MessagesComponent = ({ project }) => {
                     </div>
                   </div>
                 }>
+                <PickerContext.Provider value={pickerOption}>
                   <DirectMessageChat
                     ownId={project?.client_id}
                     recipientId={selectedConversation.id}
                     recipientName={selectedConversation.recipientName}
                     chatType="human" 
                     className="h-full"
+                    picker={pickerOption}
                   />
+                </PickerContext.Provider>
                 </Suspense>
               </div>
             )
