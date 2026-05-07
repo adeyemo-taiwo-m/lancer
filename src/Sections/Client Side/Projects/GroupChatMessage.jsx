@@ -445,19 +445,20 @@ const GroupChat = ({ userId, projectId, clientId, className = '', picker }) => {
                         { msg?.file_data && <div 
                           className={`px-4 py-2.5 rounded-2xl text-sm 
                             flex items-center gap-4 justify-between
+                            px-2 py-4
                             leading-relaxed shadow-sm ${
                           isFromUser
                             ? 'bg-blue-600 text-white'
                             : 'bg-white text-gray-900 border border-gray-200'
                         }`}>
-                          <div><File size={18} className="text-white ml-0.5" /></div>
+                          <div><File size={18} className={`ml-0.5 ${isFromUser ? 'text-white' : 'text-black'}`} /></div>
                           <div>
                             {msg?.file_data[0]?.file_name}
                           </div>
                           {!isFromUser && <div className="cursor-pointer"
                             onClick={()=>handleFileDownLoad(msg?.file_data[0].file_name, msg?.file_data[0].file_url)}
                           >
-                            <CircleArrowDown size={18} className="text-white ml-0.5" /></div>}
+                            <CircleArrowDown size={18} className={`ml-0.5 ${isFromUser ? 'text-white' : 'text-black'}`} /></div>}
                         </div>}
                         
                         <span className={`text-xs mt-1 px-1 ${isFromUser ? 'text-gray-500' : 'text-gray-400'}`}>

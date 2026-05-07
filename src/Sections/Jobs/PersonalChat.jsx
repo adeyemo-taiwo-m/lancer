@@ -1,7 +1,7 @@
 // P2PChatComponent.js - Updated UI to match design
 
 import React, { useState, useEffect, useRef } from 'react';
-import { Send, User, Phone, Video, MoreVertical, Smile, Paperclip } from 'lucide-react';
+import { Send, User, Phone, Video, MoreVertical, Smile, CircleArrowDown, File } from 'lucide-react';
 import TextareaAutosize from 'react-textarea-autosize';
 import { initializeSocket
 } from '../../Components/socket';
@@ -11,6 +11,7 @@ import useChatJoined from '../../hooks/useChatJoined';
 import { useDispatch } from 'react-redux';
 import { onMessageSend } from '../../store/slices/messengerSlice';
 import useGetAuth from '../../utils/useGetAuth';
+import FilePicker from '../../utils/components/filePicker';
 
 
 const P2PChatComponent = ({ 
@@ -18,6 +19,7 @@ const P2PChatComponent = ({
   recipientId, 
   recipientName,
   chatType = "human",
+  picker,
   initialMessage = null
 }) => {
 
@@ -39,6 +41,7 @@ const P2PChatComponent = ({
     recipient_id: recipientId
   });
   const {responseData, isLoading, errorMessage} = useAxiosGetRequest(`chat?${serchQueryParams.toString()}`);
+  const {selectedFile, onFileReset} = picker;
 
   
   // Helper function to normalize IDs for consistent comparison
@@ -71,6 +74,16 @@ const P2PChatComponent = ({
     const firstname  = user[0].charAt(0);
     return firstname;
   }
+
+    const handleFileDownLoad = (fileName, fileUrl)=>{
+      const a = document.createElement('a');
+      a.href = fileUrl;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
+
 
   // FIXED: No need to join P2P rooms - users are already in their own rooms
   useEffect(() => {
@@ -119,6 +132,7 @@ const P2PChatComponent = ({
         }, 3000);
       }
     };
+
 
     const handleStopTyping = (data) => {
       if (data.userId === recipientId || data.user_id === recipientId) {
@@ -173,17 +187,21 @@ const P2PChatComponent = ({
   }, [initializeSocket]);
 
   const sendMessage = () => {
-    if (!newMessage.trim() || !userJoined) {
+    if ((!newMessage.trim() && !selectedFile )|| !userJoined) {
       return;
     }
+
+    const file = [selectedFile?.name, selectedFile]
     
     const messageData = {
-      message_content: newMessage.trim(),
+      message_content:  selectedFile && !newMessage.trim() ? null : newMessage.trim(),
       own_id: chatType === 'human' ? parseInt(ownId) : user_id, 
       recipient_id: chatType === "human" ? parseInt(recipientId) : recipientId,
-      type: 'human'
+      type: 'human',
+      file_packet: selectedFile ? file : []
     };
-    dispatch(onMessageSend(messageData))
+    dispatch(onMessageSend(messageData));
+    onFileReset();
     setNewMessage('');
 
     socketInitialized.emit('stop_typing', { userId: ownId });
@@ -304,7 +322,18 @@ const P2PChatComponent = ({
                           : 'bg-[#F3F4F6] text-[#151B25] rounded-lg'
                       } ${message.failed ? 'opacity-50 border border-red-300' : ''}`}
                     >
-                      <p className="text-sm leading-relaxed">{message.message_content}</p>
+                     {( message?.message_content && !message?.file_data)&& <p className="text-sm leading-relaxed">{message.message_content}</p>}
+                     { message?.file_data && <div className="text-sm leading-relaxed flex items-center gap-4 justify-between">
+                        <div><File size={18} className="text-black ml-0.5" /></div>
+                        <div>{message?.file_data[0]?.file_name}</div>
+                        { (message.sender_id !== ownId) && (message.sender_id !== user_id) && <div 
+                        className='cursor-pointer'
+                        onClick={()=> 
+                        handleFileDownLoad(message?.file_data[0].file_name, message?.file_data[0].file_url)} >
+                          <CircleArrowDown size={18} className="text-black ml-0.5" />
+                          </div>}
+                      </div>
+                      }
                     </div>
                     <div className={`flex items-center gap-1 mt-1 ${(message.sender_id === ownId ) || (message.sender_id === user_id) ? 'justify-end' : 'justify-start'}`}>
                       <span className="text-xs text-gray-500">
@@ -366,13 +395,7 @@ const P2PChatComponent = ({
             
             {/* Icons inside input */}
             <div className="absolute left-4 top-1/2 -translate-y-1/2 flex items-center gap-2">
-              <button 
-                disabled={!userJoined}
-                className="flex items-center justify-center hover:text-gray-700 transition-colors disabled:text-gray-300 disabled:cursor-not-allowed text-gray-500"
-                title="Attach file"
-              >
-                <Paperclip size={20} />
-              </button>
+            <FilePicker disabled={!userJoined} picker={picker} />
               
               <button 
                 className="flex items-center justify-center hover:text-gray-700 transition-colors disabled:text-gray-300 disabled:cursor-not-allowed text-gray-500"
@@ -387,7 +410,7 @@ const P2PChatComponent = ({
           {/* Send Button */}
           <button 
             onClick={sendMessage}
-            disabled={!newMessage.trim() || !userJoined}
+            disabled={(!newMessage.trim() && !selectedFile) || !userJoined}
             className="w-12 h-12 bg-blue-600 rounded-full flex items-center justify-center hover:bg-blue-700 transition-colors disabled:bg-gray-300 disabled:cursor-not-allowed shadow-sm flex-shrink-0"
           >
             <Send size={18} className="text-white ml-0.5" />

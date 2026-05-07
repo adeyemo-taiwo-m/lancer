@@ -14,6 +14,8 @@ import {
 import {initializeSocket} from '../../Components/socket';
 import useChatJoined from '../../hooks/useChatJoined';
 import useGetAuth from '../../utils/useGetAuth';
+import { PickerContext } from '../../utils/contexts/pickerContext';
+import useFilePicker from '../../hooks/useFilePicker';
 
 // Lazy load chat component
 const DirectMessageChat = lazy(() => import('./PersonalChat')); 
@@ -27,7 +29,8 @@ const MessagesComponent = ({job}) => {
   const {userJoined} = useChatJoined(job?.id);
   const getAuth = useGetAuth();
   const {user_id} = getAuth();
-
+  const directPicker = useFilePicker();
+  const groupPicker = useFilePicker();
   // Get current user ID helper
 
 
@@ -486,22 +489,33 @@ const MessagesComponent = ({job}) => {
                     </div>
                   </div>
                 }>
-                {selectedConversation.type === 'channel' && <DirectMessageChat
-                  ownId={selectedConversation.id}
-                  recipientId={selectedConversation.id}
-                  recipientName={selectedConversation.recipientName}
-                  chatType= {selectedConversation.chartType}
-                  className="h-full"
-                  initialMessage={selectedConversation.lastMessage} // ✅ Pass the initial message
-                />}
-                {selectedConversation.type === 'client' && <DirectMessageChat
-                  ownId={job?.employed_worker_info[0]?.id}
-                  recipientId={selectedConversation.id}
-                  recipientName={selectedConversation.recipientName}
-                  chatType= {selectedConversation.chartType}
-                  className="h-full"
-                  initialMessage={selectedConversation.lastMessage} // ✅ Pass the initial message
-                />}
+                {selectedConversation.type === 'channel' &&
+                <PickerContext.Provider value={groupPicker}>
+
+                  <DirectMessageChat
+                   ownId={selectedConversation.id}
+                   recipientId={selectedConversation.id}
+                   recipientName={selectedConversation.recipientName}
+                   chatType= {selectedConversation.chartType}
+                   className="h-full"
+                   picker={groupPicker}
+                   initialMessage={selectedConversation.lastMessage} // ✅ Pass the initial message
+                 />
+                </PickerContext.Provider>
+                }
+                {selectedConversation.type === 'client' && 
+                <PickerContext.Provider value={directPicker}>
+                  <DirectMessageChat
+                    ownId={job?.employed_worker_info[0]?.id}
+                    recipientId={selectedConversation.id}
+                    recipientName={selectedConversation.recipientName}
+                    chatType= {selectedConversation.chartType}
+                    className="h-full"
+                    picker={directPicker}
+                    initialMessage={selectedConversation.lastMessage} // ✅ Pass the initial message
+                  />
+                </PickerContext.Provider>
+                }
                 </Suspense>
               </div>
             )
