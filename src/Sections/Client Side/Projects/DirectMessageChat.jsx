@@ -56,7 +56,6 @@ const P2PChatComponent = ({
     const socketInstance = initializeSocket();
     setSocketIo(socketInstance);
     const handleNewMessage = (message) => {
-      console.log(message)
       setMessages(prev =>  [...prev, message]);
     }
     const handleStatusUpdate = (update) => {
@@ -91,6 +90,10 @@ const P2PChatComponent = ({
       type: 'human',
       file_packet: selectedFile ? file : []
     };
+
+    setMessages((prevM)=>{
+      return [...prevM, messageData]
+    })
     dispatch(onMessageSend(messageData));
     picker.onFileReset();
     setNewMessage('');
@@ -204,8 +207,9 @@ const P2PChatComponent = ({
             {messages?.map((message, index) => (
               <div
                 key={index}
-                className={`flex ${ message.sender_tag === "sender_a" ? 'justify-end' : 'justify-start'}`}
+                className={`flex ${ (message.sender_tag === "sender_a" || message?.own_id === ownId) ? 'justify-end' : 'justify-start'}`}
               >
+                
                 <div className="flex items-end space-x-2 max-w-xs sm:max-w-sm md:max-w-md">
                   {/* {(message.sender !== ownId && message.sender != ownId) && (
                     <div className="w-8 h-8 bg-gradient-to-br from-blue-400 to-blue-600 rounded-full flex items-center justify-center flex-shrink-0 mb-1">
@@ -221,15 +225,16 @@ const P2PChatComponent = ({
                   >
                     {(!message?.file_data && message?.message_content !== null) && <p className="text-sm leading-relaxed">{message?.message_content}</p>}
                     {(message?.file_data && message?.message_content === null)  && <div className='flex justify-between items-center gap-4'>
-                      <div><File size={18} className="text-white ml-0.5" /></div>
+                      <div><File size={18} className= {` ml-0.5 ${(message.sender_tag === 'sender_a') ? 'text-white' : 'text-black'}`} /></div>
                       <div>{message?.file_data[0].file_name}</div>
                       { (message.sender_tag === 'sender_b') && <div className='cursor-pointer' 
                       onClick={()=> downloadFileFromUrl(message?.file_data[0]?.file_name, message?.file_data[0]?.file_url)}>
-                        <CircleArrowDown size={18} className="text-white ml-0.5" /></div>}
+                        <CircleArrowDown size={18} className= {` ml-0.5 ${(message.sender_tag === 'sender_a') ? 'text-white' : 'text-black'}`}
+                        /></div>}
                       </div> }
                     <div className="flex items-center justify-end mt-1">
                       <span className={`text-xs ${(message.sender_tag === 'sender_a') ? 'text-blue-100' : 'text-gray-500'}`}>
-                        {formatTime(message.timestamp)}
+                        {formatTime(message.timestamp ?? new Date().getTime())}
                       </span>
                       {message.sender_tag === 'sender_a' && (
                         <span className="text-xs text-blue-100 ml-2">
@@ -248,7 +253,7 @@ const P2PChatComponent = ({
             ))}
             
             {/* Typing Indicator */}
-            {isTyping && (
+            {/* {isTyping && (
               <div className="flex justify-start">
                 <div className="flex items-end space-x-2">
                   <div className="w-8 h-8 bg-gradient-to-br from-blue-400 to-blue-600 rounded-full flex items-center justify-center flex-shrink-0">
@@ -263,7 +268,7 @@ const P2PChatComponent = ({
                   </div>
                 </div>
               </div>
-             )} 
+             )}  */}
           </>
         )}
         
