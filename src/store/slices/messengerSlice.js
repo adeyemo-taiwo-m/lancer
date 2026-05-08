@@ -25,7 +25,7 @@ const messengerSlice = createSlice({
                     message_content,
                     own_id,
                     recipient_id,
-                    file_packet: type === 'human' ? file_packet : null
+                    file_packet: file_packet 
                 }
                 if(type === 'ai'){
                     socket.emit('send_agent_message', message);

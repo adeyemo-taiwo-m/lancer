@@ -158,15 +158,13 @@ const AISidebarChat = ({
     let msg = [];
     let messageContent;
     chatQuery?.message_history?.forEach((cht) => {
-        if(cht.message_content.includes('client_MESSAGE')){
-          messageContent = cht.message_content.split('-> ')[1];
+        if(cht?.message_content?.includes('client_MESSAGE')){
+          messageContent = cht?.message_content?.split('-> ')[1];
           cht.message_content = messageContent;
         }
         msg.push(cht);
-        setMessages(prev => {
-          if(prev.length > 0) return prev;
-          return msg || [];
-        });
+        const filteredMessages = msg.filter((m)=> (m?.message_content !== null || m?.file_data !== null));
+        setMessages(filteredMessages);
       }
     )
   }, [chatQuery?.message_history]);
@@ -263,18 +261,13 @@ const AISidebarChat = ({
     }
   };
 
-  const handleSendMessage = async () => {
+  const handleSendMessage =  () => {
     // USE NEW REDUX STATUS
     if ((!inputValue && attachments.length === 0) ) return;
 
-    // setMessages(prev => StatusManager.markLastStatusComplete(prev));
+  
 
-    let uploadedFiles = [];
-    if (attachments.length > 0) {
-      uploadedFiles = await uploadFiles();
-    }
-
-    if (inputValue) {
+    if (inputValue || attachments.length > 0) {
       const messageId = `msg-${Date.now()}-${Math.random()}`;
       const userMessage = {
         id: messageId,
@@ -287,11 +280,15 @@ const AISidebarChat = ({
         sender_tag: 'user',
         isStatus: false
       };
+      const file = [attachments[0]?.name, attachments[0]];
+      console.log(file, attachments)
       const message = {
-        message_content: userMessage.message_content,
+        message_content: (!userMessage?.message_content && attachments) ?  null : userMessage.message_content,
         own_id: userMessage.sender_id,
         recipient_id: userMessage.recipient_id,
-        type: 'ai'
+        type: 'ai',
+        file_packet: attachments ? file : []
+
       }
       const {message_content, own_id, recipient_id} = message;
       setMessages(prev => [...prev, {message_content, own_id, recipient_id}]);

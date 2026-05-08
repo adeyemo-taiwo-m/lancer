@@ -87,8 +87,8 @@ const GroupChat = ({ userId, projectId, clientId, className = '', picker }) => {
 
   // Get user info from map
   const getUserInfo = (profile, senderId) => {
-    const username = profile.split(' ');
-    const firstname = username[0].charAt(0);
+    const username = profile?.split(' ');
+    const firstname = username[0]?.charAt(0);
     // Fallback for unknown users
     return {
       id: senderId,
@@ -184,7 +184,7 @@ const GroupChat = ({ userId, projectId, clientId, className = '', picker }) => {
   }, [messages]);
 
   const handleSendMessage = () => {
-    if (!recipientId || !userJoined || !selectedFile) return;
+    if ((!recipientId && !selectedFile )|| !userJoined ) return;
     const file = [selectedFile?.name, selectedFile];
     const message = {
       message_content: (selectedFile && !messageInput) ? null : messageInput.trim(),

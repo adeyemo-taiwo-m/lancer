@@ -135,84 +135,84 @@ const GroupChat = ({ userId, projectId, clientId, className = '' }) => {
     }
   };
 
-  const fetchProjectData = async () => {
-    if (!projectId) return null;
+  // const fetchProjectData = async () => {
+  //   if (!projectId) return null;
     
-    setIsLoading(true);
-    setError(null);
-    try {
-      const token = localStorage.getItem('access_jwt');
-      const API_URL = import.meta.env.VITE_API_URL;
+  //   setIsLoading(true);
+  //   setError(null);
+  //   try {
+  //     const token = localStorage.getItem('access_jwt');
+  //     const API_URL = import.meta.env.VITE_API_URL;
       
-      // Check if user is client or freelancer to determine endpoint
-      const endpoint = isClient ? '/api/projects' : '/api/jobs';
-      const response = await fetch(`${API_URL}${endpoint}`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-      });
+  //     // Check if user is client or freelancer to determine endpoint
+  //     const endpoint = isClient ? '/api/projects' : '/api/jobs';
+  //     const response = await fetch(`${API_URL}${endpoint}`, {
+  //       headers: {
+  //         Authorization: `Bearer ${token}`,
+  //         'Content-Type': 'application/json',
+  //       },
+  //     });
       
-      if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+  //     if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
       
-      const data = await response.json();
+  //     const data = await response.json();
       
-      if (data.well_received) {
-        let targetProject = null;
+  //     if (data.well_received) {
+  //       let targetProject = null;
         
-        if (isClient) {
-          // Client: search in projects array
-          const projects = data.projects || [];
-          for (const projectObj of projects) {
-            const projectKey = Object.keys(projectObj)[0];
-            const project = projectObj[projectKey];
-            if (String(project.id) === String(projectId)) {
-              targetProject = project;
-              break;
-            }
-          }
-        } else {
-          // Freelancer: find job matching projectId, then construct project-like object
-          const jobs = data.jobs || [];
-          const matchingJob = jobs.find(job => String(job.project_id) === String(projectId));
+  //       if (isClient) {
+  //         // Client: search in projects array
+  //         const projects = data.projects || [];
+  //         for (const projectObj of projects) {
+  //           const projectKey = Object.keys(projectObj)[0];
+  //           const project = projectObj[projectKey];
+  //           if (String(project.id) === String(projectId)) {
+  //             targetProject = project;
+  //             break;
+  //           }
+  //         }
+  //       } else {
+  //         // Freelancer: find job matching projectId, then construct project-like object
+  //         const jobs = data.jobs || [];
+  //         const matchingJob = jobs.find(job => String(job.project_id) === String(projectId));
           
-          if (matchingJob) {
-            // Construct a project-like structure from job data
-            targetProject = {
-              id: matchingJob.project_id,
-              client_id: matchingJob.client_id,
-              project_title: `Project ${matchingJob.project_id}`,
-              group_chat: matchingJob.project_group_chat,
-              status: 'active',
-              jobs: [matchingJob] // Include just this job
-            };
-          }
-        }
+  //         if (matchingJob) {
+  //           // Construct a project-like structure from job data
+  //           targetProject = {
+  //             id: matchingJob.project_id,
+  //             client_id: matchingJob.client_id,
+  //             project_title: `Project ${matchingJob.project_id}`,
+  //             group_chat: matchingJob.project_group_chat,
+  //             status: 'active',
+  //             jobs: [matchingJob] // Include just this job
+  //           };
+  //         }
+  //       }
         
-        if (!targetProject) {
-          setError(`Project ${projectId} not found`);
-          return null;
-        }
+  //       if (!targetProject) {
+  //         setError(`Project ${projectId} not found`);
+  //         return null;
+  //       }
         
-        setProjectData(targetProject);
+  //       setProjectData(targetProject);
         
-        // Build user map from the project data and sender profile
-        const newUserMap = buildUserMap(targetProject, senderProfile);
-        setUserMap(newUserMap);
+  //       // Build user map from the project data and sender profile
+  //       const newUserMap = buildUserMap(targetProject, senderProfile);
+  //       setUserMap(newUserMap);
         
 
         
-        return targetProject;
-      }
-      return null;
-    } catch (err) {
-      setError('Error loading project: ' + err.message);
-      console.error('Error:', err);
-      return null;
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  //       return targetProject;
+  //     }
+  //     return null;
+  //   } catch (err) {
+  //     setError('Error loading project: ' + err.message);
+  //     console.error('Error:', err);
+  //     return null;
+  //   } finally {
+  //     setIsLoading(false);
+  //   }
+  // };
 
   // const fetchMessages = async () => {
   //   if (!recipientId) return;
