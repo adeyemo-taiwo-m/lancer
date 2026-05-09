@@ -193,6 +193,7 @@ const GroupChat = ({ userId, projectId, clientId, className = '', picker }) => {
       type: 'human',
       file_packet: selectedFile ? file : []
     }
+    // setMessages((prevM) => [...prevM, message]); 
     dispatch(onMessageSend(message));
     onFileReset();
     setMessageInput('');
@@ -431,7 +432,7 @@ const GroupChat = ({ userId, projectId, clientId, className = '', picker }) => {
                             {userInfo.firstname} {userInfo.lastname}
                           </p>
                         )}
-                        {(msg?.message_content?.trim() !== null && !msg?.file_data) && <div
+                        {(msg?.message_content?.trim() !== null && (!msg?.file_packet || !msg?.file_data )) && <div
                          className={`px-4 py-2.5 rounded-2xl
                           text-sm leading-relaxed shadow-sm ${
                           isFromUser
@@ -460,6 +461,19 @@ const GroupChat = ({ userId, projectId, clientId, className = '', picker }) => {
                           >
                             <CircleArrowDown size={18} className={`ml-0.5 ${isFromUser ? 'text-white' : 'text-black'}`} /></div>}
                         </div>}
+
+                        {((msg?.file_data || msg.file_packet ) && msg?.message_content) && <div className='flex flex-col gap-4'>
+                          <div className='flex justify-between items-center gap-4'>
+                            <div><File size={18} className= {` ml-0.5 ${isFromUser ? 'text-white' : 'text-black'}`} /></div>
+                            <div>{msg?.file_data[0]?.file_name}</div>
+                              { (msg.sender_tag === 'sender_b') && <div className='cursor-pointer' 
+                              onClick={()=> downloadFileFromUrl(msg?.file_data[0]?.file_name, msg?.file_data[0]?.file_url)}>
+                              <CircleArrowDown size={18} className= {` ml-0.5 ${isFromUser ? 'text-white' : 'text-black'}`}
+                            /></div>}
+                          </div>
+
+                          <p className="text-sm leading-relaxed">{msg?.message_content}</p>
+                        </div> }
                         
                         <span className={`text-xs mt-1 px-1 ${isFromUser ? 'text-gray-500' : 'text-gray-400'}`}>
                           {formatTime(msg.timestamp)}

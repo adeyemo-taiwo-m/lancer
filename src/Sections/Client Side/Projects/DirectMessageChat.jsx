@@ -218,12 +218,29 @@ const P2PChatComponent = ({
                   )} */}
                   <div
                     className={`px-4 py-2.5 rounded-2xl ${
-                      (message.sender_tag === 'sender_a')
+                      (message.sender_tag === 'sender_a' || message?.own_id === ownId)
                         ? 'bg-[#2255D7] text-white rounded-lg'
                         : 'bg-[#F3F4F6] text-[#151B25] rounded-lg'
                     } ${message.failed ? 'opacity-50 border border-red-300' : ''}`}
                   >
+                    {/* When messaage only this is displayed */}
                     {(!message?.file_data && message?.message_content !== null) && <p className="text-sm leading-relaxed">{message?.message_content}</p>}
+
+                    {/* When message and has both file and message this is displayed  */}
+                    {((message?.file_data|| message.file_packet ) && message?.message_content) && <div className='flex flex-col gap-4'>
+                      <div className='flex justify-between items-center gap-4'>
+                        <div><File size={18} className= {` ml-0.5 ${(message.sender_tag === 'sender_a') ? 'text-white' : 'text-black'}`} /></div>
+                        <div>{message?.file_data[0]?.file_name}</div>
+                          { (message.sender_tag === 'sender_b') && <div className='cursor-pointer' 
+                            onClick={()=> downloadFileFromUrl(message?.file_data[0]?.file_name, message?.file_data[0]?.file_url)}>
+                          <CircleArrowDown size={18} className= {` ml-0.5 ${(message.sender_tag === 'sender_a') ? 'text-white' : 'text-black'}`}
+                          /></div>}
+                      </div>
+
+                      <p className="text-sm leading-relaxed">{message?.message_content}</p>
+                    </div> }
+
+                    {/* When message has file only this is displayed */}
                     {(message?.file_data && message?.message_content === null)  && <div className='flex justify-between items-center gap-4'>
                       <div><File size={18} className= {` ml-0.5 ${(message.sender_tag === 'sender_a') ? 'text-white' : 'text-black'}`} /></div>
                       <div>{message?.file_data[0].file_name}</div>
@@ -232,18 +249,19 @@ const P2PChatComponent = ({
                         <CircleArrowDown size={18} className= {` ml-0.5 ${(message.sender_tag === 'sender_a') ? 'text-white' : 'text-black'}`}
                         /></div>}
                       </div> }
+                    {/* message date */}
                     <div className="flex items-center justify-end mt-1">
-                      <span className={`text-xs ${(message.sender_tag === 'sender_a') ? 'text-blue-100' : 'text-gray-500'}`}>
+                      <span className={`text-xs ${(message.sender_tag === 'sender_a' || message.own_id === ownId) ? 'text-blue-100' : 'text-gray-500'}`}>
                         {formatTime(message.timestamp ?? new Date().getTime())}
                       </span>
-                      {message.sender_tag === 'sender_a' && (
+                      {(message.sender_tag === 'sender_a' || message?.own_id === ownId) && (
                         <span className="text-xs text-blue-100 ml-2">
                           {message.is_read ? '✓✓' : '✓'}
                         </span>
                       )}
                     </div>
                   </div>
-                  { message.sender_tag === 'sender_a' && (
+                  {(message.sender_tag === 'sender_a' || message?.own_id === ownId) && (
                     <div className="w-8 h-8 bg-gradient-to-br from-blue-400 to-blue-600 rounded-full flex items-center justify-center flex-shrink-0 mb-1">
                       <User size={16} className="text-white" />
                     </div>

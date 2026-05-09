@@ -290,8 +290,8 @@ const AISidebarChat = ({
         file_packet: attachments ? file : []
 
       }
-      const {message_content, own_id, recipient_id} = message;
-      setMessages(prev => [...prev, {message_content, own_id, recipient_id}]);
+   
+      setMessages(prev => [...prev, message]);
       dispatch(onMessageSend(message))
     }
     setIsTyping(true);
@@ -339,15 +339,15 @@ const AISidebarChat = ({
     );
   }
 
-  if( !agentStatusUpdate?.update && messages.length === 0){
-    return (<div className={`flex flex-col h-full bg-white ${className} border-l border-gray-200`}>
-      <div className="flex-1 flex items-center justify-center">
-        <div className="text-center">
-          {assistantName?.agentName} has an Empty History
-        </div>
-      </div>
-    </div>)
-  }
+  // if( !agentStatusUpdate?.update && messages.length === 0){
+  //   return (<div className={`flex flex-col h-full bg-white ${className} border-l border-gray-200`}>
+  //     <div className="flex-1 flex items-center justify-center">
+  //       <div className="text-center">
+  //         {assistantName?.agentName} has an Empty History
+  //       </div>
+  //     </div>
+  //   </div>)
+  // }
 
 
   return (
@@ -384,10 +384,11 @@ const AISidebarChat = ({
               )}
               <div className={`flex flex-col ${message.recipient_id === 'client_assistant'|| message.sender_tag !== 'sender_b' ? 'items-end' : 'items-start'} max-w-[80%]`}>
                 <div className={`px-3 py-2 text-sm rounded-xl shadow-sm ${message.recipient_id === 'client_assistant'|| message.sender_tag !== 'sender_b'? 'bg-blue-600 text-white rounded-tr-none' : 'bg-gray-100 text-gray-800 rounded-tl-none'}`}>
-                  {message.isFile && message.fileUrl ? (
+                  {((message.file_data || message.file_packet) && !message.message_content )? (
                     <a href={message.fileUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 hover:underline">
                       <FileText size={16} />
-                      <span>{message.filename}</span>
+                      {console.log(message.file_packet)}
+                      <span>{ message.file_packet ? message.file_packet[0] :  message.file_data[0].file_name}</span>
                       {message.size_bytes && <span className="text-xs opacity-75">({formatFileSize(message.size_bytes)})</span>}
                     </a>
                   ) : (
