@@ -123,24 +123,27 @@ const DynamicDashboard = () => {
   const projects = (p)=>{
     let totalBudget = 0;
     let precentages = [];
+    //project count must be outside to main a proper loop result
+    const projectCount = [];
     p?.forEach((project)=>{
         totalBudget += project.budget;
         
         const percentage  = projectTimeDiff('projeectInPercentage', project);
         precentages.push(percentage);
-        // setProjectPercentage(percentage);
+       
         if (project.status !== 'completed'){
-          let count = 0;
-          setActiveProjects(count+=1);
+          projectCount.push(project.status);
+          setActiveProjects(projectCount.length);
           let upcomingDeadline = 0;
           const daysLeft = projectTimeDiff('upcomingDeadline', project);
           if(daysLeft <= 7){
             setUpcomingDeadline(upcomingDeadline += 1);
           }
         }else{
-          let completed = 0;
-          setCompletedProjects(completed+=1);
+          projectCount.push(project.status)
+          setCompletedProjects(project.length);
         }
+        
       })
       setBudget(totalBudget);
       setProjectPercentage(precentages)
