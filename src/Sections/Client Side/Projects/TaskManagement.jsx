@@ -3,6 +3,7 @@ import { Search, Filter, Plus, CheckCircle, Clock, AlertCircle, Ellipsis } from 
 import TableComponent from '../../../utils/table/TableComponent';
 import Modal from '../../../utils/modal/modal';
 import usePost from '../../../hooks/services/usePost';
+import useAxiosPrivate from '../../../Components/axios/useAxiosPrivate';
 
 const TaskManagementComponent = ({ project }) => {
   const [tasks, setTasks] = useState([]);
@@ -27,6 +28,7 @@ const TaskManagementComponent = ({ project }) => {
   });
   const {postData, loading, data} = usePost();
   const formRef = useRef(null);
+  const request = useAxiosPrivate();
 
 
   const tableHeaderColumn = [
@@ -153,6 +155,8 @@ const TaskManagementComponent = ({ project }) => {
         status: 'to-do'
       });
       setIsOpen(false);
+      const id = sessionStorage.getItem('PROJECT_ID');
+      request.get(`project/${id}`);
     }
   }
 
