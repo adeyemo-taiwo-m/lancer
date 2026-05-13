@@ -18,11 +18,19 @@ const useAxiosPrivate = () => {
             (config)=> {
                 if (!config?.headers['Authorization']){
                     const getAuthData = getAuth();
-                    config?.headers.set(
-                        {
-                            'Authorization': `Bearer ${getAuthData.access_jwt}`,
-                        }
-                    )
+                    //this process a post request with the formdata ie while using formdata no need to set Content-Type
+                    if(getAuthData.access_jwt && config.data instanceof FormData) {
+                        config.headers.set({
+                           'Authorization': `Bearer ${getAuthData.access_jwt}`
+                        })
+                    }else{
+                        config?.headers.set(
+                            {
+                                'Authorization': `Bearer ${getAuthData.access_jwt}`,
+                                'Content-Type': 'application/json'
+                            }
+                        )
+                    }
                 }
                 
                 return config;

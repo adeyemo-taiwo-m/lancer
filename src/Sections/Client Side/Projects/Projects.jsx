@@ -229,7 +229,7 @@ const FullProjectDashboard = () => {
                   getJobStat(job);
                   return <tr key={job.id} className="border-b border-gray-100 last:border-b-0">
                     <td className="py-4 px-4">
-                      <p className="text-sm font-medium text-gray-900">{job.tasks[index]?.title}</p>
+                      <p className="text-sm font-medium text-gray-900">{job.job_title}</p>
                     </td>
                     <td className="py-4 px-4">
                       <p className="text-sm text-gray-600">

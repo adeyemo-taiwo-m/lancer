@@ -1,5 +1,8 @@
-import React, { useState, useEffect } from 'react';
-import { Search, Filter, Plus, CheckCircle, Clock, AlertCircle } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Search, Filter, Plus, CheckCircle, Clock, AlertCircle, Ellipsis } from 'lucide-react';
+import TableComponent from '../../../utils/table/TableComponent';
+import Modal from '../../../utils/modal/modal';
+import usePost from '../../../hooks/services/usePost';
 
 const TaskManagementComponent = ({ project }) => {
   const [tasks, setTasks] = useState([]);
@@ -9,6 +12,30 @@ const TaskManagementComponent = ({ project }) => {
   const [activeTab, setActiveTab] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [subMenu, setSubmenu] = useState(0);
+  const [isOpen, setIsOpen] = useState(false);
+  const [freelancers, setFreeLancers] = useState([]);
+  const [formValue, setFormValue] = useState({
+    task_title: '',
+    task_objective: '',
+    task_priority: '',
+    file: null,
+    completion_time: 0,
+    freelancer_id: 0, 
+    job_id: 0,
+    project_id: 0,
+    status: 'to-do'
+  });
+  const {postData, loading, data} = usePost();
+  const formRef = useRef(null);
+
+
+  const tableHeaderColumn = [
+    {columnLabel: 'Task', render: (row)=> <span className="text-sm font-medium text-gray-900">{row.task}</span>, id: 1 },
+    {columnLabel: 'Assignee', render: (row)=> <span className="text-sm font-medium text-gray-700">{row.assignee}</span>, id: 2 },
+    {columnLabel: 'Status', render: (row)=> <span>{getStatusBadge(row.status)}</span>, id: 3 },
+    {columnLabel: 'Task Objective', render: (row)=> <span className="text-sm font-medium text-gray-700">{row.task_objective}</span>, id: 4 },
+    {columnLabel: 'Action', render: (row)=> <span className="text-sm font-medium text-gray-700"><Ellipsis /></span>, id: 5 }
+  ]
 
   useEffect(() => {
     if (project) {
@@ -23,49 +50,24 @@ const TaskManagementComponent = ({ project }) => {
   const processTasksData = (data) => {
     if (!data || !data.jobs) return;
 
-    const processedTasks = [];
-
-    data.jobs.forEach(job => {
+    const processedTasks = []
+    //Use map and set to remove duplicate object
+    const freelancerMap = new Map();
+    data.tasks.forEach((task, index) => {
       // Create tasks from employed workers
-      // console.log(job)
-      job.employed_worker_info?.forEach((worker, index) => {
-        processedTasks.push({
-          id: `${job.id}-${worker.id}-${index}`,
-          jobId: job.id,
-          title: job.tasks[index].title,
-          description: job.metrics || 'No description available',
-          assignee: `${worker.firstname} ${worker.lastname}`,
-          assigneeFirstName: worker.firstname,
-          assigneeLastName: worker.lastname,
-          milestone: data.milestones[index].milestone_title,
-          objective: job.tasks[index].task_objective,
-          assigneeEmail: worker.email,
-          status: job.status === 'completed' ? 'Completed' : 'In Progress',
-          dueDate: calculateDueDate(data.init_date, job.duration),
-          isCompleted: job.status === 'completed' || job.employed_worker_info?.length > 0,
-        });
-      });
-
-      // If no employed workers, create a task with "Unassigned"
-      if (job.employed_worker_info?.length === 0) {
-        const potentialHire = job.potential_hire_info?.[0];
-        processedTasks.push({
-          id: `${job.id}-unassigned`,
-          jobId: job.id,
-          title: job.title,
-          description: job.metrics || 'No description available',
-          assignee: 'Unassigned',
-          assigneeFirstName: '',
-          assigneeLastName: '',
-          assigneeEmail: '',
-          status: 'Pending',
-          dueDate: calculateDueDate(data.init_date, job.duration),
-          isCompleted: false,
-          potentialAssignee: potentialHire ? `${potentialHire.firstname} ${potentialHire.lastname}` : null
-        });
-      }
+      processedTasks.push(task);
     });
-
+    processedTasks.forEach((task)=>{
+      freelancerMap.set(task.assigned_worker_id, {
+        freelancer_id: task.assigned_worker_id,
+        assignee: task.assignee,
+        job_id: task.job_id,
+        completion_time: task.completion_time,
+        project_id: task.project_id
+      })
+    })
+    const arr = [...freelancerMap.values()]
+    setFreeLancers(arr);
     setTasks(processedTasks);
     setFilteredTasks(processedTasks);
   };
@@ -93,9 +95,9 @@ const TaskManagementComponent = ({ project }) => {
             Completed
           </span>
         );
-      case 'in progress':
+      case 'in_progress':
         return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-700">
+          <span className="inline-flex text-nowrap items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-700">
             <Clock size={14} />
             In Progress
           </span>
@@ -126,10 +128,39 @@ const TaskManagementComponent = ({ project }) => {
     // }
   };
 
+  const createTask = () => {
+    setIsOpen(true)
+  }
+
+  const handleCreateTask = (event) => {
+    event.preventDefault();
+    const formData = new FormData()
+    for( let [key, value] of Object.entries(formValue)){
+      formData.append(key, value);
+    }
+    postData('task', formData);
+    if(data.well_received){
+      formRef?.current.reset();
+      setFormValue({
+        task_title: '',
+        task_objective: '',
+        task_priority: '',
+        file: null,
+        completion_time: 0,
+        freelancer_id: 0, 
+        job_id: 0,
+        project_id: 0,
+        status: 'to-do'
+      });
+      setIsOpen(false);
+    }
+  }
+
   const handleComplete = (task) => {
     console.log('Completing task:', task);
     // Add your complete logic here
   };
+
 
   // Filter tasks based on tab and search
   useEffect(() => {
@@ -185,7 +216,9 @@ const TaskManagementComponent = ({ project }) => {
               <Filter size={18} className="text-gray-600" />
             </button>
           </div>
-          <button className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white text-sm font-semibold rounded-lg hover:bg-blue-700 transition-colors">
+          <button className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white text-sm font-semibold rounded-lg hover:bg-blue-700 transition-colors"
+          onClick={createTask}
+          >
             <Plus size={18} />
             Create Task
           </button>
@@ -241,86 +274,75 @@ const TaskManagementComponent = ({ project }) => {
         </div>
 
         {/* Task Table */}
-        <div className="overflow-x-auto" >
-          <table className="w-full">
-            <thead className="bg-gray-50 border-b border-gray-200">
-              <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-12">
-                  <input type="checkbox" className="rounded border-gray-300" />
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Task</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Assignee</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Milestone</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Task Objective</th>
-                {/* <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Due Date</th> */}
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="bg-white divide-y divide-gray-200" >
-              {filteredTasks.length > 0 ? (
-                filteredTasks.map((task, index) => (
-                  <tr key={index} className="hover:bg-gray-50 transition-colors">
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <input
-                        type="checkbox"
-                        checked={task.isCompleted}
-                        onChange={() => {}}
-                        className="rounded border-gray-300"
-                      />
-                    </td>
-                    <td className="px-6 py-4">
-                      <p className="text-sm font-medium text-gray-900">{task.title}</p>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <p className="text-sm text-gray-700">{task.assignee}</p>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      {getStatusBadge(task.status)}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <p className="text-sm text-gray-700">{task.milestone}</p>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <p className="text-sm text-gray-700">{task.objective}</p>
-                    </td>
-                    {/* <td className="px-6 py-4 whitespace-nowrap">
-                      <p className="text-sm text-gray-700">{formatDate(task.dueDate)}</p>
-                    </td> */}
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="flex items-center gap-2 relative">
-                        <button
-                          onClick={() => setSubmenu(task.jobId)}
-                          className="text-blue-600 hover:text-blue-700 text-sm font-medium transition-colors"
-                        >
-                          Edit
-                        </button>
-                       {subMenu == task.jobId &&  <div className='absolute bg-white p-2'>Download File</div>
-                       }
-                        {!task.isCompleted && (
-                          <button
-                            onClick={() => handleComplete(task)}
-                            className="text-green-600 hover:text-green-700 text-sm font-medium transition-colors"
-                          >
-                            Complete
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan="6" className="px-6 py-12 text-center text-gray-500">
-                    No tasks found
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+        <TableComponent 
+          tableHeadList={tableHeaderColumn} 
+          tableBodyList={filteredTasks.length > 0 ? filteredTasks : tasks}
+        />
       </div>
+        <Modal open={isOpen} onClose={(open)=> setIsOpen(!open)} modalTitle={'Create Task'}>
+            <div className='px-4 py-2'>
+              <form onSubmit={handleCreateTask} ref={formRef}>
+                <div className='flex justify-between items-center gap-4 flex-wrap'>
+                  <div className='flex flex-col gap-2 w-full'>
+                    <label htmlFor="task_title" >Task Title</label>
+                    <input type="text" placeholder='Enter a task title...' className='border border-gray-400 p-2 rounded-xl' onChange=
+                    {(e)=>setFormValue((prev)=>{
+                      return {...prev, task_title: e.target.value}
+                    })} />
+                  </div>
+                  <div className='flex flex-col gap-2 w-full'>
+                    <label htmlFor="task_obj" >Task Objective</label>
+                    <textarea  rows={5} type="text" placeholder='Enter a task Objective...' className='border border-gray-400 p-2 rounded-xl' 
+                    onChange={(e)=> setFormValue((prev)=>{
+                      return { ...prev, task_objective: e.target.value}
+                    })} ></textarea>
+                  </div>
+                </div>
+                <div className='flex justify-between items-center gap-4 md:flex-nowrap flex-wrap'>
+                  <div className='flex flex-col gap-2 w-full'>
+                    <label htmlFor="task_prio" >Task Priority</label>
+                    <input type="text" placeholder='Enter a task priority...' className='border border-gray-400 p-2 rounded-xl' 
+                    onChange={(e)=> setFormValue((prev)=>{
+                      return {...prev, task_priority: e.target.value}
+                    })}/>
+                  </div>
+                  <div className='flex flex-col gap-2 w-full'>
+                    <label htmlFor="Select freelancer">Select Freelancer</label>
+                    <select name="freelancers" id="freelancers" 
+                      className='border border-gray-400 p-2 rounded-xl'
+                      onChange={(e)=>{
+                        const task = e.target.value;
+                        const selectedTask = freelancers.find((t)=> t.freelancer_id === Number(task));
+                        if(!selectedTask) return;
+                          setFormValue((prev)=>{
+                            return {...prev, 
+                              completion_time: selectedTask.completion_time, 
+                              project_id: project.id, 
+                              job_id: selectedTask.job_id, freelancer_id: selectedTask.freelancer_id }
+                          })
+                      }}
+                     >
+                      <option value="">--select freelncer--</option>
+                      {freelancers.map((t, idx)=>{
+                        return <option key={idx} value={`${t.freelancer_id}`} >{t.assignee}</option>
+                      })}
+                    </select>
+                  </div>
+                </div>
+                <div>
+                  <input type="file" onChange={(e)=> setFormValue((prev)=>{
+                    return {...prev, file: [e.target.files[0].name, e.target.files[0]]}
+                  })} />
+                </div>
+                <div className='
+                flex items-center justify-center border border-transparent mt-4 cursor-pointer
+                rounded-xl py-4 px-2 bg-blue-600 text-white text-sm font-semibold rounded-lg hover:bg-blue-700 transition-colors
+                '><button disabled={loading} className='w-full cursor-pointer' type='submit'>{ !loading ?  'Create Task' : 'Creaating Task...'}</button></div>
+              </form>
+            </div>
+        </Modal>
     </div>
+
   );
 };
 
