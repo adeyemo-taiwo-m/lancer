@@ -155,7 +155,7 @@ const TaskManagementComponent = ({ project }) => {
         status: 'to-do'
       });
       setIsOpen(false);
-      const id = sessionStorage.getItem('PROJECT_ID');
+      // const id = sessionStorage.getItem('PROJECT_ID');
       request.get(`project/${id}`);
     }
   }
