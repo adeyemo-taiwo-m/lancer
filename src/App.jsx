@@ -1,6 +1,7 @@
 import React, { Suspense, lazy } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
+import { ToastContainer } from "react-toastify";
 
 
 import Signup from './Components/New users/Signup';
@@ -55,6 +56,14 @@ const PageLoader = () => (
 const App = () => {
     return (
         <HelmetProvider>
+            <ToastContainer
+              position="top-right"
+              autoClose={3000}
+              hideProgressBar={false}
+              newestOnTop
+              closeOnClick
+              pauseOnHover
+            />
             <Router>
                 <Suspense fallback={<PageLoader />}>
                     <Routes>
