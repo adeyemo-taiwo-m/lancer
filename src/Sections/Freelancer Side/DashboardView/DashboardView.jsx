@@ -3,8 +3,6 @@ import { Calendar, Clock, User, ArrowRight, MessageSquare, CheckCircle, Dot, Cir
 import useAxiosGetRequest from '../../../hooks/services/useAxiosGetRequest';
 import useProfile from '../../../hooks/useProfile';
 import { useNavigate } from 'react-router-dom';
-import { HiListBullet } from 'react-icons/hi2';
-import { GiBullets } from 'react-icons/gi';
 import { axiosPrivateInstance } from '../../../Components/axios/axios';
 
 
@@ -15,14 +13,58 @@ const statusMap = {
   "active": "#8B5CF6",     // Purple 
 };
 
-const ActivityCard = ({ title, age, type }) => {
+
+const getTimeAgo = (dateString) => {
+  if (!dateString) return '---';
+
+  const date = new Date(dateString);
+  const now = new Date();
+  const diffMs = now - date;
+
+
+  if (diffMs < 60000) return 'Just now';  //"just now" (less than 1 minute)
+
+  const diffMins = Math.floor(diffMs / 60000);
+  const diffHours = Math.floor(diffMs / 3600000);
+
+  if (diffMins < 60) return `${diffMins} minute${diffMins > 1 ? 's' : ''} ago`;
+  if (diffHours < 24) return `${diffHours} hour${diffHours > 1 ? 's' : ''} ago`;
+
+  const diffDays = Math.floor(diffMs / 86400000);
+
+  if (diffDays === 1) return 'Yesterday';
+  if (diffDays < 7) return `${diffDays} days ago`;
+  if (diffDays < 31) {
+    const weeks = Math.floor(diffDays / 7);
+    return `${weeks} week${weeks > 1 ? 's' : ''} ago`;
+  }
+
+  // Monthly logic: compare year and month to account for 28, 30, and 31-day months
+  let months = (now.getFullYear() - date.getFullYear()) * 12 + (now.getMonth() - date.getMonth());
+
+  // Adjust if the current day of the month hasn't reached the input day yet
+  if (now.getDate() < date.getDate()) {
+    months--;
+  }
+
+  if (months < 12) {
+    return months <= 1 ? "1 month ago" : `${months} months ago`;
+  }
+
+  const years = Math.floor(months / 12);
+  return `${years} year${years > 1 ? 's' : ''} ago`;
+};
+
+
+
+const ActivityCard = ({ title, age, type, date }) => {
   return <div className="activity-card p-4 border gap-4 border-[#E5E7EB] my-4 flex items-center bg-white rounded-lg">
     <span className="bullet">
       <Circle fill='#000' size={12} />
     </span>
     <div className="info">
       <h1 className="activity-text font-semibold  text-[14px]">{title}</h1>
-      <p className="activity-time font-light text-[12px] text-gray-500">10 minutes ago</p>
+      <p className="activity-time font-light text-[12px] text-gray-500">{getTimeAgo(date)}</p>
     </div>
   </div>
 }
@@ -81,6 +123,8 @@ const DashboardView = () => {
     const recentActivities = allTasks;
     setActivities(recentActivities);
     setTasks(allTasks);
+
+    console.log(recentActivities)
 
   }, [jobResponse?.jobs]);
 
@@ -147,20 +191,7 @@ const DashboardView = () => {
     });
   };
 
-  const getTimeAgo = (dateString) => {
-    if (!dateString) return 'Just now';
-    const date = new Date(dateString);
-    const now = new Date();
-    const diffMs = now - date;
-    const diffMins = Math.floor(diffMs / 60000);
-    const diffHours = Math.floor(diffMs / 3600000);
-    const diffDays = Math.floor(diffMs / 86400000);
 
-    if (diffMins < 60) return `${diffMins} minutes ago`;
-    if (diffHours < 24) return `${diffHours} hours ago`;
-    if (diffDays === 1) return 'Yesterday';
-    return `${diffDays} days ago`;
-  };
 
   const calculateProgress = (job) => {
     if (!job.tasks || job.tasks.length === 0) return 0;
@@ -292,7 +323,7 @@ const DashboardView = () => {
             </div>
             <div className="main-content">
               {activities?.map((activity, idx) => (
-                <ActivityCard key={idx} title={activity.title} />
+                <ActivityCard key={idx} title={activity.title} date={"2025-12-31"} />
               ))}
             </div>
           </div>
