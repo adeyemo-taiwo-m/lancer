@@ -39,7 +39,6 @@ const ClientDocument = () => {
 
     useEffect(()=>{
         fetchFileWorkspace(1, 10);
-
     },[])
 
     useEffect(() => {
