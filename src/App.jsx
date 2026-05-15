@@ -11,6 +11,7 @@ import Setup from './Pages/Setup/Setup';
 import ProtectedRoute from './utils/AuthGuard/ProtectedRoute';
 import LancerTaskPage from './Pages/TaskPage/Taskpage';
 import ProjectIndex from './Sections/Client Side/Projects/ProjectIndex';
+import ClientDocument from './Pages/Document/clientDocument';
 
 // --- LAZY LOADED VIEWS ---
 
@@ -84,6 +85,7 @@ const App = () => {
                                     <Route index element={<ProjectOverview />} />
                                     <Route path='/client-dashboard/projects/:id' element={<FullProjectDashboard />} />
                                 </Route>
+                                <Route path='/client-dashboard/documents' element={<ClientDocument/>} />
                                 <Route path="/client-dashboard/settings" element={<GeneralSettings />} />
                             </Route>
 
