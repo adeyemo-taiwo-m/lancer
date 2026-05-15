@@ -7,15 +7,19 @@ const usePost = () => {
     const [data, setData] = useState({});
     const [error, setError] = useState({});
     const [loading, setLoading] = useState(false);
+    const [success, setSuccess] = useState(false);
 
     const postData = async(url,body) => {
         setLoading(true)
         try {
             const response = await request.post(url, body);
-            if(response.status === 200){
-                // console.log(response.data.well_received)
-                setData(response.data);
-                toast.success('Task successfully created');
+            if(response.status === 200 || response.status === 201){
+                // console.log(response.data)
+                if(response.data){
+                    setData(response.data);
+                    setSuccess(response.data.well_received)
+                    toast.success('successful');
+                }
             }
         } catch (error) {
             setError(error.message);
@@ -25,7 +29,7 @@ const usePost = () => {
             setLoading(false)
         }
     }
-  return {postData, data, error,loading}
+  return {postData, data, error,loading, success}
 }
 
 export default usePost

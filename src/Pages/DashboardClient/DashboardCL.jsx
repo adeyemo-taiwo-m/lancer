@@ -70,6 +70,9 @@ const DashboardCl = () => {
       case `${defaultPath}/projects`:
         navigate(appPath);
         break;
+      case `${defaultPath}/documents`:
+        navigate(appPath);
+        break;
       case `${defaultPath}/settings`:
         navigate(appPath)
         break;

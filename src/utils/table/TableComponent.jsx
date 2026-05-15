@@ -23,7 +23,7 @@ const TableComponent = ({tableHeadList, tableBodyList, onTableRowClicked}) => {
                         {tableHeadList.map((cell, idx) =>{
                                 return <React.Fragment key={cell?.id}>
                                        {tableBodyList && <td key={cell?.id} className="px-6 py-4" onClick={()=>onTableRowClicked(cells)}>{cell.render(cells)}</td>}
-                                       {!tableBodyList && <td key={idx} colSpan="6" className="px-6 py-12 text-center text-gray-500">No tasks found</td>}
+                                       {tableBodyList.length === 0 && <td key={idx} colSpan="6" className="px-6 py-12 text-center text-gray-500">No tasks found</td>}
                                 </React.Fragment>
                             }
                         )}
