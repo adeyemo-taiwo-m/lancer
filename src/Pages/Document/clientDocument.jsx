@@ -49,7 +49,7 @@ const ClientDocument = () => {
             fetchFileWorkspace(1, 10);
             setFormValue({
                 scope: 'workspace',
-                // file: []
+                file: []
             });
         }
     }, [success]);
