@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import TableComponent from '../../utils/table/TableComponent'
-import { Ellipsis, Logs, Grid3X3, Download, FolderInput, Search } from 'lucide-react'
+import { Ellipsis, Logs, Grid3X3, Download, FolderInput, Search, Copy, Trash2 } from 'lucide-react'
 import Modal from '../../utils/modal/modal'
 import usePost from '../../hooks/services/usePost'
 import Pagination from '../../utils/components/pagination'
@@ -14,6 +14,7 @@ const ClientDocument = () => {
     const request = useAxiosPrivate();
     const [files, setFiles] = useState([]);
     const [isModalOpen, setModalOpen] = useState(false);
+    const [actionId, setActionId] = useState(0);
     const formRef = useRef(null);
     const [formValue, setFormValue] = useState({
         scope: 'workspace',
@@ -110,10 +111,25 @@ const ClientDocument = () => {
         return new Date(date).toLocaleDateString('en-CA');
     }
 
+    const handleAction = (id)=>{
+        const findDoc = files.find((f)=> f.id === id);
+        setActionId(findDoc.id);
+    }
+
     const columns = [
         {columnLabel: 'Name', render: (row)=> <span className='text-sm font-medium text-gray-900'>{row.file_name}</span>, id: 1 },
         {columnLabel: 'Date Modified', render: (row)=> <span className='text-sm font-medium text-gray-500'>{getDate(row.date_created)}</span>, id: 2 },
-        {columnLabel: '', render: (row)=> <span><Ellipsis/></span>, id: 3 },
+        {columnLabel: '', render: (row)=>  <div className='relative'>
+            <span onClick={()=> handleAction(row.id)}><Ellipsis/></span>
+         {  actionId === row.id && <div className='absolute rounded-xl bg-white z-10  py-4 flex flex-col items-start justify-start gap-2 w-[160px] left-[30px] top-0 shadow-lg border border-gray-300'>
+                <div className='flex gap-2 items-center w-full block cursor-pointer px-2'><FolderInput size={18} /> Move</div>
+                <div className='flex gap-2 items-center w-full block cursor-pointer px-2'> <Copy size={18} /> Rename</div>
+                <div className='flex gap-2 items-center block cursor-pointer w-full px-2'> <Copy size={18} /> Copy</div>
+                <div className='flex gap-2 items-center  px-2 pt-2 text-red-500 border-t border-gray-300 block cursor-pointer w-full'> <Trash2 size={18} />Delete</div>
+            </div>}
+        </div>
+        
+        , id: 3 },
     ]
   return (
     <div className='px-4 mt-[10px] height-full max-h-[88vh] overflow-auto'>
