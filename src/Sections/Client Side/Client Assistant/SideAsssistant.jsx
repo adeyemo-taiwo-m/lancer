@@ -4,7 +4,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useDispatch, useSelector } from 'react-redux'; // <--- NEW IMPORT
 import { Send, Paperclip, Loader2, CheckCircle, Bot, X, FileText } from 'lucide-react';
-import  { socket,sendFileToUser, setupFileTransferHandlers, removeFileTransferHandlers, onSendMessage } from '../../../Components/socket';
+import { socket, sendFileToUser, setupFileTransferHandlers, removeFileTransferHandlers, onSendMessage } from '../../../Components/socket';
 import TextareaAutosize from 'react-textarea-autosize';
 import { useChatSocket } from '../../../hooks/useChatSocket';
 import { MessageProcessor } from '../../../utils/chat/messageProcessor';
@@ -17,7 +17,7 @@ import useChatJoined from '../../../hooks/useChatJoined';
 import { onMessageSend } from '../../../store/slices/messengerSlice';
 
 const AISidebarChat = ({
-  assistantName ,
+  assistantName,
   onClose,
   className = ''
 }) => {
@@ -41,27 +41,27 @@ const AISidebarChat = ({
 
 
   const dispatch = useDispatch();
-  const {responseData, isLoading} = useAxiosGetRequest('profile');
+  const { responseData, isLoading } = useAxiosGetRequest('profile');
   const getAuth = useGetAuth();
-  const {user_id} = getAuth();
-  const {userJoined} = useChatJoined(user_id);
+  const { user_id } = getAuth();
+  const { userJoined } = useChatJoined(user_id);
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
   const fileInputRef = useRef(null);
   const messageProcessorRef = useRef(null);
-  
- 
+
+
   const [searchParams, setSearchParams] = useSearchParams({
-      // chat_type: 'client_assistant',
-      chat_type: `${assistantName?.agentName === 'Client Assistant'
-         ? ASSISTANT_ID : PROJECTMANAGER_ID}`,
-      own_id: user_id,
-      recipient_id: `${assistantName?.agentName === 'Client Assistant'
-        ? ASSISTANT_ID : assistantName?.agentType}`
+    // chat_type: 'client_assistant',
+    chat_type: `${assistantName?.agentName === 'Client Assistant'
+      ? ASSISTANT_ID : PROJECTMANAGER_ID}`,
+    own_id: user_id,
+    recipient_id: `${assistantName?.agentName === 'Client Assistant'
+      ? ASSISTANT_ID : assistantName?.agentType}`
   });
   const queryParams = searchParams.toString();
-  const {responseData: chatQuery, isLoading: chatLoading} = useAxiosGetRequest(`chat?${queryParams}`);
- 
+  const { responseData: chatQuery, isLoading: chatLoading } = useAxiosGetRequest(`chat?${queryParams}`);
+
 
   // Initialize MessageProcessor
   useEffect(() => {
@@ -70,7 +70,7 @@ const AISidebarChat = ({
     }
   }, [assistantName, userName, user_id]);
 
- 
+
 
 
   // Handle file received callback
@@ -79,7 +79,7 @@ const AISidebarChat = ({
 
     if (messageProcessorRef.current) {
       const fileMessage = messageProcessorRef.current.formatFileMessage(fileData);
-      
+
       if (!fileMessage) {
         console.log('File message already processed');
         return;
@@ -103,17 +103,17 @@ const AISidebarChat = ({
     assistantName,
     userName,
     assistantId: ASSISTANT_ID,
-    
+
     onMessage: (message) => {
       console.log('Received message from hook:', message);
-      
+
       setMessages(prev => {
         const withCompletedStatus = StatusManager.markLastStatusComplete(prev);
         const exists = withCompletedStatus.some(msg => msg.id === message.id);
         if (exists) return withCompletedStatus;
         return [...withCompletedStatus, message];
       });
-      
+
       if (message.type === 'ai') {
         setTimeout(() => {
           setIsTyping(false);
@@ -121,7 +121,7 @@ const AISidebarChat = ({
         }, 100);
       }
     },
-    
+
     onStatusUpdate: (statusMessage) => {
       console.warn(statusMessage)
       // setMessages(prev => {
@@ -129,7 +129,7 @@ const AISidebarChat = ({
       //   return [...withCompletedStatus, statusMessage];
       // });
     },
-    
+
     onError: (error) => {
       console.error('Chat error:', error);
       setSocketError(error);
@@ -143,31 +143,39 @@ const AISidebarChat = ({
 
   // DEFINE "READY" STATE
   // The chat is only ready if the socket is connected AND we have joined the room
-  
 
-  const fetchUserProfile = useCallback( () => {
+
+  const fetchUserProfile = useCallback(() => {
     const firstInitial = responseData?.profile_data?.firstname.charAt(0).toUpperCase();
     const lastInitial = responseData?.profile_data?.lastname.charAt(0).toUpperCase();
-    if(firstInitial !== '' && lastInitial !== ''){
+    if (firstInitial !== '' && lastInitial !== '') {
       setUserAvatar(firstInitial + lastInitial || 'U');
-      setSenderName( responseData?.profile_data?.firstname || 'You');
+      setSenderName(responseData?.profile_data?.firstname || 'You');
     }
   }, [responseData?.profile_data]);
 
-  const initializeChat = useCallback( () => {
+  const initializeChat = useCallback(() => {
     let msg = [];
     let messageContent;
     chatQuery?.message_history?.forEach((cht) => {
-        if(cht?.message_content?.includes('client_MESSAGE')){
-          messageContent = cht?.message_content?.split('-> ')[1];
-          cht.message_content = messageContent;
-        }
-        msg.push(cht);
-        const filteredMessages = msg.filter((m)=> (m?.message_content !== null || m?.file_data !== null));
-        setMessages(filteredMessages);
+      if (cht?.message_content?.includes('client_MESSAGE')) {
+        messageContent = cht?.message_content?.split('-> ')[1];
+        cht.message_content = messageContent;
       }
-    )
-  }, [chatQuery?.message_history]);
+      msg.push(cht);
+      const filteredMessages = msg.filter((m) => (m?.message_content !== null || m?.file_data !== null));
+      setMessages(filteredMessages);
+    })
+    msg.push(cht);
+    setMessages(prev => {
+      if (prev.length > 0) return prev;
+      return msg || [];
+    });
+  }
+  )
+
+
+  // }, [chatQuery?.message_history]);
 
   // useEffect(() => {
   //   setupFileTransferHandlers(handleFileReceived);
@@ -182,41 +190,41 @@ const AISidebarChat = ({
     initializeChat();
   }, [responseData?.profile_data, chatQuery?.message_history]);
 
-  useEffect(()=>{
-    const scrollIntoView = ()=>{
+  useEffect(() => {
+    const scrollIntoView = () => {
       messagesEndRef?.current?.scrollIntoView({ behavior: 'smooth' });
     };
-    
+
     scrollIntoView();
   }, [messages])
 
   useEffect(() => {
-    const handleNewMessage = (message)=>{
-      if(message){
+    const handleNewMessage = (message) => {
+      if (message) {
         setIsTyping(false);
       }
       setMessages(prevM => {
-        const duplicatMessaging = prevM.some(m=>
-        ((m.sender_id === message.sender_id) && (m.message_content === m.message_content))
+        const duplicatMessaging = prevM.some(m =>
+          ((m.sender_id === message.sender_id) && (m.message_content === m.message_content))
         )
-        if(!duplicatMessaging){
+        if (!duplicatMessaging) {
           return [...prevM, message]
         }
         return prevM;
       });
     }
 
-    const handleStatusUpdate = (incoming)=>{
-      const {update} = incoming;
+    const handleStatusUpdate = (incoming) => {
+      const { update } = incoming;
       //update the update key in the status update to display the stuat update message 
       setAgentStatusUpdate(prevUpdate => {
-        return {...prevUpdate, update: update}
+        return { ...prevUpdate, update: update }
       })
     }
-    
+
     socket.on('new_agent_message', handleNewMessage);
     socket.on('status_update', handleStatusUpdate);
-    return ()=> {
+    return () => {
       socket.off('new_agent_message', handleNewMessage);
       socket.off('status_update', handleStatusUpdate)
     }
@@ -261,11 +269,11 @@ const AISidebarChat = ({
     }
   };
 
-  const handleSendMessage =  () => {
+  const handleSendMessage = () => {
     // USE NEW REDUX STATUS
-    if ((!inputValue && attachments.length === 0) ) return;
+    if ((!inputValue && attachments.length === 0)) return;
 
-  
+
 
     if (inputValue || attachments.length > 0) {
       const messageId = `msg-${Date.now()}-${Math.random()}`;
@@ -283,14 +291,14 @@ const AISidebarChat = ({
       const file = [attachments[0]?.name, attachments[0]];
       console.log(file, attachments)
       const message = {
-        message_content: (!userMessage?.message_content && attachments) ?  null : userMessage.message_content,
+        message_content: (!userMessage?.message_content && attachments) ? null : userMessage.message_content,
         own_id: userMessage.sender_id,
         recipient_id: userMessage.recipient_id,
         type: 'ai',
         file_packet: attachments ? file : []
 
       }
-   
+
       setMessages(prev => [...prev, message]);
       dispatch(onMessageSend(message))
     }
@@ -298,7 +306,7 @@ const AISidebarChat = ({
     setInputValue('')
     setAttachments([]);
     setIsLoadingAnswer(true);
-    
+
   };
 
   const handleKeyPress = (e) => {
@@ -326,7 +334,7 @@ const AISidebarChat = ({
   };
 
   if (chatLoading) {
-   
+
     return (
       <div className={`flex flex-col h-full bg-white ${className} border-l border-gray-200`}>
         <div className="flex-1 flex items-center justify-center">
@@ -371,80 +379,85 @@ const AISidebarChat = ({
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
         {messages?.map((message, index) => {
           //if status update skip it from processing as a normal message 
-          if(message.stream_type === 'status_update') return null;
+          if (message.stream_type === 'status_update') return null;
           const isFromCurrentUser = message.sender_tag === 'sender_a' || message.own_id;
           return (
             <div key={index} className={`flex gap-3 ${message.recipient_id === 'client_assistant' || message.sender_tag !== 'sender_b' ? 'justify-end' : 'justify-start'}`}>
-              
+
               {message.sender_tag === 'sender_b' && (
                 <div className="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center flex-shrink-0">
                   <Bot size={16} className="text-white" />
                 </div>
-                
+
               )}
-              <div className={`flex flex-col ${message.recipient_id === 'client_assistant'|| message.sender_tag !== 'sender_b' ? 'items-end' : 'items-start'} max-w-[80%]`}>
-                <div className={`px-3 py-2 text-sm rounded-xl shadow-sm ${message.recipient_id === 'client_assistant'|| message.sender_tag !== 'sender_b'? 'bg-blue-600 text-white rounded-tr-none' : 'bg-gray-100 text-gray-800 rounded-tl-none'}`}>
-                  {((message.file_data || message.file_packet) && !message.message_content )? (
+              <div className={`flex flex-col ${message.recipient_id === 'client_assistant' || message.sender_tag !== 'sender_b' ? 'items-end' : 'items-start'} max-w-[80%]`}>
+                <div className={`px-3 py-2 text-sm rounded-xl shadow-sm ${message.recipient_id === 'client_assistant' || message.sender_tag !== 'sender_b' ? 'bg-blue-600 text-white rounded-tr-none' : 'bg-gray-100 text-gray-800 rounded-tl-none'}`}>
+                  {((message.file_data || message.file_packet) && !message.message_content) ? (
                     <a href={message.fileUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 hover:underline">
                       <FileText size={16} />
                       {console.log(message.file_packet)}
-                      <span>{ message.file_packet ? message.file_packet[0] :  message.file_data[0].file_name}</span>
+                      <span>{message.file_packet ? message.file_packet[0] : message.file_data[0].file_name}</span>
                       {message.size_bytes && <span className="text-xs opacity-75">({formatFileSize(message.size_bytes)})</span>}
                     </a>
                   ) : (
                     <p className="whitespace-pre-wrap leading-relaxed">{message.message_content}</p>
-                  ) }
+                  )}
                 </div>
-                {( messages[index + 1]?.sender_tag === 'system' &&
-                  messages[index + 1]?.stream_type === 'status_update')  && (
+                {
+                  (messages[index + 1]?.sender_tag === 'system' &&
+                    messages[index + 1]?.stream_type === 'status_update') && (
                     <div className="mt-1">
                       <div className="bg-yellow-100 text-yellow-800 text-xs px-3 py-1 rounded-lg shadow-sm inline-block">
-                        
-                        { messages[index + 1].message_content }
+
+                        {messages[index + 1].message_content}
                       </div>
                     </div>
-                )}
-                {(agentStatusUpdate?.update  && message.sender_tag === 'sender_b' ) && (
-                    <div className="mt-1">
-                      <div className="bg-yellow-100 text-yellow-800 text-xs px-3 py-1 rounded-lg shadow-sm inline-block">
-                        { agentStatusUpdate.update }
-                      </div>
+                  )}
+                {(agentStatusUpdate?.update && message.sender_tag === 'sender_b') && (
+                  <div className="mt-1">
+                    <div className="bg-yellow-100 text-yellow-800 text-xs px-3 py-1 rounded-lg shadow-sm inline-block">
+                      {agentStatusUpdate.update}
                     </div>
+                  </div>
                 )}
-                <p className="text-xs text-gray-400 mt-1">{formatTime(!message?.timestamp ? new Date(): message.timestamp)}</p>
+                <p className="text-xs text-gray-400 mt-1">{formatTime(!message?.timestamp ? new Date() : message.timestamp)}</p>
               </div>
             </div>
           );
         })}
 
 
-        {isTyping && (
-          <div className="flex gap-3 justify-start">
-             <small>Thinking...</small>
-          </div>
-        )}
+        {
+          isTyping && (
+            <div className="flex gap-3 justify-start">
+              <small>Thinking...</small>
+            </div>
+          )
+        }
         <div ref={messagesEndRef} />
-      </div>
+      </div >
 
       {/* Input Area */}
-      <div className="border-t border-gray-200 p-4 bg-white">
-        {attachments.length > 0 && (
-          <div className="flex flex-wrap gap-2 mb-2">
-            {attachments.map((file, index) => (
-              <div key={index} className="flex items-center gap-2 bg-gray-50 px-3 py-1 rounded-full border border-gray-200">
-                <Paperclip size={12} className="text-gray-400" />
-                <span className="text-xs text-gray-600 max-w-[100px] truncate">{file.name}</span>
-                <button onClick={() => removeAttachment(index)}><X size={12} className="text-gray-400 hover:text-gray-600" /></button>
-              </div>
-            ))}
-          </div>
-        )}
+      < div className="border-t border-gray-200 p-4 bg-white" >
+        {
+          attachments.length > 0 && (
+            <div className="flex flex-wrap gap-2 mb-2">
+              {attachments.map((file, index) => (
+                <div key={index} className="flex items-center gap-2 bg-gray-50 px-3 py-1 rounded-full border border-gray-200">
+                  <Paperclip size={12} className="text-gray-400" />
+                  <span className="text-xs text-gray-600 max-w-[100px] truncate">{file.name}</span>
+                  <button onClick={() => removeAttachment(index)}><X size={12} className="text-gray-400 hover:text-gray-600" /></button>
+                </div>
+              ))}
+            </div>
+          )
+        }
 
-        <div className="flex items-center gap-2">
+        < div className="flex items-center gap-2" >
           {/* userJoined */}
-          <button onClick={() => fileInputRef.current?.click()}  className="p-2 text-gray-400 hover:text-gray-600 transition-colors disabled:opacity-50">
+          < button onClick={() => fileInputRef.current?.click()} className="p-2 text-gray-400 hover:text-gray-600 transition-colors disabled:opacity-50" >
             {uploadingFiles ? <Loader2 size={20} className="animate-spin" /> : <Paperclip size={20} />}
-          </button>
+          </button >
           <input ref={fileInputRef} type="file" multiple onChange={handleFileSelect} className="hidden" accept=".pdf,.doc,.docx,.txt,.png,.jpg,.jpeg,.gif" />
 
           <div className="flex-1">
@@ -454,7 +467,7 @@ const AISidebarChat = ({
               onChange={(e) => setInputValue(e.target.value)}
               onKeyDown={handleKeyPress}
               placeholder="How can Lancer help?"
-              disabled={!userJoined  || uploadingFiles}
+              disabled={!userJoined || uploadingFiles}
               minRows={1}
               maxRows={6}
               className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-3xl focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 text-sm resize-none"
@@ -462,25 +475,25 @@ const AISidebarChat = ({
           </div>
 
           <button onClick={handleSendMessage} disabled={(!inputValue && attachments.length === 0) || !userJoined || uploadingFiles} className="w-10 h-10 bg-blue-600 rounded-full flex items-center justify-center hover:bg-blue-700 transition-colors disabled:bg-gray-300 disabled:cursor-not-allowed">
-            { uploadingFiles ? <Loader2 size={18} className="text-white animate-spin" /> : <Send size={18} className="text-white" />}
+            {uploadingFiles ? <Loader2 size={18} className="text-white animate-spin" /> : <Send size={18} className="text-white" />}
           </button>
-        </div>
+        </div >
 
         <div className="flex justify-between items-center mt-2 px-2">
           <div className="flex items-center gap-1">
             <span className="text-blue-600 text-xs">⚡</span>
             <p className="text-xs text-gray-500">{uploadingFiles ? 'Uploading files...' : 'Define your project scope and suggested tasks.'}</p>
           </div>
-          
+
           {/* UPDATED UI: USES REDUX STATUS */}
           {/* {!userJoined && ( */}
-            <span className={`text-xs px-2 py-0.5 rounded-full ${userJoined ? 'text-orange-600 bg-orange-50' : 'text-red-600 bg-red-50'}`}>
-              {userJoined ? 'Joined' : 'Reconnecting...'}
-            </span>
+          <span className={`text-xs px-2 py-0.5 rounded-full ${userJoined ? 'text-orange-600 bg-orange-50' : 'text-red-600 bg-red-50'}`}>
+            {userJoined ? 'Joined' : 'Reconnecting...'}
+          </span>
           {/* )} */}
         </div>
-      </div>
-    </div>
+      </div >
+    </div >
   );
 };
 

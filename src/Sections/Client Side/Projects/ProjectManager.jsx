@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Send, Loader2, CheckCircle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import  { initializeSocket } from '../../../Components/socket';
+import { initializeSocket } from '../../../Components/socket';
 import TextareaAutosize from 'react-textarea-autosize';
 import useAxiosGetRequest from '../../../hooks/services/useAxiosGetRequest';
 import { useDispatch } from 'react-redux';
@@ -12,7 +12,7 @@ import useChatJoined from '../../../hooks/useChatJoined';
 const ProjectManager = ({
   userId,
   projectId,
-  clientId,  
+  clientId,
   chat_type = 'project_manager',
   assistantName = 'Project Manager',
   assistantAvatar = 'PM',
@@ -32,14 +32,14 @@ const ProjectManager = ({
   const [statusMessage, setStatusMessage] = useState('');
   const [userName, setUserName] = useState('You');
 
-  const {userJoined} = useChatJoined(userId);
+  const { userJoined } = useChatJoined(userId);
   const dispatch = useDispatch();
   const queryParams = new URLSearchParams({
     chat_type: chat_type,
     own_id: userId,
     recipient_id: projectId
   });
-  const {responseData, isLoading} = useAxiosGetRequest(`chat?${queryParams.toString()}`); 
+  const { responseData, isLoading } = useAxiosGetRequest(`chat?${queryParams.toString()}`);
 
   const clearLoadingStates = () => {
     setIsTyping(false);
@@ -48,24 +48,24 @@ const ProjectManager = ({
     setStatusMessage('');
   };
 
-  
-  useEffect(()=>{
-      const formattedMessages = responseData?.message_history;
-      formattedMessages?.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
-      setMessages(msg =>{
-        if(msg?.length > 0) return msg;
-        return formattedMessages;
-      });
+
+  useEffect(() => {
+    const formattedMessages = responseData?.message_history;
+    formattedMessages?.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+    setMessages(msg => {
+      if (msg?.length > 0) return msg;
+      return formattedMessages;
+    });
   }, [responseData?.message_history])
 
-  useEffect(()=>{
+  useEffect(() => {
     const socket = initializeSocket();
-    const handleNewMessage = (msg)=>{
-      setMessages(prevM =>{
+    const handleNewMessage = (msg) => {
+      setMessages(prevM => {
         //check for duplicate message
-        const duplicateMessaging = prevM?.some(m => 
-          ((m.sender_id === msg.sender_id) && ( m.message_content === msg.message_content)));
-        if(!duplicateMessaging){
+        const duplicateMessaging = prevM?.some(m =>
+          ((m.sender_id === msg.sender_id) && (m.message_content === msg.message_content)));
+        if (!duplicateMessaging) {
           return [...prevM, msg]
         }
         return prevM;
@@ -74,13 +74,13 @@ const ProjectManager = ({
     }
 
     const handleStatusUpdate = (newUpdate) => {
-      setAgentUpdate((oldUpdate)=>{
-        return {...oldUpdate, update: newUpdate?.update};
+      setAgentUpdate((oldUpdate) => {
+        return { ...oldUpdate, update: newUpdate?.update };
       })
     }
     socket.on('new_agent_message', handleNewMessage);
     socket.on('status_update', handleStatusUpdate);
-    return ()=>{
+    return () => {
       socket.off('new_message', handleNewMessage);
     }
   }, [initializeSocket])
@@ -91,7 +91,7 @@ const ProjectManager = ({
 
   // ✅ UPDATED: Send message function with status completion
   const handleSendMessage = () => {
-    if (!inputValue.trim() || !userJoined ) {
+    if (!inputValue.trim() || !userJoined) {
       return;
     }
 
@@ -193,18 +193,16 @@ const ProjectManager = ({
           {messages?.map((message, index) => {
             const isFromCurrentUser = message.sender_tag !== 'sender_b';
             return (
-              <div key={index} className={`flex gap-3 ${
-               ( message.stream_type === 'status_update') ? 'justify-start' :
-                isFromCurrentUser ? 'justify-end' : 'justify-start'
-              }`}>
+              <div key={index} className={`flex gap-3 ${(message.stream_type === 'status_update') ? 'justify-start' :
+                  isFromCurrentUser ? 'justify-end' : 'justify-start'
+                }`}>
                 {/* ✅ UPDATED: Status message with spinner/checkmark */}
                 {(message.stream_type === 'status_update') && (
                   <div className="flex items-start gap-3 px-2 ml-[36px]">
                     <div className="flex-1 rounded-xl px-4 py-2 text-white bg-green-500 max-w-[80%] sm:max-w-[75%] md:max-w-[70%] lg:max-w-[65%]">
                       <p className={`text-sm text-white leading-relaxed transition-colors duration-300 
-                      ${
-                        message.isComplete ? 'text-gray-500' : 'text-gray-600 font-medium'
-                      }`
+                      ${message.isComplete ? 'text-gray-500' : 'text-gray-600 font-medium'
+                        }`
                       }>
                         {message.message_content}
                       </p>
@@ -212,38 +210,34 @@ const ProjectManager = ({
                   </div>
                 )}
 
-                  { message.stream_type !== 'status_update'  && <>
-                    {!isFromCurrentUser && (
-                      <div className="w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center flex-shrink-0 mt-1">
-                        <span className="text-white font-semibold text-xs">{assistantAvatar}</span>
-                      </div>
-                    )}
-                    <div className={`flex flex-col ${
-                      isFromCurrentUser ? 'items-end' : 'items-start'
-                    } ${
-                      isFromCurrentUser ? 'max-w-[75%] sm:max-w-[70%] md:max-w-[65%] lg:max-w-[60%]' :
+                {message.stream_type !== 'status_update' && <>
+                  {!isFromCurrentUser && (
+                    <div className="w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center flex-shrink-0 mt-1">
+                      <span className="text-white font-semibold text-xs">{assistantAvatar}</span>
+                    </div>
+                  )}
+                  <div className={`flex flex-col ${isFromCurrentUser ? 'items-end' : 'items-start'
+                    } ${isFromCurrentUser ? 'max-w-[75%] sm:max-w-[70%] md:max-w-[65%] lg:max-w-[60%]' :
                       'max-w-[80%] sm:max-w-[75%] md:max-w-[70%] lg:max-w-[65%]'
                     }`}>
-                      <div className={`rounded-2xl px-4 py-3 shadow-sm ${
-                        isFromCurrentUser
-                          ? 'bg-primary text-white rounded-lg'
-                          : 'bg-[#F3F4F6] text-gray-800 border border-gray-200 rounded-bl-md'
+                    <div className={`rounded-2xl px-4 py-3 shadow-sm ${isFromCurrentUser
+                      ? 'bg-primary text-white rounded-lg'
+                      : 'bg-[#F3F4F6] text-gray-800 border border-gray-200 rounded-bl-md'
                       }`}>
-                        <p className="whitespace-pre-wrap leading-relaxed text-sm">{message.message_content}</p>
-                      </div>
-                      <p className={`text-xs text-gray-500 mt-1 px-1 ${
-                        isFromCurrentUser ? 'text-right' : 'text-left'
-                      }`}>
-                        {formatTime(getTime())} 
-                      </p>
+                      <p className="whitespace-pre-wrap leading-relaxed text-sm">{message.message_content}</p>
                     </div>
-                    {isFromCurrentUser && (
-                      <div className="w-8 h-8 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full flex items-center justify-center flex-shrink-0 mt-1">
-                        <span className="text-white font-semibold text-xs">U</span>
-                      </div>
-                    )}
-                  </>}
-                
+                    <p className={`text-xs text-gray-500 mt-1 px-1 ${isFromCurrentUser ? 'text-right' : 'text-left'
+                      }`}>
+                      {formatTime(getTime())}
+                    </p>
+                  </div>
+                  {isFromCurrentUser && (
+                    <div className="w-8 h-8 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full flex items-center justify-center flex-shrink-0 mt-1">
+                      <span className="text-white font-semibold text-xs">U</span>
+                    </div>
+                  )}
+                </>}
+
               </div>
             );
           })}
@@ -291,7 +285,7 @@ const ProjectManager = ({
               onChange={(e) => setInputValue(e.target.value)}
               onKeyDown={handleKeyPress}
               placeholder="What do you want to get done?"
-              disabled={!userJoined || isLoadingAnswer }
+              disabled={!userJoined || isLoadingAnswer}
               className="w-full px-6 py-4 pr-12 border border-gray-300 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed transition-all text-sm resize-none"
               minRows={1}
               maxRows={6}
@@ -307,7 +301,7 @@ const ProjectManager = ({
           </div>
           <button
             onClick={handleSendMessage}
-            disabled={!inputValue.trim() || !userJoined || isLoadingAnswer }
+            disabled={!inputValue.trim() || !userJoined || isLoadingAnswer}
             className="w-12 h-12 bg-blue-500 rounded-full flex items-center justify-center hover:bg-blue-600 transition-colors disabled:bg-gray-300 disabled:cursor-not-allowed shadow-md flex-shrink-0"
           >
             {isLoadingAnswer ? (
@@ -317,27 +311,27 @@ const ProjectManager = ({
             )}
           </button>
         </div>
-    
-{socketError && (
-  <div className="p-4 bg-white border-t border-gray-200">
-    <div className="flex justify-center">
-      <div className="px-3 py-1 rounded-full text-xs font-medium bg-red-50 text-red-600">
-        {socketError} {/* Display the actual error message */}
-      </div>
-    </div>
-  </div>
-)}
 
-{/* Check 2: Show active status only if no hard error */}
-{!userJoined && ( // Only show this if no hard error, not connected, but IS trying
-    <div className="p-4 bg-white border-t border-gray-200">
-        <div className="flex justify-center">
-            <div className="px-3 py-1 rounded-full text-xs font-medium bg-yellow-50 text-yellow-600">
-                Connection lost. Trying to reconnect...
+        {socketError && (
+          <div className="p-4 bg-white border-t border-gray-200">
+            <div className="flex justify-center">
+              <div className="px-3 py-1 rounded-full text-xs font-medium bg-red-50 text-red-600">
+                {socketError} {/* Display the actual error message */}
+              </div>
             </div>
-        </div>
-    </div>
-)}
+          </div>
+        )}
+
+        {/* Check 2: Show active status only if no hard error */}
+        {!userJoined && ( // Only show this if no hard error, not connected, but IS trying
+          <div className="p-4 bg-white border-t border-gray-200">
+            <div className="flex justify-center">
+              <div className="px-3 py-1 rounded-full text-xs font-medium bg-yellow-50 text-yellow-600">
+                Connection lost. Trying to reconnect...
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

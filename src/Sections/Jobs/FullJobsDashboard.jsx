@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
-import { 
-  ChevronLeft, MessageSquare, Users, CheckSquare, Clock, AlertCircle, 
-  ArrowLeft, File, Calendar, RefreshCw, Briefcase, Bell 
+import {
+  ChevronLeft, MessageSquare, Users, CheckSquare, Clock, AlertCircle,
+  ArrowLeft, File, Calendar, RefreshCw, Briefcase, Bell
 } from 'lucide-react';
 
 // --- ENSURE THESE PATHS ARE CORRECT IN YOUR PROJECT ---
@@ -10,7 +10,7 @@ import TaskDashboard from './TaskManager';
 import AnalyticsComponent from './Analytics';
 import MessagesComponent from './MessagesLevel';
 import useAxiosGetRequest from '../../hooks/services/useAxiosGetRequest';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { getEstimatedDate } from '../../store/slices/dateformatterSlice';
 
@@ -27,7 +27,7 @@ const getTimeAgo = (dateString) => {
   const date = new Date(dateString);
   const now = new Date();
   const seconds = Math.floor((now - date) / 1000);
-  
+
   if (seconds < 60) return 'Just now';
   const minutes = Math.floor(seconds / 60);
   if (minutes < 60) return `${minutes} min ago`;
@@ -41,12 +41,12 @@ const getTimeAgo = (dateString) => {
 const calculateDueDate = (startDateString, durationWeeks) => {
   if (!startDateString || !durationWeeks) return 'TBD';
   const date = new Date(startDateString);
-  date.setDate(date.getDate() + (durationWeeks * 7)); 
+  date.setDate(date.getDate() + (durationWeeks * 7));
   return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 };
 
 // --- 1. OVERVIEW TAB (Updated Layout & Columns) ---
-const OverviewTab = ({ project, loading}) => {
+const OverviewTab = ({ project, loading }) => {
   const [projectStatistics, setProjectStatistics] = useState({});
   const [teamMember, setTeamMember] = useState([]);
   const [unreadMessages, setUnreadMessages] = useState(0);
@@ -67,9 +67,9 @@ const OverviewTab = ({ project, loading}) => {
   // });
   // const {responseData} = useAxiosGetRequest(`chat?${serchQueryParams.toString()}`);
 
- 
-  useEffect(()=>{
-    if(project){
+
+  useEffect(() => {
+    if (project) {
       const initdate = project.init_date;
       const duration = project?.duration;
       const projectStat = {
@@ -88,7 +88,7 @@ const OverviewTab = ({ project, loading}) => {
         initDate: project.init_date
       }
       setTeamMember(project.employed_worker_info)
-      setProjectStatistics( statistics );
+      setProjectStatistics(statistics);
 
       dispatch(getEstimatedDate(projectStat));
 
@@ -101,21 +101,21 @@ const OverviewTab = ({ project, loading}) => {
       // }))
       setUnreadMessages(unredMessageCount);
     }
-  }, [project]) 
+  }, [project])
 
-  const getJobStat = useCallback((job)=>{
+  const getJobStat = useCallback((job) => {
     let timer;
-    if(timer){
+    if (timer) {
       clearTimeout(timer);
     }
     timer = setTimeout(() => {
-      dispatch(getEstimatedDate({jobEstimatedDate: job.init_date, jobDuration: job.duration}));
+      dispatch(getEstimatedDate({ jobEstimatedDate: job.init_date, jobDuration: job.duration }));
     }, 1000);
-    return ()=> clearTimeout(timer)
+    return () => clearTimeout(timer)
   }, [jobEstimatedDate])
-  
+
   // Safe Access to Job Data
-  const data = project; 
+  const data = project;
   const tasks = data?.tasks;
 
 
@@ -130,7 +130,7 @@ const OverviewTab = ({ project, loading}) => {
   //     try {
   //       const token = localStorage.getItem('access_jwt') || localStorage.getItem('access_token');
   //       const apiUrl = import.meta.env.VITE_API_URL;
-        
+
   //       const response = await axios.get(`${apiUrl}/api/notifications`, {
   //         headers: { 'Authorization': `Bearer ${token}` }
   //       });
@@ -172,19 +172,19 @@ const OverviewTab = ({ project, loading}) => {
 
   const getActivityIcon = (type) => {
     const t = (type || '').toLowerCase();
-    if(t.includes('task')) return <span className='bg-blue-100 rounded-full p-2'><CheckSquare size={16} className="text-blue-600"/></span>;
-    if(t.includes('document')) return <span className='bg-green-100 rounded-full p-2'><File size={16} className="text-green-600"/></span>;
-    return <span className='bg-gray-100 rounded-full p-2'><Bell size={16} className="text-gray-600"/></span>;
+    if (t.includes('task')) return <span className='bg-blue-100 rounded-full p-2'><CheckSquare size={16} className="text-blue-600" /></span>;
+    if (t.includes('document')) return <span className='bg-green-100 rounded-full p-2'><File size={16} className="text-green-600" /></span>;
+    return <span className='bg-gray-100 rounded-full p-2'><Bell size={16} className="text-gray-600" /></span>;
   };
 
   if (loading) return <div className="p-12 text-center text-gray-500">Refreshing project details...</div>;
-  
+
   return (
     <div className="p-6 overflow-y-auto max-h-[calc(100vh-180px)]">
       {/* 1. Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-         {/* ... (Keep your existing cards code here) ... */}
-         {/* Card 1: Timeline */}
+        {/* ... (Keep your existing cards code here) ... */}
+        {/* Card 1: Timeline */}
         <div className="bg-white rounded-lg p-4 border border-gray-200 shadow-sm">
           <div className="flex items-center justify-between mb-8">
             <h3 className="text-gray-500 text-sm font-medium">Timeline</h3>
@@ -232,14 +232,14 @@ const OverviewTab = ({ project, loading}) => {
             </div>
             <div className="flex -space-x-2">
               {teamMember?.slice(0, 3).map((member) => (
-                 <div key={member.id} className="w-8 h-8 bg-blue-100 rounded-full border-2 border-white flex items-center justify-center text-xs font-bold text-blue-700">
-                    {member.firstname?.[0]}{member.lastname?.[0]}
-                 </div>
+                <div key={member.id} className="w-8 h-8 bg-blue-100 rounded-full border-2 border-white flex items-center justify-center text-xs font-bold text-blue-700">
+                  {member.firstname?.[0]}{member.lastname?.[0]}
+                </div>
               ))}
               {teamMember?.length > 3 && (
-                 <div className="w-8 h-8 bg-gray-100 rounded-full border-2 border-white flex items-center justify-center text-xs font-bold text-gray-500">
-                    +{teamMember?.length - 3}
-                 </div>
+                <div className="w-8 h-8 bg-gray-100 rounded-full border-2 border-white flex items-center justify-center text-xs font-bold text-gray-500">
+                  +{teamMember?.length - 3}
+                </div>
               )}
             </div>
           </div>
@@ -257,7 +257,7 @@ const OverviewTab = ({ project, loading}) => {
               <p className="text-xs text-gray-500">New Messages</p>
             </div>
             <span className='h-10 w-10 flex rounded-full justify-center items-center bg-[#DBEAFE]'>
-               <MessageSquare size={20} className="text-[#2255D7]" />
+              <MessageSquare size={20} className="text-[#2255D7]" />
             </span>
           </div>
         </div>
@@ -265,7 +265,7 @@ const OverviewTab = ({ project, loading}) => {
 
       {/* 2. Middle Section: Tasks Table & Activity Log */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-        
+
         {/* Assigned Tasks Table */}
         <div className="lg:col-span-2 bg-white rounded-lg border border-gray-200 overflow-hidden shadow-sm">
           <div className="p-6 border-b border-gray-200 flex justify-between items-center">
@@ -288,17 +288,17 @@ const OverviewTab = ({ project, loading}) => {
                   return <tr key={index} className="hover:bg-gray-50 transition-colors">
                     {/* Task Title */}
                     <td className="px-6 py-4">
-                        <p className="text-sm font-medium text-gray-900 line-clamp-1" title={task?.tasks[index]?.title}>{task?.tasks[index]?.title}</p>
+                      <p className="text-sm font-medium text-gray-900 line-clamp-1" title={task?.tasks[index]?.title}>{task?.tasks[index]?.title}</p>
                     </td>
-                    
+
                     {/* Client Name (Using Project Company as fallback) */}
                     <td className="px-6 py-4 text-sm text-gray-500">
-                        {task.employed_worker_info?.[0]?.firstname  || "Client Name"}
+                      {task.employed_worker_info?.[0]?.firstname || "Client Name"}
                     </td>
 
                     {/* Due Date (Calculated) */}
                     <td className="px-6 py-4 text-sm text-gray-500">
-                        {jobEstimatedDate}
+                      {jobEstimatedDate}
                     </td>
 
                     {/* Status Badge */}
@@ -308,14 +308,14 @@ const OverviewTab = ({ project, loading}) => {
                       </span>
                     </td>
                   </tr>
-                }  
+                }
 
                 ) : (
-                    <tr>
-                        <td colSpan="4" className="px-6 py-8 text-center text-sm text-gray-500">
-                            No tasks assigned yet.
-                        </td>
-                    </tr>
+                  <tr>
+                    <td colSpan="4" className="px-6 py-8 text-center text-sm text-gray-500">
+                      No tasks assigned yet.
+                    </td>
+                  </tr>
                 )}
               </tbody>
             </table>
@@ -329,32 +329,32 @@ const OverviewTab = ({ project, loading}) => {
           </div>
           <div className="max-h-96 overflow-y-auto p-6">
             {loading ? (
-                <div className="text-center py-4 text-gray-400 text-xs">Loading activity...</div>
+              <div className="text-center py-4 text-gray-400 text-xs">Loading activity...</div>
             ) : activities.length > 0 ? (
-                activities.map((item, idx) => (
-                  <div key={item.id || idx} className="flex gap-4 relative mb-6 last:mb-0">
-                    <div className="flex-shrink-0 relative z-10">
-                      {getActivityIcon(item.type)}
-                      {idx !== activities.length - 1 && (
-                        <div className="absolute left-1/2 -translate-x-1/2 w-0.5 bg-gray-200" style={{ top: '36px', bottom: '-24px' }}></div>
-                      )}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex justify-between items-start">
-                        <div>
-                          <p className="text-sm">
-                            <span className="font-medium text-gray-900">{item.name}</span>
-                            <span className="text-gray-500 ml-1">{item.action}</span>
-                          </p>
-                          <p className="text-sm font-medium text-gray-900 mt-1 line-clamp-2">{item.details}</p>
-                          <p className="text-xs text-gray-400 mt-1">{getTimeAgo(item.time)}</p>
-                        </div>
+              activities.map((item, idx) => (
+                <div key={item.id || idx} className="flex gap-4 relative mb-6 last:mb-0">
+                  <div className="flex-shrink-0 relative z-10">
+                    {getActivityIcon(item.type)}
+                    {idx !== activities.length - 1 && (
+                      <div className="absolute left-1/2 -translate-x-1/2 w-0.5 bg-gray-200" style={{ top: '36px', bottom: '-24px' }}></div>
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex justify-between items-start">
+                      <div>
+                        <p className="text-sm">
+                          <span className="font-medium text-gray-900">{item.name}</span>
+                          <span className="text-gray-500 ml-1">{item.action}</span>
+                        </p>
+                        <p className="text-sm font-medium text-gray-900 mt-1 line-clamp-2">{item.details}</p>
+                        <p className="text-xs text-gray-400 mt-1">{getTimeAgo(item.time)}</p>
                       </div>
                     </div>
                   </div>
-                ))
+                </div>
+              ))
             ) : (
-                <div className="text-center py-4 text-gray-400 text-xs">No recent activity.</div>
+              <div className="text-center py-4 text-gray-400 text-xs">No recent activity.</div>
             )}
           </div>
         </div>
@@ -362,7 +362,7 @@ const OverviewTab = ({ project, loading}) => {
 
       {/* 3. Bottom Section: Agent Activity & Recent Documents */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        
+
         {/* Agent Activity */}
         <div className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm">
           <div className="flex justify-between items-center mb-4">
@@ -406,60 +406,65 @@ const OverviewTab = ({ project, loading}) => {
 
 // --- WRAPPERS FOR OTHER TABS ---
 const TasksTab = ({ project }) => {
-    // Determine the correct data source
-    const rawData = project;
-    const tasks = rawData?.tasks || [];
-    
-    // Get Job Title and Start Date
-    const jobTitle = rawData.job_title || project.title || "Unknown Job";
-    const startDate = rawData.init_date;
+  // Determine the correct data source
+  const rawData = project;
+  const tasks = rawData?.tasks || [];
 
-    return (
-        <div className="p-6 h-full">
-            <TaskDashboard 
-                tasks={tasks} 
-                jobTitle={jobTitle} 
-                startDate={startDate} 
-            />
-        </div>
-    );
+  // Get Job Title and Start Date
+  const jobTitle = rawData.job_title || project.title || "Unknown Job";
+  const startDate = rawData.init_date;
+
+  return (
+    <div className="p-6 h-full">
+      <TaskDashboard
+        tasks={tasks}
+        jobTitle={jobTitle}
+        startDate={startDate}
+      />
+    </div>
+  );
 };
 
 const MessagesTab = ({ project }) => (
-    <div className="p-6 h-full">
-      <MessagesComponent job={project}  />
-    </div>
+  <div className="p-6 h-full">
+    <MessagesComponent job={project} />
+  </div>
 );
 
 const AnalyticsTab = ({ project }) => (
-    <div className="p-6 h-full">
-        <AnalyticsComponent project={project} />
-    </div>
+  <div className="p-6 h-full">
+    <AnalyticsComponent project={project} />
+  </div>
 );
 
 const DocumentsTab = ({ project }) => (
-    <div className="p-6 h-full">
-        <FileManager projectId={project?.id} />
-    </div>
+  <div className="p-6 h-full">
+    <FileManager projectId={project?.id} />
+  </div>
 );
 
 // --- MAIN COMPONENT ---
 export default function FullJobsDashboard() {
   const [activeTab, setActiveTab] = useState('overview');
   const dispatch = useDispatch();
-  const {budgets} = useSelector((state)=> state.formatter)
-  
+  const { budgets } = useSelector((state) => state.formatter)
 
- 
+  const [searchParams, setSearchParams] = useSearchParams()
+  useEffect(() => {
+    let tab = searchParams.get("tab");
+    let allowed = ['overview', 'tasks', 'messages', "analytics", "documents"]
+    if (tab && allowed.includes(tab.toLowerCase())) setActiveTab(searchParams.get("tab"))
+  }, [])
+
   const navigate = useNavigate();
   const id = sessionStorage.getItem('JOB_ID');
-  const {responseData, isLoading} = useAxiosGetRequest(`jobs/${id}`);
+  const { responseData, isLoading } = useAxiosGetRequest(`jobs/${id}`);
   const goBack = () => {
     navigate('/freelancer-dashboard/jobs')
   }
 
-  useEffect(()=>{
-    dispatch(getEstimatedDate({budgets: responseData?.job?.budget}))
+  useEffect(() => {
+    dispatch(getEstimatedDate({ budgets: responseData?.job?.budget }))
   }, [responseData?.job])
 
   // const data = projects.rawJob || projects;
@@ -480,24 +485,23 @@ export default function FullJobsDashboard() {
       <div className="bg-white border-b border-gray-200 sticky top-0 z-10 shadow-sm">
         <div className="flex items-center justify-between p-6">
           <div className="flex items-center gap-4">
-            <button 
-              onClick={()=> goBack()}
+            <button
+              onClick={() => goBack()}
               className="p-2 hover:bg-gray-100 rounded-full transition-colors"
               title="Back to Jobs List"
             >
               <ArrowLeft className="w-6 h-6 text-gray-600" />
             </button>
-            
+
             <div className='flex flex-col'>
               <div className="flex items-center gap-3">
-                  <h1 className="text-xl font-bold text-gray-900">
-                    {responseData?.job.job_title}
-                  </h1>
-                  <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium border uppercase ${
-                     (responseData?.job.status === 'completed') ? 'bg-green-50 text-green-700 border-green-200' : 'bg-blue-50 text-blue-700 border-blue-200'
+                <h1 className="text-xl font-bold text-gray-900">
+                  {responseData?.job.job_title}
+                </h1>
+                <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium border uppercase ${(responseData?.job.status === 'completed') ? 'bg-green-50 text-green-700 border-green-200' : 'bg-blue-50 text-blue-700 border-blue-200'
                   }`}>
-                    {responseData?.job.status}
-                  </span>
+                  {responseData?.job.status}
+                </span>
               </div>
               <p className='text-sm text-gray-500 flex items-center gap-2 mt-1'>
                 Project ID: #{responseData?.job.id}
@@ -517,12 +521,14 @@ export default function FullJobsDashboard() {
           {tabs.map((tab) => (
             <button
               key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`px-6 py-4 font-medium text-sm transition-colors border-b-2 whitespace-nowrap flex items-center gap-2 ${
-                activeTab === tab.id
-                  ? 'text-blue-600 border-blue-600'
-                  : 'text-gray-500 border-transparent hover:text-gray-700 hover:border-gray-300'
-              }`}
+              onClick={() => {
+                setSearchParams({ tab: tab.id })
+                setActiveTab(tab.id)
+              }}
+              className={`px-6 py-4 font-medium text-sm transition-colors border-b-2 whitespace-nowrap flex items-center gap-2 ${activeTab === tab.id
+                ? 'text-blue-600 border-blue-600'
+                : 'text-gray-500 border-transparent hover:text-gray-700 hover:border-gray-300'
+                }`}
             >
               {tab.label}
               {tab.badge > 0 && (
@@ -534,7 +540,7 @@ export default function FullJobsDashboard() {
           ))}
         </div>
       </div>
-        
+
       {/* Tab Content Area */}
       <div className="flex-1 overflow-hidden">
         {activeTab === 'overview' && <OverviewTab project={responseData?.job} loading={isLoading} />}
