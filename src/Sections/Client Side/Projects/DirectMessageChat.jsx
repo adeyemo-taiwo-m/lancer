@@ -1,8 +1,8 @@
 // P2PChatComponent.js - FIXED: Users join their own room, not P2P room
 
 import { useState, useEffect, useRef, useContext } from 'react';
-import { Send, User, Phone, Video, MoreVertical, Smile , File, CircleArrowDown} from 'lucide-react';
-import  { initializeSocket, socket } from '../../../Components/socket';
+import { Send, User, Phone, Video, MoreVertical, Smile, File, CircleArrowDown } from 'lucide-react';
+import { initializeSocket, socket } from '../../../Components/socket';
 import TextareaAutosize from 'react-textarea-autosize'
 import useAxiosGetRequest from '../../../hooks/services/useAxiosGetRequest';
 import useChatJoined from '../../../hooks/useChatJoined';
@@ -12,11 +12,11 @@ import FilePicker from '../../../utils/components/filePicker';
 import { PickerContext } from '../../../utils/contexts/pickerContext';
 
 
-const P2PChatComponent = ({ 
-  ownId, 
-  recipientId, 
+const P2PChatComponent = ({
+  ownId,
+  recipientId,
   recipientName = "Chat User",
-  chatType = "human" ,
+  chatType = "human",
   picker
 }) => {
   const [messages, setMessages] = useState([]);
@@ -30,43 +30,43 @@ const P2PChatComponent = ({
 
   const dispatch = useDispatch();
   const currentFile = useContext(PickerContext);
-  const {selectedFile} = currentFile;
-  const {userJoined} = useChatJoined(ownId);
+  const { selectedFile } = currentFile;
+  const { userJoined } = useChatJoined(ownId);
   const queryParams = new URLSearchParams({
     chat_type: chatType,
     own_id: ownId,
     recipient_id: recipientId
   });
 
-  const {responseData, isLoading} = useAxiosGetRequest(`chat?${queryParams.toString()}`);
+  const { responseData, isLoading } = useAxiosGetRequest(`chat?${queryParams.toString()}`);
 
   // Scroll to bottom of messages
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   };
 
-  useEffect(()=>{
+  useEffect(() => {
 
     //filter the message history should incase there is no fileData or message content 
     const filterData = responseData?.message_history?.filter((msg_his) => (msg_his?.message_content !== null || msg_his?.file_data !== null));
     setMessages(filterData);
   }, [responseData?.message_history])
 
-  useEffect(()=>{
+  useEffect(() => {
     const socketInstance = initializeSocket();
     setSocketIo(socketInstance);
     const handleNewMessage = (message) => {
-      setMessages(prev =>  [...prev, message]);
+      setMessages(prev => [...prev, message]);
     }
     const handleStatusUpdate = (update) => {
       setMessages(oldUpdate => {
-        if(oldUpdate.length > 0) return oldUpdate;
+        if (oldUpdate.length > 0) return oldUpdate;
         return update || [];
       })
     }
     socketInstance.on('new_message', handleNewMessage);
     socketInstance.on('status_update', handleStatusUpdate);
-    return ()=>{
+    return () => {
       socketInstance.off('new_message', handleNewMessage);
       socketInstance.off('status_update', handleStatusUpdate);
     }
@@ -76,22 +76,22 @@ const P2PChatComponent = ({
     scrollToBottom();
   }, [messages]);
 
- const sendMessage = () => {
+  const sendMessage = () => {
     if (((!newMessage.trim() && !currentFile) || !userJoined)) {
       return;
     }
-   
+
     // FIXED: Clean message data according to API docs
     const file = [selectedFile?.name, selectedFile];
     const messageData = {
       message_content: !selectedFile ? newMessage.trim() : null,
-      own_id: parseInt(ownId), 
+      own_id: parseInt(ownId),
       recipient_id: chatType === "human" ? parseInt(recipientId) : recipientId,
       type: 'human',
       file_packet: selectedFile ? file : []
     };
 
-    setMessages((prevM)=>{
+    setMessages((prevM) => {
       return [...prevM, messageData]
     })
     dispatch(onMessageSend(messageData));
@@ -107,7 +107,7 @@ const P2PChatComponent = ({
     if (userJoined) {
       setIsTyping(true);
       socketIo.emit('typing', { userId: ownId, targetUserId: recipientId });
-      
+
       clearTimeout(typingTimeoutRef.current);
       typingTimeoutRef.current = setTimeout(() => {
         socketIo.emit('stop_typing', { userId: ownId, targetUserId: recipientId });
@@ -145,7 +145,7 @@ const P2PChatComponent = ({
     }
   };
 
-  const downloadFileFromUrl = (fileName, fileUrl)=>{
+  const downloadFileFromUrl = (fileName, fileUrl) => {
     const a = document.createElement('a');
     a.href = fileUrl;
     a.download = fileName;
@@ -155,7 +155,7 @@ const P2PChatComponent = ({
   }
 
   return (
-  <div className="flex flex-col h-screen overflow-y-auto w-full bg-white">
+    <div className="flex flex-col h-screen overflow-y-auto w-full bg-white">
       {/* Chat Header */}
       <div className="flex items-center justify-between px-6 py-4 bg-white border-b border-[#E5E7EB] flex-shrink-0">
         <div className="flex items-center space-x-3">
@@ -189,8 +189,8 @@ const P2PChatComponent = ({
 
       {/* Messages Container */}
       {isLoading && <div className='flex-1 relative'>
-          <p className='absolute top-50 left-75'>Loading {recipientName} chat...</p>
-         </div> }
+        <p className='absolute top-50 left-75'>Loading {recipientName} chat...</p>
+      </div>}
       {!isLoading && <div className="flex-1 overflow-y-auto p-6 space-y-4 bg-white">
         {messages?.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full text-gray-500">
@@ -207,9 +207,9 @@ const P2PChatComponent = ({
             {messages?.map((message, index) => (
               <div
                 key={index}
-                className={`flex ${ (message.sender_tag === "sender_a" || message?.own_id === ownId) ? 'justify-end' : 'justify-start'}`}
+                className={`flex ${(message.sender_tag === "sender_a" || message?.own_id === ownId) ? 'justify-end' : 'justify-start'}`}
               >
-                
+
                 <div className="flex items-end space-x-2 max-w-xs sm:max-w-sm md:max-w-md">
                   {/* {(message.sender !== ownId && message.sender != ownId) && (
                     <div className="w-8 h-8 bg-gradient-to-br from-blue-400 to-blue-600 rounded-full flex items-center justify-center flex-shrink-0 mb-1">
@@ -217,38 +217,37 @@ const P2PChatComponent = ({
                     </div>
                   )} */}
                   <div
-                    className={`px-4 py-2.5 rounded-2xl ${
-                      (message.sender_tag === 'sender_a' || message?.own_id === ownId)
+                    className={`px-4 py-2.5 rounded-2xl ${(message.sender_tag === 'sender_a' || message?.own_id === ownId)
                         ? 'bg-[#2255D7] text-white rounded-lg'
                         : 'bg-[#F3F4F6] text-[#151B25] rounded-lg'
-                    } ${message.failed ? 'opacity-50 border border-red-300' : ''}`}
+                      } ${message.failed ? 'opacity-50 border border-red-300' : ''}`}
                   >
                     {/* When messaage only this is displayed */}
                     {(!message?.file_data && message?.message_content !== null) && <p className="text-sm leading-relaxed">{message?.message_content}</p>}
 
                     {/* When message and has both file and message this is displayed  */}
-                    {((message?.file_data|| message.file_packet ) && message?.message_content) && <div className='flex flex-col gap-4'>
+                    {((message?.file_data || message.file_packet) && message?.message_content) && <div className='flex flex-col gap-4'>
                       <div className='flex justify-between items-center gap-4'>
-                        <div><File size={18} className= {` ml-0.5 ${(message.sender_tag === 'sender_a') ? 'text-white' : 'text-black'}`} /></div>
+                        <div><File size={18} className={` ml-0.5 ${(message.sender_tag === 'sender_a') ? 'text-white' : 'text-black'}`} /></div>
                         <div>{message?.file_data[0]?.file_name}</div>
-                          { (message.sender_tag === 'sender_b') && <div className='cursor-pointer' 
-                            onClick={()=> downloadFileFromUrl(message?.file_data[0]?.file_name, message?.file_data[0]?.file_url)}>
-                          <CircleArrowDown size={18} className= {` ml-0.5 ${(message.sender_tag === 'sender_a') ? 'text-white' : 'text-black'}`}
+                        {(message.sender_tag === 'sender_b') && <div className='cursor-pointer'
+                          onClick={() => downloadFileFromUrl(message?.file_data[0]?.file_name, message?.file_data[0]?.file_url)}>
+                          <CircleArrowDown size={18} className={` ml-0.5 ${(message.sender_tag === 'sender_a') ? 'text-white' : 'text-black'}`}
                           /></div>}
                       </div>
 
                       <p className="text-sm leading-relaxed">{message?.message_content}</p>
-                    </div> }
+                    </div>}
 
                     {/* When message has file only this is displayed */}
-                    {(message?.file_data && message?.message_content === null)  && <div className='flex justify-between items-center gap-4'>
-                      <div><File size={18} className= {` ml-0.5 ${(message.sender_tag === 'sender_a') ? 'text-white' : 'text-black'}`} /></div>
+                    {(message?.file_data && message?.message_content === null) && <div className='flex justify-between items-center gap-4'>
+                      <div><File size={18} className={` ml-0.5 ${(message.sender_tag === 'sender_a') ? 'text-white' : 'text-black'}`} /></div>
                       <div>{message?.file_data[0].file_name}</div>
-                      { (message.sender_tag === 'sender_b') && <div className='cursor-pointer' 
-                      onClick={()=> downloadFileFromUrl(message?.file_data[0]?.file_name, message?.file_data[0]?.file_url)}>
-                        <CircleArrowDown size={18} className= {` ml-0.5 ${(message.sender_tag === 'sender_a') ? 'text-white' : 'text-black'}`}
+                      {(message.sender_tag === 'sender_b') && <div className='cursor-pointer'
+                        onClick={() => downloadFileFromUrl(message?.file_data[0]?.file_name, message?.file_data[0]?.file_url)}>
+                        <CircleArrowDown size={18} className={` ml-0.5 ${(message.sender_tag === 'sender_a') ? 'text-white' : 'text-black'}`}
                         /></div>}
-                      </div> }
+                    </div>}
                     {/* message date */}
                     <div className="flex items-center justify-end mt-1">
                       <span className={`text-xs ${(message.sender_tag === 'sender_a' || message.own_id === ownId) ? 'text-blue-100' : 'text-gray-500'}`}>
@@ -269,7 +268,7 @@ const P2PChatComponent = ({
                 </div>
               </div>
             ))}
-            
+
             {/* Typing Indicator */}
             {/* {isTyping && (
               <div className="flex justify-start">
@@ -289,7 +288,7 @@ const P2PChatComponent = ({
              )}  */}
           </>
         )}
-        
+
         <div ref={messagesEndRef} />
       </div>}
 
@@ -307,11 +306,11 @@ const P2PChatComponent = ({
               minRows={3}
               maxRows={4}
             />
-            
+
             {/* Icons inside input */}
             <div className="absolute left-4 top-1/2 -translate-y-1/2 flex items-center gap-2">
-            <FilePicker disabled={!userJoined} picker={picker}/>
-              <button 
+              <FilePicker disabled={!userJoined} picker={picker} />
+              <button
                 className="flex items-center justify-center hover:text-gray-700 transition-colors disabled:text-gray-300 disabled:cursor-not-allowed text-gray-500"
                 title="Add emoji"
                 disabled={!userJoined}
@@ -322,7 +321,7 @@ const P2PChatComponent = ({
           </div>
 
           {/* Send Button */}
-          <button 
+          <button
             onClick={sendMessage}
             disabled={(!newMessage.trim() && !currentFile) || !userJoined}
             className="w-12 h-12 bg-blue-600 rounded-full flex items-center justify-center hover:bg-blue-700 transition-colors disabled:bg-gray-300 disabled:cursor-not-allowed shadow-sm flex-shrink-0"
@@ -330,7 +329,7 @@ const P2PChatComponent = ({
             <Send size={18} className="text-white ml-0.5" />
           </button>
         </div>
-        
+
         {!userJoined && (
           <p className="text-sm text-red-500 mt-2 text-center">
             Connecting to chat...

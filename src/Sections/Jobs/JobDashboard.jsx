@@ -4,9 +4,10 @@ import {
   Clock, CheckCircle, ChevronRight, AlertCircle, FileText
 } from 'lucide-react';
 import useJobs from '../../hooks/useJobs';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { getEstimatedDate } from '../../store/slices/dateformatterSlice';
+import Fuse from 'fuse.js';
 
 // --- SUB-COMPONENT: Empty State ---
 const EmptyJobsState = () => (
@@ -48,6 +49,14 @@ export default function JobsDashboard() { // <--- Receive Prop from Parent
   const { jobs, loading } = useJobs();
   const dispatch = useDispatch();
   const { estimatedDate, progress } = useSelector((state) => state.formatter);
+
+  const [searchParams, setSearchParams] = useSearchParams()
+  useEffect(() => {
+    let tab = searchParams.get("tab");
+    let allowed = ['all', 'active', 'completed']
+    if (tab && allowed.includes(tab)) setActiveTab(searchParams.get("tab"))
+  }, [])
+
   const processJobsData = (jobs) => {
     return jobs?.map(job => {
 
@@ -152,11 +161,15 @@ export default function JobsDashboard() { // <--- Receive Prop from Parent
       }
 
       if (searchQuery) {
-        const q = searchQuery.toLowerCase();
-        filtered = filtered.filter(j =>
-          j.title.toLowerCase().includes(q) ||
-          j.company.toLowerCase().includes(q)
-        );
+        const fuse = new Fuse(jobs, {
+          keys: ["job_title", "company"],
+          includeScore: true,
+          threshold: 0.4
+        })
+
+        const results = fuse.search(searchQuery)
+
+        filtered = results.sort((a, b) => a.score - b.score).map((result => result.item))
       }
 
       setFilteredJobs(filtered)
@@ -164,6 +177,8 @@ export default function JobsDashboard() { // <--- Receive Prop from Parent
 
   }, [activeTab, searchQuery, jobs]);
 
+
+  // TODO: Correctly map through the jobs and dispatch individually
   useEffect(() => {
     let job;
     jobs?.forEach((j) => {
@@ -219,7 +234,10 @@ export default function JobsDashboard() { // <--- Receive Prop from Parent
         {error && (
           <div className="mb-6 p-4 bg-red-50 border border-red-200 text-red-700 rounded-lg">
             {error}
-            <button onClick={fetchJobsData} className="ml-4 underline font-medium">Retry</button>
+            <button onClick={() => {
+              window.location.reload();
+            }}
+              className="ml-4 underline font-medium">Retry</button>
           </div>
         )}
 
@@ -233,10 +251,13 @@ export default function JobsDashboard() { // <--- Receive Prop from Parent
                 {['all', 'active', 'completed'].map((tab) => (
                   <button
                     key={tab}
-                    onClick={() => setActiveTab(tab)}
+                    onClick={() => {
+                      setSearchParams({ tab })
+                      setActiveTab(tab)
+                    }}
                     className={`px-4 py-2 font-medium text-sm rounded-lg transition-colors capitalize ${activeTab === tab
-                        ? 'text-blue-600 bg-blue-50'
-                        : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+                      ? 'text-blue-600 bg-blue-50'
+                      : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
                       }`}
                   >
                     {tab === 'all' ? 'All Jobs' : tab}
@@ -394,7 +415,7 @@ export default function JobsDashboard() { // <--- Receive Prop from Parent
                         </div>
                       </td>
                       <td className="px-6 py-4">
-                        <p className="text-sm font-medium text-gray-900">${job.price.toLocaleString()}</p>
+                        <p className="text-sm font-medium text-gray-900">${job.price?.toLocaleString()}</p>
                       </td>
                       <td className="px-6 py-4">
                         <p className="text-sm text-gray-600">{job.duration}</p>
@@ -430,6 +451,6 @@ export default function JobsDashboard() { // <--- Receive Prop from Parent
           )}
         </section>
       </div>
-    </div>
+    </div >
   );
 }
