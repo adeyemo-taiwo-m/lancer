@@ -1,7 +1,7 @@
 import React from "react"
 
 
-const TableComponent = ({tableHeadList, tableBodyList, onTableRowClicked}) => {
+const TableComponent = ({tableHeadList, tableBodyList}) => {
 
     // note the tableHeadList must have
     //  columnLabel, render function that returns what table colum should look like make use of TaskManagementComponent as a reference to how it should be used.
@@ -22,7 +22,7 @@ const TableComponent = ({tableHeadList, tableBodyList, onTableRowClicked}) => {
                     return <tr className="hover:bg-gray-50 transition-colors" key={index}>
                         {tableHeadList.map((cell, idx) =>{
                                 return <React.Fragment key={cell?.id}>
-                                       {tableBodyList && <td key={cell?.id} className="px-6 py-4" onClick={()=>onTableRowClicked(cells)}>{cell.render(cells)}</td>}
+                                       {tableBodyList && <td key={cell?.id} className="px-6 py-4" >{cell.render(cells)}</td>}
                                        {tableBodyList.length === 0 && <td key={idx} colSpan="6" className="px-6 py-12 text-center text-gray-500">No tasks found</td>}
                                 </React.Fragment>
                             }
