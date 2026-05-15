@@ -101,7 +101,6 @@ const ClientDocument = () => {
                 // Standard text inputs (like 'scope')
               formData.append(key, value);
             }
-            // formData.append(key, value);
         }
 
         postData(FILE_UPLOAD, formData);

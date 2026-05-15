@@ -5,6 +5,9 @@ import Modal from '../../../utils/modal/modal';
 import usePost from '../../../hooks/services/usePost';
 import useAxiosPrivate from '../../../Components/axios/useAxiosPrivate';
 
+
+const PROJECT_URL = 'projects';
+
 const TaskManagementComponent = ({ project }) => {
   const [tasks, setTasks] = useState([]);
   const [filteredTasks, setFilteredTasks] = useState([]);
@@ -26,7 +29,7 @@ const TaskManagementComponent = ({ project }) => {
     project_id: 0,
     status: 'to-do'
   });
-  const {postData, loading, data} = usePost();
+  const {postData, loading, success} = usePost();
   const formRef = useRef(null);
   const request = useAxiosPrivate();
 
@@ -37,6 +40,13 @@ const TaskManagementComponent = ({ project }) => {
     {columnLabel: 'Status', render: (row)=> <span>{getStatusBadge(row.status)}</span>, id: 3 },
     {columnLabel: 'Task Objective', render: (row)=> <span className="text-sm font-medium text-gray-700">{row.task_objective}</span>, id: 4 },
     {columnLabel: 'Action', render: (row)=> <span className="text-sm font-medium text-gray-700"><Ellipsis /></span>, id: 5 }
+  ]
+
+  const priorities = [
+    {id: 1, label: 'High', value: 'p0'},
+    {id: 2, label: 'Important', value: 'p1'},
+    {id: 3, label: 'Critical', value: 'p2'},
+    {id: 4, label: 'Low', value: 'p3'},
   ]
 
   useEffect(() => {
@@ -53,23 +63,23 @@ const TaskManagementComponent = ({ project }) => {
     if (!data || !data.jobs) return;
 
     const processedTasks = []
-    //Use map and set to remove duplicate object
-    const freelancerMap = new Map();
+    //fls map all freelancers/assignee
+    const fls = [];
+    data.jobs.forEach((j)=>{
+      j.employed_worker_info.forEach((w)=>{
+        const f = w.firstname;
+        const l = w.lastname;
+        const fn = `${f} ${l}`;
+        fls.push({ freelancer_id: w.id, assignee: fn, job_id: j.id, project_id: j.project_id});
+      })
+    })
+    
+
     data.tasks.forEach((task, index) => {
       // Create tasks from employed workers
       processedTasks.push(task);
     });
-    processedTasks.forEach((task)=>{
-      freelancerMap.set(task.assigned_worker_id, {
-        freelancer_id: task.assigned_worker_id,
-        assignee: task.assignee,
-        job_id: task.job_id,
-        completion_time: task.completion_time,
-        project_id: task.project_id
-      })
-    })
-    const arr = [...freelancerMap.values()]
-    setFreeLancers(arr);
+    setFreeLancers(fls);
     setTasks(processedTasks);
     setFilteredTasks(processedTasks);
   };
@@ -134,14 +144,36 @@ const TaskManagementComponent = ({ project }) => {
     setIsOpen(true)
   }
 
+  const fetchProjectData = async()=>{
+    const id = sessionStorage.getItem('PROJECT_ID');
+    const response =  await request.get(`${PROJECT_URL}/${id}`);
+    if(response.status === 200 || response.status == 201){
+      if(response.data){
+        setProjectData(response.data);
+        processTasksData(response.data);
+      }
+    }
+  }
+
   const handleCreateTask = (event) => {
     event.preventDefault();
+    
     const formData = new FormData()
     for( let [key, value] of Object.entries(formValue)){
+      if(value === "" || value === undefined) return;
       formData.append(key, value);
     }
     postData('task', formData);
-    if(data.well_received){
+  }
+
+  const handleComplete = (task) => {
+    console.log('Completing task:', task);
+    // Add your complete logic here
+  };
+
+
+  useEffect(()=>{
+    if(success){
       formRef?.current.reset();
       setFormValue({
         task_title: '',
@@ -155,16 +187,9 @@ const TaskManagementComponent = ({ project }) => {
         status: 'to-do'
       });
       setIsOpen(false);
-      const id = sessionStorage.getItem('PROJECT_ID');
-      request.get(`project/${id}`);
+      fetchProjectData();
     }
-  }
-
-  const handleComplete = (task) => {
-    console.log('Completing task:', task);
-    // Add your complete logic here
-  };
-
+  }, [success])
 
   // Filter tasks based on tab and search
   useEffect(() => {
@@ -305,10 +330,16 @@ const TaskManagementComponent = ({ project }) => {
                 <div className='flex justify-between items-center gap-4 md:flex-nowrap flex-wrap'>
                   <div className='flex flex-col gap-2 w-full'>
                     <label htmlFor="task_prio" >Task Priority</label>
-                    <input type="text" placeholder='Enter a task priority...' className='border border-gray-400 p-2 rounded-xl' 
+                    <select name="task_prio" id="task_prio" className='border border-gray-400 p-2 rounded-xl'
                     onChange={(e)=> setFormValue((prev)=>{
                       return {...prev, task_priority: e.target.value}
-                    })}/>
+                    })}
+                    >
+                      <option value="">--select priority--</option>
+                      {priorities.map((p)=>{
+                        return <option key={`${p.id}`} value={`${p.value}`}>{p.label}</option>
+                      })}
+                    </select>
                   </div>
                   <div className='flex flex-col gap-2 w-full'>
                     <label htmlFor="Select freelancer">Select Freelancer</label>
@@ -320,19 +351,25 @@ const TaskManagementComponent = ({ project }) => {
                         if(!selectedTask) return;
                           setFormValue((prev)=>{
                             return {...prev, 
-                              completion_time: selectedTask.completion_time, 
-                              project_id: project.id, 
+                              project_id: selectedTask.project_id, 
                               job_id: selectedTask.job_id, freelancer_id: selectedTask.freelancer_id }
                           })
                       }}
                      >
-                      <option value="">--select freelncer--</option>
+                      <option value="">--select freelancer--</option>
                       {freelancers.map((t, idx)=>{
                         return <option key={idx} value={`${t.freelancer_id}`} >{t.assignee}</option>
                       })}
                     </select>
                   </div>
                 </div>
+                  <div className='flex flex-col gap-2 w-full'>
+                    <label htmlFor="task_title" >Task Completion Time</label>
+                    <input type="text" placeholder='Enter completion time duration...' className='border border-gray-400 p-2 rounded-xl' onChange=
+                    {(e)=>setFormValue((prev)=>{
+                      return {...prev, completion_time: e.target.value}
+                    })} />
+                  </div>
                 <div>
                   <input type="file" onChange={(e)=> setFormValue((prev)=>{
                     return {...prev, file: [e.target.files[0].name, e.target.files[0]]}
