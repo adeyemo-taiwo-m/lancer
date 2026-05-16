@@ -156,7 +156,7 @@ const ClientDocument = () => {
                 </div>
             </div>
             <div>
-                <TableComponent tableHeadList={columns} tableBodyList={files} />
+                <TableComponent tableHeadList={columns} tableBodyList={files} taskId={null} taskInfo={null} />
             </div>
         </div>
         <Pagination totalPages={metaData.total} perPage={metaData.per_page} currentPage={metaData.page} onNext={handleNextPage} onPrevious={handlePreviousPage} />

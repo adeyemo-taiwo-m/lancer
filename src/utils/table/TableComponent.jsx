@@ -21,7 +21,7 @@ const TableComponent = ({tableHeadList, tableBodyList, taskId, taskInfo}) => {
             </thead>
             <tbody>
                 {tableBodyList.length === 0 &&  <tr>
-                    <td key={idx} colSpan="6" className="px-6 py-12 text-center text-gray-500">No tasks found</td>
+                    <td colSpan="6" className="px-6 py-12 text-center text-gray-500">No tasks found</td>
                  </tr>}
                     
                 {tableBodyList?.map((cells)=>{
@@ -35,7 +35,7 @@ const TableComponent = ({tableHeadList, tableBodyList, taskId, taskInfo}) => {
                              ))}
                         </tr>
                         {/* Expanded row */}
-                        {taskId === cells.id && (
+                        {(taskId === cells.id  && taskInfo && taskId)&& (
                         <tr>
                             <td
                             colSpan={tableHeadList.length}
