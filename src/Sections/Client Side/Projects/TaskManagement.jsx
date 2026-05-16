@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Search, Filter, Plus, CheckCircle, Clock, AlertCircle, Ellipsis } from 'lucide-react';
+import { Search, Filter, Plus, CheckCircle, Clock, AlertCircle, Ellipsis, ChevronUp } from 'lucide-react';
 import TableComponent from '../../../utils/table/TableComponent';
 import Modal from '../../../utils/modal/modal';
 import usePost from '../../../hooks/services/usePost';
@@ -17,6 +17,8 @@ const TaskManagementComponent = ({ project }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [subMenu, setSubmenu] = useState(0);
   const [isOpen, setIsOpen] = useState(false);
+  const [isShown, setIsShown] = useState(false);
+  const [taskId, setTaskId] = useState(0);
   const [freelancers, setFreeLancers] = useState([]);
   const [formValue, setFormValue] = useState({
     task_title: '',
@@ -33,9 +35,19 @@ const TaskManagementComponent = ({ project }) => {
   const formRef = useRef(null);
   const request = useAxiosPrivate();
 
+  const handleClick = (id)=>{
+    setIsShown(prev => prev =! prev);
+    if(isShown){
+      const tableRow = tasks.find((t)=> t.id === id);
+      setTaskId(tableRow.id);
+    }else{
+      setTaskId(0);
+    }
+  }
+
 
   const tableHeaderColumn = [
-    {columnLabel: 'Task', render: (row)=> <span className="text-sm font-medium text-gray-900">{row.task}</span>, id: 1 },
+    {columnLabel: 'Task', render: (row)=> <span className="text-sm font-medium text-gray-900 cursor-pointer inline-flex gap-4" onClick={()=> handleClick(row.id)}>{row.task} { taskId == row.id && <ChevronUp /> }</span>, id: 1},
     {columnLabel: 'Assignee', render: (row)=> <span className="text-sm font-medium text-gray-700">{row.assignee}</span>, id: 2 },
     {columnLabel: 'Status', render: (row)=> <span>{getStatusBadge(row.status)}</span>, id: 3 },
     {columnLabel: 'Task Objective', render: (row)=> <span className="text-sm font-medium text-gray-700">{row.task_objective}</span>, id: 4 },
@@ -102,24 +114,30 @@ const TaskManagementComponent = ({ project }) => {
     switch (status.toLowerCase()) {
       case 'completed':
         return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-green-100 text-green-700">
-            <CheckCircle size={14} />
-            Completed
-          </span>
+          <div className="flex items-center gap-2">
+            <CheckCircle size={14} className='text-green-700' />
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-green-100 text-green-700">
+              Completed
+            </span>
+          </div>
         );
       case 'in_progress':
         return (
-          <span className="inline-flex text-nowrap items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-700">
-            <Clock size={14} />
-            In Progress
-          </span>
+          <div className="flex items-center gap-2">
+            <Clock size={14} className='text-blue-700' />
+            <span className="inline-flex text-nowrap items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-700">
+              In Progress
+            </span>
+          </div>
         );
       case 'pending':
         return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-orange-100 text-orange-700">
-            <AlertCircle size={14} />
-            Pending
-          </span>
+          <div className="flex items-center gap-2">
+            <AlertCircle size={14} className='text-orange-700' />
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-orange-100 text-orange-700">
+              Pending
+            </span>
+          </div>
         );
       default:
         return (
@@ -306,6 +324,8 @@ const TaskManagementComponent = ({ project }) => {
         <TableComponent 
           tableHeadList={tableHeaderColumn} 
           tableBodyList={filteredTasks.length > 0 ? filteredTasks : tasks}
+          taskId={taskId}
+          taskInfo={tasks}
         />
       </div>
         <Modal open={isOpen} onClose={(open)=> setIsOpen(!open)} modalTitle={'Create Task'}>
