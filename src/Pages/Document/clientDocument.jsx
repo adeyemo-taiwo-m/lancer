@@ -78,6 +78,14 @@ const ClientDocument = () => {
         fetchFileWorkspace(page, metaData.per_page)
     }
 
+    const handlePageSizeChange = (size)=>{
+        setMetaData((prev)=> {
+            return {...prev, per_page: size};
+        })
+     
+        // fetchFileWorkspace(metaData.page, metaData.per_page);
+    }
+
     
 
     const handleFileUpload = (e)=> {
@@ -159,7 +167,7 @@ const ClientDocument = () => {
                 <TableComponent tableHeadList={columns} tableBodyList={files} taskId={null} taskInfo={null} />
             </div>
         </div>
-        <Pagination totalPages={metaData.total} perPage={metaData.per_page} currentPage={metaData.page} onNext={handleNextPage} onPrevious={handlePreviousPage} />
+        <Pagination totalPages={metaData.total} perPage={metaData.per_page} currentPage={metaData.page} onNext={handleNextPage} onPrevious={handlePreviousPage} onPageSizeChange={handlePageSizeChange} />
         <Modal open={isModalOpen} modalTitle={'Upload Document'} onClose={handleModalClose}>
             <div className='px-4'>
                 <form ref={formRef} onSubmit={handleFileUpload}>

@@ -21,12 +21,24 @@ const messengerSlice = createSlice({
             }else{
                 state = action.payload;
                 const {message_content, own_id, recipient_id, type, file_packet} = state;
-                const message = {
-                    message_content,
-                    own_id,
-                    recipient_id,
-                    file_packet: file_packet 
-                }
+                let message ;
+                file_packet.forEach(p=>{
+                    if(p !== undefined){
+                        message = {
+                            message_content,
+                            own_id,
+                            recipient_id,
+                            file_packet: file_packet 
+                        }
+                    }
+                    else{
+                        message = {
+                            message_content,
+                            own_id,
+                            recipient_id
+                        }
+                    }
+                })
                 if(type === 'ai'){
                     socket.emit('send_agent_message', message);
                 }else{

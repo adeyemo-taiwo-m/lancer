@@ -336,7 +336,6 @@ const AIAssistantChat = ({
 
   // ✅ UPDATED: Setup socket listeners with status completion
   const setupSocketListeners = () => {
-    console.log('Setting up socket listeners...');
     
     setIsConnected(socket.connected);
     
@@ -360,8 +359,6 @@ const AIAssistantChat = ({
     });
 
   socket.on('new_message', (data, callback) => {
-      console.log('Received new message:', data);
-      
       const userId = own_id || localStorage.getItem('user_id');
       
       // Extract all data first
@@ -382,22 +379,9 @@ const AIAssistantChat = ({
       };
       
       if (!messageFilter(messageDataForFilter)) {
-        console.log('Message filtered out - not for this chat', {
-          userId,
-          actualSenderId,
-          recipient_id,
-          sender_tag
-        });
         if (callback && typeof callback === 'function') callback();
         return;
       }
-      
-      console.log('Message passed filter, processing...', {
-        userId,
-        actualSenderId,
-        recipient_id,
-        sender_tag
-      });
       
       // ✅ NEW: Mark last status as complete before adding new message
       markLastStatusComplete();
@@ -420,7 +404,6 @@ const AIAssistantChat = ({
         isStatus: false
       };
       
-      console.log('Adding new message to state:', newMessage);
       
       setMessages(prev => {
         // Prevent duplicate messages
@@ -559,14 +542,8 @@ const AIAssistantChat = ({
     }
   };
 
-  useEffect(() => {
-    return () => {
-
-    };
-  }, []);
 
   useEffect(() => {
-    console.log('Component initialized. Starting initialization process...');
     
     const initializeWithRetry = async (attempt = 1) => {
       try {

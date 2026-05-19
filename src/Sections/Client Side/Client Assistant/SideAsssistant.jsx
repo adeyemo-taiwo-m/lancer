@@ -31,7 +31,7 @@ const AISidebarChat = ({
   const [isTyping, setIsTyping] = useState(false);
   const [isLoadingAnswer, setIsLoadingAnswer] = useState(false);
   const [attachments, setAttachments] = useState([]);
-  const [agentStatusUpdate, setAgentStatusUpdate] = useState({});
+  const [agentStatusUpdate, setAgentStatusUpdate] = useState([]);
   // const [isLoadingChat, setIsLoadingChat] = useState(true);
   // const [socketError, setSocketError] = useState('');
   const [userName, setSenderName] = useState('You');
@@ -53,11 +53,11 @@ const AISidebarChat = ({
 
   const [searchParams, setSearchParams] = useSearchParams({
     // chat_type: 'client_assistant',
-    chat_type: `${assistantName?.agentName === 'Client Assistant'
+    chat_type: `${assistantName === 'Client Assistant'
       ? ASSISTANT_ID : PROJECTMANAGER_ID}`,
     own_id: user_id,
-    recipient_id: `${assistantName?.agentName === 'Client Assistant'
-      ? ASSISTANT_ID : assistantName?.agentType}`
+    recipient_id: `${assistantName === 'Client Assistant'
+      ? ASSISTANT_ID : assistantName}`
   });
   const queryParams = searchParams.toString();
   const { responseData: chatQuery, isLoading: chatLoading } = useAxiosGetRequest(`chat?${queryParams}`);
@@ -69,81 +69,6 @@ const AISidebarChat = ({
       messageProcessorRef.current = new MessageProcessor(user_id, assistantName, userName);
     }
   }, [assistantName, userName, user_id]);
-
-
-
-
-  // Handle file received callback
-  const handleFileReceived = useCallback((fileData) => {
-    console.log('📥 File received in chat:', fileData);
-
-    if (messageProcessorRef.current) {
-      const fileMessage = messageProcessorRef.current.formatFileMessage(fileData);
-
-      if (!fileMessage) {
-        console.log('File message already processed');
-        return;
-      }
-
-      setMessages(prev => {
-        const withCompletedStatus = StatusManager.markLastStatusComplete(prev);
-        return [...withCompletedStatus, fileMessage];
-      });
-
-      setIsTyping(false);
-      setIsLoadingAnswer(false);
-      setUploadingFiles(false);
-    }
-  }, []);
-
-  // Use the hook for MESSAGING, but we ignore its 'isConnected' return for the UI
-  // because Redux is now the authority.
-  const { sendMessage: socketSendMessage } = useChatSocket(socket, {
-    currentUserId: user_id,
-    assistantName,
-    userName,
-    assistantId: ASSISTANT_ID,
-
-    onMessage: (message) => {
-      console.log('Received message from hook:', message);
-
-      setMessages(prev => {
-        const withCompletedStatus = StatusManager.markLastStatusComplete(prev);
-        const exists = withCompletedStatus.some(msg => msg.id === message.id);
-        if (exists) return withCompletedStatus;
-        return [...withCompletedStatus, message];
-      });
-
-      if (message.type === 'ai') {
-        setTimeout(() => {
-          setIsTyping(false);
-          setIsLoadingAnswer(false);
-        }, 100);
-      }
-    },
-
-    onStatusUpdate: (statusMessage) => {
-      console.warn(statusMessage)
-      // setMessages(prev => {
-      //   const withCompletedStatus = StatusManager.markLastStatusComplete(prev);
-      //   return [...withCompletedStatus, statusMessage];
-      // });
-    },
-
-    onError: (error) => {
-      console.error('Chat error:', error);
-      setSocketError(error);
-      setIsTyping(false);
-      setIsLoadingAnswer(false);
-      setUploadingFiles(false);
-      setMessages(prev => StatusManager.clearAllIncompleteStatuses(prev));
-    }
-  });
-
-
-  // DEFINE "READY" STATE
-  // The chat is only ready if the socket is connected AND we have joined the room
-
 
   const fetchUserProfile = useCallback(() => {
     const firstInitial = responseData?.profile_data?.firstname.charAt(0).toUpperCase();
@@ -166,23 +91,13 @@ const AISidebarChat = ({
       const filteredMessages = msg.filter((m) => (m?.message_content !== null || m?.file_data !== null));
       setMessages(filteredMessages);
     })
-    msg.push(cht);
+
     setMessages(prev => {
       if (prev.length > 0) return prev;
       return msg || [];
     });
   }
   )
-
-
-  // }, [chatQuery?.message_history]);
-
-  // useEffect(() => {
-  //   setupFileTransferHandlers(handleFileReceived);
-  //   return () => {
-  //     removeFileTransferHandlers();
-  //   };
-  // }, [handleFileReceived]);
 
 
   useEffect(() => {
@@ -215,10 +130,15 @@ const AISidebarChat = ({
     }
 
     const handleStatusUpdate = (incoming) => {
+      if(incoming) {
+        setIsTyping(true)
+      }else{
+        setIsTyping(false)
+      }
       const { update } = incoming;
-      //update the update key in the status update to display the stuat update message 
+      //update the update key in the status update to display the status update message 
       setAgentStatusUpdate(prevUpdate => {
-        return { ...prevUpdate, update: update }
+        return [ ...prevUpdate, update ]
       })
     }
 
@@ -230,51 +150,10 @@ const AISidebarChat = ({
     }
   }, [socket]);
 
-  const uploadFiles = async () => {
-    if (attachments.length === 0) return [];
-    setUploadingFiles(true);
-    const uploadedFiles = [];
-
-    try {
-      const statusMessage = StatusManager.createStatusMessage('uploading');
-      if (statusMessage) {
-        setMessages(prev => [...prev, statusMessage]);
-      }
-
-      for (const file of attachments) {
-        try {
-          await sendFileToUser(
-            ASSISTANT_ID,
-            file,
-            ['client_assistant_chat'],
-            { chat_type: 'client_assistant' }
-          );
-          uploadedFiles.push({
-            filename: file.name,
-            size: file.size,
-            type: file.type
-          });
-        } catch (error) {
-          setSocketError(`Failed to upload ${file.name}`);
-        }
-      }
-
-      setMessages(prev => StatusManager.markLastStatusComplete(prev));
-      return uploadedFiles;
-    } catch (error) {
-      setSocketError('Failed to upload files');
-      return [];
-    } finally {
-      setUploadingFiles(false);
-    }
-  };
 
   const handleSendMessage = () => {
     // USE NEW REDUX STATUS
     if ((!inputValue && attachments.length === 0)) return;
-
-
-
     if (inputValue || attachments.length > 0) {
       const messageId = `msg-${Date.now()}-${Math.random()}`;
       const userMessage = {
@@ -289,7 +168,6 @@ const AISidebarChat = ({
         isStatus: false
       };
       const file = [attachments[0]?.name, attachments[0]];
-      console.log(file, attachments)
       const message = {
         message_content: (!userMessage?.message_content && attachments) ? null : userMessage.message_content,
         own_id: userMessage.sender_id,
@@ -364,7 +242,7 @@ const AISidebarChat = ({
       <div className="flex items-center justify-between p-4 border-b border-gray-200 bg-white">
         <div className="flex items-center gap-2">
           <Bot size={20} className='text-blue-600' />
-          <h3 className="font-semibold text-gray-800 text-base" >{assistantName?.agentName}</h3>
+          <h3 className="font-semibold text-gray-800 text-base" >{assistantName}</h3>
         </div>
         <div className="flex items-center gap-1">
           {onClose && (
@@ -379,10 +257,12 @@ const AISidebarChat = ({
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
         {messages?.map((message, index) => {
           //if status update skip it from processing as a normal message 
-          if (message.stream_type === 'status_update') return null;
           const isFromCurrentUser = message.sender_tag === 'sender_a' || message.own_id;
+          const statusUpdate = message.stream_type === 'status_update';
+          const sender_a = message.sender_tag === 'sender_a' || message.recipient_id === 'client_assistant';
           return (
-            <div key={index} className={`flex gap-3 ${message.recipient_id === 'client_assistant' || message.sender_tag !== 'sender_b' ? 'justify-end' : 'justify-start'}`}>
+            <div key={index} 
+            className={`flex gap-3 ${sender_a ? 'justify-end' : statusUpdate ? 'justify-center' :  'justify-start'}`}>
 
               {message.sender_tag === 'sender_b' && (
                 <div className="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center flex-shrink-0">
@@ -390,12 +270,11 @@ const AISidebarChat = ({
                 </div>
 
               )}
-              <div className={`flex flex-col ${message.recipient_id === 'client_assistant' || message.sender_tag !== 'sender_b' ? 'items-end' : 'items-start'} max-w-[80%]`}>
-                <div className={`px-3 py-2 text-sm rounded-xl shadow-sm ${message.recipient_id === 'client_assistant' || message.sender_tag !== 'sender_b' ? 'bg-blue-600 text-white rounded-tr-none' : 'bg-gray-100 text-gray-800 rounded-tl-none'}`}>
+              <div className={`flex flex-col ${sender_a ? 'items-end' : statusUpdate ?  'items-center' : 'items-start'} max-w-[80%]`}>
+                <div className={`px-3 py-2 text-sm rounded-xl shadow-sm ${sender_a ? 'bg-blue-600 text-white rounded-tr-none' : statusUpdate ? 'bg-green-400 text-white rounded-tr-none' : 'bg-gray-100 text-gray-800 rounded-tl-none'}`}>
                   {((message.file_data || message.file_packet) && !message.message_content) ? (
                     <a href={message.fileUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 hover:underline">
                       <FileText size={16} />
-                      {console.log(message.file_packet)}
                       <span>{message.file_packet ? message.file_packet[0] : message.file_data[0].file_name}</span>
                       {message.size_bytes && <span className="text-xs opacity-75">({formatFileSize(message.size_bytes)})</span>}
                     </a>
@@ -403,22 +282,14 @@ const AISidebarChat = ({
                     <p className="whitespace-pre-wrap leading-relaxed">{message.message_content}</p>
                   )}
                 </div>
-                {
-                  (messages[index + 1]?.sender_tag === 'system' &&
-                    messages[index + 1]?.stream_type === 'status_update') && (
-                    <div className="mt-1">
-                      <div className="bg-yellow-100 text-yellow-800 text-xs px-3 py-1 rounded-lg shadow-sm inline-block">
-
-                        {messages[index + 1].message_content}
+                {(agentStatusUpdate.length !== 0 && agentStatusUpdate) && (
+                  agentStatusUpdate.map((a, index)=>{
+                   return <div className="mt-1" key={index}>
+                      <div className="bg-green-400 text-white text-xs px-3 py-1 rounded-lg shadow-sm inline-block">
+                        {a}
                       </div>
                     </div>
-                  )}
-                {(agentStatusUpdate?.update && message.sender_tag === 'sender_b') && (
-                  <div className="mt-1">
-                    <div className="bg-yellow-100 text-yellow-800 text-xs px-3 py-1 rounded-lg shadow-sm inline-block">
-                      {agentStatusUpdate.update}
-                    </div>
-                  </div>
+                  })
                 )}
                 <p className="text-xs text-gray-400 mt-1">{formatTime(!message?.timestamp ? new Date() : message.timestamp)}</p>
               </div>
