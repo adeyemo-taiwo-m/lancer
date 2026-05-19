@@ -79,11 +79,11 @@ const ClientDocument = () => {
     }
 
     const handlePageSizeChange = (size)=>{
-        setMetaData((prev)=> {
-            return {...prev, per_page: size};
-        })
-     
-        // fetchFileWorkspace(metaData.page, metaData.per_page);
+        const updateMetaData = {
+            ...metaData, per_page: size
+        }
+        setMetaData(updateMetaData);
+        fetchFileWorkspace(updateMetaData.page, updateMetaData.per_page);
     }
 
     

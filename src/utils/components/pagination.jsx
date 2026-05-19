@@ -6,7 +6,7 @@ const Pagination = ({totalPages, perPage, currentPage, onNext, onPrevious, onPag
     const sizes = [
         {pageSize: 10, id: 1},
         {pageSize: 20, id: 2},
-        {pageSize: 50, id: 3},
+        {pageSize: 30, id: 3},
     ]
 
     const totalItems = Math.ceil(totalPages / perPage);
