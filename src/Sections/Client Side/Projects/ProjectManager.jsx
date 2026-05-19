@@ -25,7 +25,7 @@ const ProjectManager = ({
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
   const [messages, setMessages] = useState([]);
-  const [agentUpdate, setAgentUpdate] = useState({});
+  const [agentUpdate, setAgentUpdate] = useState([]);
   const [isWaitingForResponse, setIsWaitingForResponse] = useState(false);
   const [socketError, setSocketError] = useState('');
   const [isLoadingAnswer, setIsLoadingAnswer] = useState(false);
@@ -61,6 +61,11 @@ const ProjectManager = ({
   useEffect(() => {
     const socket = initializeSocket();
     const handleNewMessage = (msg) => {
+      if(msg){
+        setIsTyping(true)
+      }else{
+        setIsTyping(false)
+      }
       setMessages(prevM => {
         //check for duplicate message
         const duplicateMessaging = prevM?.some(m =>
@@ -74,8 +79,15 @@ const ProjectManager = ({
     }
 
     const handleStatusUpdate = (newUpdate) => {
+      if(newUpdate){
+        setIsTyping(true)
+      }else{
+        setIsTyping(false)
+      }
+      const {update} = newUpdate;
       setAgentUpdate((oldUpdate) => {
-        return { ...oldUpdate, update: newUpdate?.update };
+        setIsTyping(false)
+        return [ ...oldUpdate, update ];
       })
     }
     socket.on('new_agent_message', handleNewMessage);
@@ -187,7 +199,7 @@ const ProjectManager = ({
       )}
 
       {/* Chat Messages */}
-      <div className="flex-1 overflow-y-auto px-4 py-6">
+      <div className="flex-1 overflow-y-auto px-2 py-6">
         <div className="space-y-6">
 
           {messages?.map((message, index) => {
@@ -199,8 +211,8 @@ const ProjectManager = ({
                 {/* ✅ UPDATED: Status message with spinner/checkmark */}
                 {(message.stream_type === 'status_update') && (
                   <div className="flex items-start gap-3 px-2 ml-[36px]">
-                    <div className="flex-1 rounded-xl px-4 py-2 text-white bg-green-500 max-w-[80%] sm:max-w-[75%] md:max-w-[70%] lg:max-w-[65%]">
-                      <p className={`text-sm text-white leading-relaxed transition-colors duration-300 
+                    <div className="flex-1 rounded-xl px-4 py-2 text-gray-300 max-w-[80%] sm:max-w-[75%] md:max-w-[70%] lg:max-w-[65%]">
+                      <p className={`text-sm text-gray-100 opacity-50 leading-relaxed transition-colors duration-300 
                       ${message.isComplete ? 'text-gray-500' : 'text-gray-600 font-medium'
                         }`
                       }>
@@ -241,16 +253,18 @@ const ProjectManager = ({
               </div>
             );
           })}
-          {agentUpdate?.update && (
-            <div className="flex justify-start">
-              <div className="flex items-start gap-3 px-2 ml-[36px]">
-                <div className="flex-1 rounded-xl px-4 py-2 bg-green-500 max-w-[80%]">
-                  <p className="text-sm text-white leading-relaxed font-medium">
-                    {agentUpdate?.update}
-                  </p>
-                </div>
-              </div>
-            </div>
+          {agentUpdate && (
+            agentUpdate.map((a)=>{
+              return <div className="flex justify-start">
+                        <div className="flex items-start gap-3 px-2 ml-[36px]">
+                          <div className="flex-1 rounded-xl px-4 py-2 bg-green-500 max-w-[80%]">
+                            <p className="text-sm text-white leading-relaxed font-medium">
+                              {a}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+            })
           )}
           {isTyping && (
             <div className="flex gap-3 justify-start">
