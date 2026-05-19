@@ -116,7 +116,9 @@ const AISidebarChat = ({
   useEffect(() => {
     const handleNewMessage = (message) => {
       if (message) {
-        setIsTyping(false);
+        setIsTyping(true);
+      }else{
+        setIsTyping(false)
       }
       setMessages(prevM => {
         const duplicatMessaging = prevM.some(m =>
@@ -271,7 +273,7 @@ const AISidebarChat = ({
 
               )}
               <div className={`flex flex-col ${sender_a ? 'items-end' : statusUpdate ?  'items-center' : 'items-start'} max-w-[80%]`}>
-                <div className={`px-3 py-2 text-sm rounded-xl shadow-sm ${sender_a ? 'bg-blue-600 text-white rounded-tr-none' : statusUpdate ? 'bg-green-400 text-white rounded-tr-none' : 'bg-gray-100 text-gray-800 rounded-tl-none'}`}>
+                <div className={`px-3 py-2 text-sm  ${sender_a ? 'bg-blue-600 text-white rounded-tr-none rounded-xl shadow-sm' : statusUpdate ? ' text-gray-500 bg-transparent opacity-50 rounded-tr-none' : 'bg-gray-100 text-gray-800 rounded-tl-none rounded-xl shadow-sm'}`}>
                   {((message.file_data || message.file_packet) && !message.message_content) ? (
                     <a href={message.fileUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 hover:underline">
                       <FileText size={16} />
