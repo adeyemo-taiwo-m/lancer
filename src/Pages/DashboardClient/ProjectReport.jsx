@@ -573,14 +573,14 @@ const DynamicDashboard = () => {
             {/* Always render Client Assistant */}
             {assistantType.agentType === ASSISTANT_ID && <AISidebarChat
               onClose={toggleChat}
-              assistantName={assistantType}
+              assistantName={assistantType.agentName}
               className="w-full h-full"
             />}
-            {assistantType.agentType !== ASSISTANT_ID && <AISidebarChat
+            {/* {assistantType.agentType !== ASSISTANT_ID && <AISidebarChat
               onClose={toggleChat}
               assistantName={assistantType}
               className="w-full h-full"
-            />}
+            />} */}
           </div>
         </div >
       )}
@@ -637,14 +637,14 @@ const DynamicDashboard = () => {
                 </div>
               </div>
 
-              <div className="flex-1 overflow-hidden">
+              {/* <div className="flex-1 overflow-hidden">
                 <AISidebarChat
                   assistantName="Client Assistant"
                   userName={firstName}
                   userAvatar={userInitials}
                   onActionClick={handleChatAction}
                 />
-              </div>
+              </div> */}
             </div>
           </div>
         )
