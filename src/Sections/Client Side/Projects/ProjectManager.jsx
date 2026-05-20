@@ -63,8 +63,6 @@ const ProjectManager = ({
     const handleNewMessage = (msg) => {
       if(msg){
         setIsTyping(true)
-      }else{
-        setIsTyping(false)
       }
       setMessages(prevM => {
         //check for duplicate message
@@ -76,13 +74,12 @@ const ProjectManager = ({
         return prevM;
       })
       clearLoadingStates();
+      setIsTyping(false)
     }
 
     const handleStatusUpdate = (newUpdate) => {
       if(newUpdate){
         setIsTyping(true)
-      }else{
-        setIsTyping(false)
       }
       const {update} = newUpdate;
       setAgentUpdate((oldUpdate) => {
@@ -257,8 +254,8 @@ const ProjectManager = ({
             agentUpdate.map((a)=>{
               return <div className="flex justify-start">
                         <div className="flex items-start gap-3 px-2 ml-[36px]">
-                          <div className="flex-1 rounded-xl px-4 py-2 bg-green-500 max-w-[80%]">
-                            <p className="text-sm text-white leading-relaxed font-medium">
+                          <div className="flex-1 rounded-xl px-4 py-2 text-gray-300 max-w-[80%]">
+                            <p className="text-sm text-gray-100 opacity-50 leading-relaxed font-medium">
                               {a}
                             </p>
                           </div>
