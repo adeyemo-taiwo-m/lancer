@@ -4,6 +4,7 @@ import useAxiosGetRequest from '../../../hooks/services/useAxiosGetRequest';
 import useProfile from '../../../hooks/useProfile';
 import { useNavigate } from 'react-router-dom';
 import { axiosPrivateInstance } from '../../../Components/axios/axios';
+import TableComponent from '../../../utils/table/TableComponent';
 
 
 const statusMap = {
@@ -58,12 +59,12 @@ const getTimeAgo = (dateString) => {
 
 
 const ActivityCard = ({ title, age, type, date }) => {
-  return <div className="activity-card p-4 border gap-4 border-[#E5E7EB] my-4 flex items-center bg-white rounded-lg">
+  return <div className="activity-card  p-4 border gap-4 border-[#E5E7EB] my-4 flex items-center bg-white rounded-lg">
     <span className="bullet">
       <Circle fill='#000' size={12} />
     </span>
     <div className="info">
-      <h1 className="activity-text font-semibold  text-[14px]">{title}</h1>
+      <h1 className="activity-text font-semibold line-clamp-2 text-[14px]">{title}</h1>
       <p className="activity-time font-light text-[12px] text-gray-500">{getTimeAgo(date)}</p>
     </div>
   </div>
@@ -109,6 +110,8 @@ const DashboardView = () => {
   const navigate = useNavigate();
 
   const { responseData: jobResponse, isLoading } = useAxiosGetRequest('jobs');
+  const { responseData: notificationResponse } = useAxiosGetRequest("notifications")
+
   const { profileData } = useProfile();
 
   useEffect(() => {
@@ -120,7 +123,12 @@ const DashboardView = () => {
         jobId: job.id
       }))
     );
-    const recentActivities = allTasks;
+
+    console.log("notificationResponse", notificationResponse)
+    let recentActivities = notificationResponse?.notifications.map((notification) => {
+      console.log("notification", notification)
+      return notification
+    })
     setActivities(recentActivities);
     setTasks(allTasks);
 
@@ -136,7 +144,6 @@ const DashboardView = () => {
     if (dashboardResponse) {
       setDashboardData(dashboardResponse.dashboard_data)
       setTasks(dashboardData[0]?.tasks)
-      // console.log(dashboardResponse)
     }
   }, [dashboardResponse])
 
@@ -223,6 +230,20 @@ const DashboardView = () => {
     );
   }
 
+  const tableHeaderColumn = [
+    // { columnLabel: 'Task', render: (row) => <span className="text-sm font-medium text-gray-900 cursor-pointer inline-flex gap-4" onClick={() => handleClick(row.id)}>{row.task} {taskId == row.id && <ChevronUp />}</span>, id: 1 },
+    { columnLabel: 'Task', render: (row) => <span className="text-sm font-medium text-gray-700">{row.title}</span>, id: 2 },
+    { columnLabel: 'Job', render: (row) => <span className="text-sm font-medium text-gray-700">{row.jobTitle}</span>, id: 2 },
+    { columnLabel: 'Due Date', render: (row) => <span className="text-sm font-medium text-gray-700">{formatDate(row.due_date)}</span>, id: 4 },
+    { columnLabel: 'Status', render: (row) => <span>{(row.status)}</span>, id: 3 },
+    {
+      columnLabel: 'Action', render: (row) => <span className="text-sm font-medium text-gray-700"><button className="text-blue-600 hover:text-blue-800 text-sm font-medium">
+        View
+      </button></span>, id: 5
+    }
+  ]
+
+
   return (
     <div className="w-full h-full bg-g p-6 third-font overflow-auto">
       <div className="w-full space-y-4">
@@ -238,56 +259,7 @@ const DashboardView = () => {
             <h2 className="text-lg font-semibold text-gray-900">Task Assigned</h2>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-[#F3F4F6]">
-                <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-[#6B7280] tracking-wider">Task</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-[#6B7280]  tracking-wider">Job</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-[#6B7280]  tracking-wider">Due Date</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-[#6B7280]  tracking-wider">Status</th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-[#6B7280] tracking-wider">Action</th>
-                </tr>
-              </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
-                {error ? (
-                  <tr>
-                    <td colSpan="5" className="px-6 py-8 text-center text-red-500">
-                      Error: {error}
-                    </td>
-                  </tr>
-                ) : tasks?.length === 0 ? (
-                  <tr>
-                    <td colSpan="5" className="px-6 py-8 text-center text-gray-500">
-                      No tasks assigned yet.
-                    </td>
-                  </tr>
-                ) : (
-                  tasks?.slice(0, 4).map((task, index) => (
-                    <tr key={task.id || index} className="hover:bg-gray-50">
-                      <td className="px-6 py-4">
-                        <div className="text-sm font-medium text-gray-900">{task.title}</div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="text-sm text-gray-600">{task.jobTitle}</div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="text-sm text-gray-600">{formatDate(task.due_date)}</div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <span className={`inline-flex px-3 py-1 text-xs font-medium w-[100px] justify-center rounded-full ${getStatusColor(task.status)}`}>
-                          {task.status || 'Not Started'}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 text-right">
-                        <button className="text-blue-600 hover:text-blue-800 text-sm font-medium">
-                          View
-                        </button>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+            <TableComponent tableBodyList={tasks} tableHeadList={tableHeaderColumn} />
           </div>
         </div>
 
@@ -300,7 +272,7 @@ const DashboardView = () => {
           <div id="projectsCard" className='shadow border-[#E5E7EB] rounded-[10px]  p-4 col-span-2'>
             <div className="header flex justify-between items-center border-b border-[#E5E7EB] p-[16px]">
               <h1 className="font-semibold  text-[22px] ">
-                Projects
+                Previous Jobs
               </h1>
               <span className="text-gray-500">
                 <CalendarClock />
@@ -308,8 +280,9 @@ const DashboardView = () => {
             </div>
             <div className="main-content">
               {
-                sampleProjects.map((project) => (
-                  <ProjectCard name={project.name} owner={project.owner} status={project.status} key={project.id} />
+                (!jobs || jobs?.length === 0) ? (<div colSpan="6" className="px-6 py-12 text-center text-gray-500">No Previous Jobs</div>
+                ) : jobs?.map((job) => (
+                  <ProjectCard name={job.job_title} owner={job.metrics} status={job.status} key={job.id} />
                 ))
               }
             </div>
@@ -322,8 +295,9 @@ const DashboardView = () => {
               </h1>
             </div>
             <div className="main-content">
-              {activities?.map((activity, idx) => (
-                <ActivityCard key={idx} title={activity.title} date={"2025-12-31"} />
+              {(!activities || activities?.length === 0) ? (<div colSpan="6" className="px-6 py-12 text-center text-gray-500">No activities yet</div>
+              ) : activities?.slice(0, 5).map((activity, idx) => (
+                <ActivityCard key={idx} title={activity.message} date={activity.timestamp} />
               ))}
             </div>
           </div>

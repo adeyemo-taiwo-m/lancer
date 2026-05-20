@@ -13,6 +13,7 @@ import useAxiosGetRequest from '../../hooks/services/useAxiosGetRequest';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { getEstimatedDate } from '../../store/slices/dateformatterSlice';
+import useJobs from '../../hooks/useJobs';
 
 // --- HELPER: Date Formatter (Absolute) ---
 const formatDate = (dateString) => {
@@ -47,6 +48,7 @@ const calculateDueDate = (startDateString, durationWeeks) => {
 
 // --- 1. OVERVIEW TAB (Updated Layout & Columns) ---
 const OverviewTab = ({ project, loading }) => {
+  // const { jobs, loading } = useJobs()
   const [projectStatistics, setProjectStatistics] = useState({});
   const [teamMember, setTeamMember] = useState([]);
   const [unreadMessages, setUnreadMessages] = useState(0);
@@ -270,7 +272,13 @@ const OverviewTab = ({ project, loading }) => {
         <div className="lg:col-span-2 bg-white rounded-lg border border-gray-200 overflow-hidden shadow-sm">
           <div className="p-6 border-b border-gray-200 flex justify-between items-center">
             <h3 className="font-semibold text-gray-900">Assigned Tasks</h3>
-            <button className="text-blue-600 hover:text-blue-700 text-sm font-medium">View All</button>
+            {/* <button className="text-blue-600 hover:text-blue-700 text-sm font-medium"> */}
+            <a
+              href={`/freelancer-dashboard/jobs/${project?.id}?tab=tasks`}
+              className="text-sm font-semibold text-blue-600 hover:text-blue-800 hover:underline"
+            >
+              View All
+            </a>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full">
@@ -283,33 +291,48 @@ const OverviewTab = ({ project, loading }) => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
-                {project?.jobs?.length > 0 ? project?.jobs?.filter(job => job.status === 'active')?.slice(0, 4).map((task, index) => {
-                  getJobStat(task);
-                  return <tr key={index} className="hover:bg-gray-50 transition-colors">
-                    {/* Task Title */}
-                    <td className="px-6 py-4">
-                      <p className="text-sm font-medium text-gray-900 line-clamp-1" title={task?.tasks[index]?.title}>{task?.tasks[index]?.title}</p>
-                    </td>
-
-                    {/* Client Name (Using Project Company as fallback) */}
-                    <td className="px-6 py-4 text-sm text-gray-500">
-                      {task.employed_worker_info?.[0]?.firstname || "Client Name"}
-                    </td>
-
-                    {/* Due Date (Calculated) */}
-                    <td className="px-6 py-4 text-sm text-gray-500">
-                      {jobEstimatedDate}
-                    </td>
-
-                    {/* Status Badge */}
-                    <td className="px-6 py-4">
-                      <span className={`inline-flex px-3 py-1 rounded-full text-xs font-medium uppercase ${getStatusColor(task.status)}`}>
-                        {task.status || 'Pending'}
-                      </span>
+                {!project ? (
+                  < tr >
+                    <td colSpan="4" className="px-6 py-8 text-center text-sm text-gray-500">
+                      Loading...
                     </td>
                   </tr>
-                }
+                ) : project.tasks.length > 0 ? (
+                  <>
+                    {project.tasks.slice(0, 4).map((task, idx) => {
+                      return (
+                        <tr key={idx}>
+                          <td className="px-6 py-4">
+                            <p className="text-sm font-medium text-gray-900 line-clamp-1" title={task.title}>{task.title}</p>
+                          </td>
+                          <td className="px-6 py-4 text-sm text-gray-500">
+                            {task.employed_worker_info?.[0]?.firstname || "Client Name"}
+                          </td>
+                          <td className="px-6 py-4 text-sm text-gray-500">
+                            {new Date(Date.now() + (task.completion_time) * 24 * 60 * 60 * 1000).toDateString()}
+                          </td>
+                          <td className="px-6 py-4">
+                            <span className={`inline-flex px-3 py-1 rounded-full text-xs font-medium uppercase ${getStatusColor(task.status)}`}>
+                              {task.status || 'Pending'}
+                            </span>
+                          </td>
+                        </tr>
+                      )
+                    })}
 
+                    {project.tasks.length > 4 && (
+                      <tr>
+                        <td colSpan="4" className="px-6 py-3 text-center bg-gray-50">
+                          <a
+                            href={`/freelancer-dashboard/jobs/${project.id}?tab=tasks`}
+                            className="text-sm font-semibold text-blue-600 hover:text-blue-800 hover:underline"
+                          >
+                            See more tasks ({project.tasks.length - 4} remaining)
+                          </a>
+                        </td>
+                      </tr>
+                    )}
+                  </>
                 ) : (
                   <tr>
                     <td colSpan="4" className="px-6 py-8 text-center text-sm text-gray-500">
@@ -317,6 +340,8 @@ const OverviewTab = ({ project, loading }) => {
                     </td>
                   </tr>
                 )}
+
+
               </tbody>
             </table>
           </div>
@@ -400,7 +425,7 @@ const OverviewTab = ({ project, loading }) => {
           </div>
         </div>
       </div>
-    </div>
+    </div >
   );
 };
 
@@ -411,8 +436,8 @@ const TasksTab = ({ project }) => {
   const tasks = rawData?.tasks || [];
 
   // Get Job Title and Start Date
-  const jobTitle = rawData.job_title || project.title || "Unknown Job";
-  const startDate = rawData.init_date;
+  const jobTitle = rawData?.job_title || project?.title || "Unknown Job";
+  const startDate = rawData?.init_date;
 
   return (
     <div className="p-6 h-full">
