@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import TableComponent from '../../utils/table/TableComponent'
-import { Ellipsis, Logs, Grid3X3, Download, FolderInput, Search, Copy, Trash2 } from 'lucide-react'
+import { Ellipsis, Logs, Grid3X3, Download, FolderInput, Search, Copy, Trash2, Briefcase, Check } from 'lucide-react'
 import Modal from '../../utils/modal/modal'
 import usePost from '../../hooks/services/usePost'
 import Pagination from '../../utils/components/pagination'
@@ -9,11 +9,23 @@ import useAxiosPrivate from '../../Components/axios/useAxiosPrivate'
 const FILE_UPLOAD = 'files/upload';
 const FILE_URL = 'files?scope=workspace';
 
+const projectsDetails = [
+    {id: 1, title: 'Marketing Mangement', subTitle: 'Marketing project'},
+    {id: 2, title: 'Government Project', subTitle: 'Operations'},
+    {id: 3, title: 'Financial Reporting & Analysis', subTitle: 'Cross-functional'},
+    {id: 4, title: 'E-commerce Website Redesign Mangement', subTitle: 'Internal'},
+    {id: 5, title: 'Software Development', subTitle: 'Engineering'},
+]
+
 const ClientDocument = () => {
    
     const request = useAxiosPrivate();
     const [files, setFiles] = useState([]);
     const [isModalOpen, setModalOpen] = useState(false);
+    const [isMoveable, setIsMoveable] = useState(false);
+    const [fileName, setFileName] = useState('');
+    const [projectMetaData, setProjectMetaData] = useState('Marketing Mangement');
+    const [projects, setProjects] = useState(projectsDetails);
     const [actionId, setActionId] = useState(0);
     const formRef = useRef(null);
     const [formValue, setFormValue] = useState({
@@ -58,8 +70,8 @@ const ClientDocument = () => {
         setModalOpen(true);
     }
 
-    const handleModalClose = ()=>{
-        setModalOpen(false)
+    const handleModalClose = (close)=>{
+        setModalOpen((prev)=> prev != close)
     }
 
     const handleNextPage = (page)=>{
@@ -124,21 +136,53 @@ const ClientDocument = () => {
         setActionId(findDoc.id);
     }
 
+    const handleMoveableProjectCloseModal = (close)=>{
+        setIsMoveable((prev)=> prev != close);
+    }
+
+    const handleMoveableFile = (id, open) => {
+        setIsMoveable(open);
+        const file = files.find(f => f.id === id);
+        setFileName(file.file_name);
+    }
+
     const columns = [
         {columnLabel: 'Name', render: (row)=> <span className='text-sm font-medium text-gray-900'>{row.file_name}</span>, id: 1 },
         {columnLabel: 'Date Modified', render: (row)=> <span className='text-sm font-medium text-gray-500'>{getDate(row.date_created)}</span>, id: 2 },
-        {columnLabel: '', render: (row)=>  <div className='relative'>
+        {columnLabel: '', render: (row)=>  <div className='relative bg-gray-100 p-2 rounded-xl flex justify-center cursor-pointer'>
             <span onClick={()=> handleAction(row.id)}><Ellipsis/></span>
-         {  actionId === row.id && <div className='absolute rounded-xl bg-white z-10  py-4 flex flex-col items-start justify-start gap-2 w-[160px] left-[30px] top-0 shadow-lg border border-gray-300'>
-                <div className='flex gap-2 items-center w-full block cursor-pointer px-2'><FolderInput size={18} /> Move</div>
-                <div className='flex gap-2 items-center w-full block cursor-pointer px-2'> <Copy size={18} /> Rename</div>
-                <div className='flex gap-2 items-center block cursor-pointer w-full px-2'> <Copy size={18} /> Copy</div>
+         {  actionId === row.id && <div className='absolute rounded-xl bg-white z-10  py-4 flex flex-col items-start justify-start gap-2 w-[160px] left-[45px] top-0 shadow-lg border border-gray-300'>
+                <div className='flex gap-2 items-center w-full block cursor-pointer px-2' onClick={()=> handleMoveableFile(row.id, true)}><FolderInput size={18} className='text-gray-400' /> Move</div>
+                <div className='flex gap-2 items-center w-full block cursor-pointer px-2'> <Copy size={18} className='text-gray-400' /> Rename</div>
+                <div className='flex gap-2 items-center block cursor-pointer w-full px-2'> <Copy size={18} className='text-gray-400' /> Copy</div>
                 <div className='flex gap-2 items-center  px-2 pt-2 text-red-500 border-t border-gray-300 block cursor-pointer w-full'> <Trash2 size={18} />Delete</div>
             </div>}
         </div>
         
         , id: 3 },
     ]
+
+    const onProjectSelected = (projectInfo) => {
+        setProjects(projectInfo.title);
+    }
+
+    const handleSearchProject = (e) => {
+        e.preventDefault();
+        const term = e.target.value;
+        if(term === ''){
+            setProjects(projectsDetails);
+        }else{
+            const project = projectsDetails.filter((p)=> {
+                return p.title.toLowerCase().includes(term.toLowerCase())
+            })
+            setProjects(project);
+        }
+    }
+
+    const onMove = ()=>{
+
+    }
+
   return (
     <div className='px-4 mt-[10px] height-full max-h-[88vh] overflow-auto'>
         <div className='flex justify-between items-center mb-[20px]'>
@@ -189,6 +233,34 @@ const ClientDocument = () => {
                          <button disabled={loading} className='w-full d-block cursor-pointer' type='submit'>{ loading ? 'Uploading Document...' :  "Upload Document"}</button>
                     </div>
                 </form>
+            </div>
+        </Modal>
+        <Modal open={isMoveable} modalTitle={'Move to project'} 
+        onClose={handleMoveableProjectCloseModal} 
+        modalFooterBtn={'Move here'}
+        handleAction={onMove}
+        modalSubTitle={<div className='flex items-center gap-2'>
+            <div className='opacity-50 flex items-center'>Choose a destination</div> 
+            <span className='font-extrabold font-lg'>{fileName}</span></div>} >
+            <div className='px-6 py-2'>
+                <div className="w-full">
+                    <input type="text" placeholder='Search Projects...'  className='border border-gray-300 rounded-xl pl-[30px] w-full py-2' onChange={handleSearchProject}/>
+                </div>
+                <div className='flex flex-col gap-2 mt-3'>
+                    {projects.map(p => {
+                        return  <div className={`flex items-center gap-4 px-2 justify-between transition-all duration-300 cursor-pointer ${projectMetaData === p.title ? 'bg-blue-200 rounded-lg' : ''}`} key={p.id} onClick={()=>onProjectSelected(p)}>
+                            <div className='flex items-center gap-4'>
+                                    <div className={`rounded-sm px-2 py-2 shadow-sm ${projectMetaData === p.title ? 'bg-blue-300 text-blue-700' : ' text-gray-600 bg-gray-100'}`}><Briefcase size={18}  /></div>
+                                        <div className="flex flex-col">
+                                            <span className={`${projectMetaData === p.title ? 'font-semibold text-blue-600' : ''}`}>{p.title}</span>
+                                            <p className='text-300 opacity-50 text-sm'>{p.subTitle}</p>
+                                        </div>
+                            </div>
+                                {projectMetaData === p.title && <div className='text-blue-500'><Check size={18} /></div>}
+                            </div>
+                    })}
+
+                </div>
             </div>
         </Modal>
     </div>
