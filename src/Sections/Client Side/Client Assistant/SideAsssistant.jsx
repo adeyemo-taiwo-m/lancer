@@ -134,14 +134,13 @@ const AISidebarChat = ({
     const handleStatusUpdate = (incoming) => {
       if(incoming) {
         setIsTyping(true)
-      }else{
-        setIsTyping(false)
       }
       const { update } = incoming;
       //update the update key in the status update to display the status update message 
       setAgentStatusUpdate(prevUpdate => {
         return [ ...prevUpdate, update ]
       })
+      setIsTyping(false)
     }
 
     socket.on('new_agent_message', handleNewMessage);
@@ -273,10 +272,10 @@ const AISidebarChat = ({
 
               )}
               <div className={`flex flex-col ${sender_a ? 'items-end' : statusUpdate ?  'items-center' : 'items-start'} max-w-[80%]`}>
-                <div className={`px-3 py-2 text-sm  ${sender_a ? 'bg-blue-600 text-white rounded-tr-none rounded-xl shadow-sm' : statusUpdate ? ' text-gray-500 bg-transparent opacity-50 rounded-tr-none' : 'bg-gray-100 text-gray-800 rounded-tl-none rounded-xl shadow-sm'}`}>
+                <div className={`px-3 py-1 text-sm  ${sender_a ? 'bg-blue-600 text-white rounded-tr-none rounded-xl shadow-sm' : statusUpdate ? ' text-gray-500 bg-transparent opacity-50 rounded-tr-none' : 'bg-gray-100 text-gray-800 rounded-tl-none rounded-xl shadow-sm'}`}>
                   {((message.file_data || message.file_packet) && !message.message_content) ? (
                     <a href={message.fileUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 hover:underline">
-                      <FileText size={16} />
+                      <FileText size={20} />
                       <span>{message.file_packet ? message.file_packet[0] : message.file_data[0].file_name}</span>
                       {message.size_bytes && <span className="text-xs opacity-75">({formatFileSize(message.size_bytes)})</span>}
                     </a>
@@ -287,13 +286,12 @@ const AISidebarChat = ({
                 {(agentStatusUpdate.length !== 0 && agentStatusUpdate) && (
                   agentStatusUpdate.map((a, index)=>{
                    return <div className="mt-1" key={index}>
-                      <div className="bg-green-400 text-white text-xs px-3 py-1 rounded-lg shadow-sm inline-block">
+                      <div className="text-gray-500 opacity-50 text-xs px-3 py-1 rounded-lg  inline-block">
                         {a}
                       </div>
                     </div>
                   })
                 )}
-                <p className="text-xs text-gray-400 mt-1">{formatTime(!message?.timestamp ? new Date() : message.timestamp)}</p>
               </div>
             </div>
           );
