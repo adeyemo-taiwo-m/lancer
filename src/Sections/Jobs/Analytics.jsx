@@ -72,7 +72,7 @@ const AnalyticsComponent = ({ project = null, param }) => {
               <div className='bg-[#F9FAFB] p-4 rounded-lg'>
                 <p className="text-sm text-[#6B7280] mb-3">Task Completion Rate</p>
                 {/* <p className="text-xl font-bold text-[#111827] mb-4">{Math.floor(metrics.completionRate) || "--"}%</p> */}
-                <p className="text-xl font-bold text-[#111827] mb-4">{(metrics.completionRate.toFixed(1)) || "--"}%</p>
+                <p className="text-xl font-bold text-[#111827] mb-4">{(metrics.completionRate?.toFixed(0)) || "--"}%</p>
                 <div className="w-full bg-gray-200 rounded-full h-2 mb-3">
                   <div
                     className="bg-[#2563EB] h-2 rounded-full transition-all duration-500"
