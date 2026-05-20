@@ -51,7 +51,7 @@ const TaskManagementComponent = ({ project }) => {
     {columnLabel: 'Assignee', render: (row)=> <span className="text-sm font-medium text-gray-700">{row.assignee}</span>, id: 2 },
     {columnLabel: 'Status', render: (row)=> <span>{getStatusBadge(row.status)}</span>, id: 3 },
     {columnLabel: 'Task Objective', render: (row)=> <span className="text-sm font-medium text-gray-700">{row.task_objective}</span>, id: 4 },
-    {columnLabel: 'Action', render: (row)=> <span className="text-sm font-medium text-gray-700"><Ellipsis /></span>, id: 5 }
+    {columnLabel: 'Action', render: (row)=> <span className="text-sm font-medium text-blue-700"><Ellipsis /></span>, id: 5 }
   ]
 
   const priorities = [
@@ -141,9 +141,12 @@ const TaskManagementComponent = ({ project }) => {
         );
       default:
         return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-700">
-            {status}
-          </span>
+          <div className="flex items-center gap-2">
+            <Clock size={14} className='text-gray-500' />
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 text-nowrap rounded-full text-xs font-medium bg-gray-100 text-gray-700">
+              {'Not Started'}
+            </span>
+          </div>
         );
     }
   };
