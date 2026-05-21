@@ -163,7 +163,7 @@ const ClientDocument = () => {
     ]
 
     const onProjectSelected = (projectInfo) => {
-        setProjects(projectInfo.title);
+        setProjectMetaData(projectInfo.title);
     }
 
     const handleSearchProject = (e) => {
@@ -239,15 +239,15 @@ const ClientDocument = () => {
         onClose={handleMoveableProjectCloseModal} 
         modalFooterBtn={'Move here'}
         handleAction={onMove}
-        modalSubTitle={<div className='flex items-center gap-2'>
-            <div className='opacity-50 flex items-center'>Choose a destination</div> 
-            <span className='font-extrabold font-lg'>{fileName}</span></div>} >
+        modalSubTitle={<span className='flex items-center gap-2'>
+            <span className='opacity-50 flex items-center'>Choose a destination</span> 
+            <span className='font-extrabold font-lg'>{fileName}</span></span>} >
             <div className='px-6 py-2'>
                 <div className="w-full">
                     <input type="text" placeholder='Search Projects...'  className='border border-gray-300 rounded-xl pl-[30px] w-full py-2' onChange={handleSearchProject}/>
                 </div>
                 <div className='flex flex-col gap-2 mt-3'>
-                    {projects.map(p => {
+                    {projects.map((p) => {
                         return  <div className={`flex items-center gap-4 px-2 justify-between transition-all duration-300 cursor-pointer ${projectMetaData === p.title ? 'bg-blue-200 rounded-lg' : ''}`} key={p.id} onClick={()=>onProjectSelected(p)}>
                             <div className='flex items-center gap-4'>
                                     <div className={`rounded-sm px-2 py-2 shadow-sm ${projectMetaData === p.title ? 'bg-blue-300 text-blue-700' : ' text-gray-600 bg-gray-100'}`}><Briefcase size={18}  /></div>

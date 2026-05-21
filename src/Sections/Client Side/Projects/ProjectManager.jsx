@@ -251,8 +251,8 @@ const ProjectManager = ({
             );
           })}
           {agentUpdate && (
-            agentUpdate.map((a)=>{
-              return <div className="flex justify-start">
+            agentUpdate.map((a, index)=>{
+              return <div className="flex justify-start" key={index}>
                         <div className="flex items-start gap-3 px-2 ml-[36px]">
                           <div className="flex-1 rounded-xl px-4 py-2 text-gray-300 max-w-[80%]">
                             <p className="text-sm text-gray-100 opacity-50 leading-relaxed font-medium">

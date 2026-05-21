@@ -155,6 +155,7 @@ const AISidebarChat = ({
   const handleSendMessage = () => {
     // USE NEW REDUX STATUS
     if ((!inputValue && attachments.length === 0)) return;
+    setAgentStatusUpdate([]);
     if (inputValue || attachments.length > 0) {
       const messageId = `msg-${Date.now()}-${Math.random()}`;
       const userMessage = {
@@ -261,6 +262,9 @@ const AISidebarChat = ({
           const isFromCurrentUser = message.sender_tag === 'sender_a' || message.own_id;
           const statusUpdate = message.stream_type === 'status_update';
           const sender_a = message.sender_tag === 'sender_a' || message.recipient_id === 'client_assistant';
+          if(messages[index].stream_type === 'status_update' && messages[index].message_content === agentStatusUpdate){
+            return;
+          }
           return (
             <div key={index} 
             className={`flex gap-3 ${sender_a ? 'justify-end' : statusUpdate ? 'justify-center' :  'justify-start'}`}>
@@ -280,22 +284,25 @@ const AISidebarChat = ({
                       {message.size_bytes && <span className="text-xs opacity-75">({formatFileSize(message.size_bytes)})</span>}
                     </a>
                   ) : (
-                    <p className="whitespace-pre-wrap leading-relaxed">{message.message_content}</p>
+                    <p className={`whitespace-pre-wrap leading-relaxed ${statusUpdate ? 'text-xs': ''}`}>{message.message_content}</p>
                   )}
                 </div>
-                {(agentStatusUpdate.length !== 0 && agentStatusUpdate) && (
-                  agentStatusUpdate.map((a, index)=>{
-                   return <div className="mt-1" key={index}>
-                      <div className="text-gray-500 opacity-50 text-xs px-3 py-1 rounded-lg  inline-block">
-                        {a}
-                      </div>
-                    </div>
-                  })
-                )}
+
               </div>
+              
             </div>
           );
         })}
+
+        {(agentStatusUpdate.length !== 0 && agentStatusUpdate) && (
+          agentStatusUpdate.map((a, index)=>{
+            return <div className="mt-1 w-full ml-auto mr-auto max-w-[284px]" key={index}>
+                      <div className="text-gray-500 opacity-50 text-xs px-3 py-1 rounded-lg inline-block">
+                        { a }
+                      </div>
+                  </div>
+          })
+        )}
 
 
         {
