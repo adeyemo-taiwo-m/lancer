@@ -9,15 +9,15 @@ export default function TaskDashboard({ tasks = [], jobTitle = "Untitled Job", s
   const getDueDate = (task) => {
     // Priority 1: Use specific submission_time from API if available
     if (task.submission_time) {
-       const date = new Date(task.submission_time);
-       return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+      const date = new Date(task.submission_time);
+      return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
     }
 
     // Priority 2: Calculate based on Project Start Date + Duration (days)
     if (startDate && task.completion_time) {
-        const date = new Date(startDate);
-        date.setDate(date.getDate() + parseInt(task.completion_time));
-        return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+      const date = new Date(startDate);
+      date.setDate(date.getDate() + parseInt(task.completion_time));
+      return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
     }
 
     return 'TBD';
@@ -34,10 +34,10 @@ export default function TaskDashboard({ tasks = [], jobTitle = "Untitled Job", s
   };
 
   const formatStatusText = (status) => {
-     if(!status) return 'Pending';
-     const s = status.toLowerCase();
-     if (s === 'to-do') return 'Not Started';
-     return status.replace(/-/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+    if (!status) return 'Pending';
+    const s = status.toLowerCase();
+    if (s === 'to-do') return 'Not Started';
+    return status.replace(/-/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
   };
 
   // --- 3. Filters ---
@@ -46,7 +46,7 @@ export default function TaskDashboard({ tasks = [], jobTitle = "Untitled Job", s
   // --- 4. Filter Logic ---
   const filteredTasks = tasks.filter(task => {
     const taskStatus = (task.status || 'pending').toLowerCase();
-    
+
     // A. Status Matching
     let matchesFilter = false;
     if (activeFilter === 'All Tasks') {
@@ -66,9 +66,9 @@ export default function TaskDashboard({ tasks = [], jobTitle = "Untitled Job", s
   });
 
   return (
-    <div className="w-full h-full"> 
+    <div className="w-full h-full">
       <div className="space-y-6">
-        
+
         {/* Search and Filter Section */}
         <div className="flex gap-3">
           <div className="flex-1 relative">
@@ -80,8 +80,8 @@ export default function TaskDashboard({ tasks = [], jobTitle = "Untitled Job", s
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full md:w-[400px] pl-12 pr-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
             />
-             <button className="ml-2 px-3 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors inline-flex items-center">
-                <Filter className="w-5 h-5 text-gray-600" />
+            <button className="ml-2 px-3 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors inline-flex items-center">
+              <Filter className="w-5 h-5 text-gray-600" />
             </button>
           </div>
         </div>
@@ -99,11 +99,10 @@ export default function TaskDashboard({ tasks = [], jobTitle = "Untitled Job", s
                 <button
                   key={filter}
                   onClick={() => setActiveFilter(filter)}
-                  className={`px-6 py-2 rounded-lg text-sm font-medium transition-colors ${
-                    activeFilter === filter
+                  className={`px-6 py-2 rounded-lg text-sm font-medium transition-colors ${activeFilter === filter
                       ? 'bg-blue-100 text-blue-600'
                       : 'text-gray-600 hover:bg-gray-50'
-                  }`}
+                    }`}
                 >
                   {filter}
                 </button>
@@ -125,20 +124,20 @@ export default function TaskDashboard({ tasks = [], jobTitle = "Untitled Job", s
             {filteredTasks.length > 0 ? (
               filteredTasks.map((task) => (
                 <div key={task.id} className="grid grid-cols-12 gap-4 px-6 py-6 hover:bg-gray-50 transition-colors items-center">
-                  
+
                   {/* 1. Task Name */}
                   <div className="col-span-4 text-gray-900 font-semibold text-sm">
-                      {task.title}
+                    {task.title}
                   </div>
 
                   {/* 2. Job Title */}
                   <div className="col-span-3 text-gray-500 text-sm">
-                      {jobTitle}
+                    {jobTitle}
                   </div>
 
                   {/* 3. Due Date (UPDATED LOGIC) */}
                   <div className="col-span-2 text-gray-500 text-sm">
-                      {getDueDate(task)}
+                    {getDueDate(task)}
                   </div>
 
                   {/* 4. Status Badge */}
@@ -151,9 +150,9 @@ export default function TaskDashboard({ tasks = [], jobTitle = "Untitled Job", s
                   {/* 5. Submit Action */}
                   <div className="col-span-1 text-right">
                     {task.status !== 'completed' && (
-                        <button className="text-blue-600 hover:text-blue-800 font-medium text-sm">
+                      <button className="text-blue-600 hover:text-blue-800 font-medium text-sm">
                         Submit
-                        </button>
+                      </button>
                     )}
                   </div>
                 </div>
