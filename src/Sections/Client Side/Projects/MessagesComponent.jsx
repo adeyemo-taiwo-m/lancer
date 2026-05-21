@@ -125,6 +125,7 @@ const MessagesComponent = ({ project }) => {
   };
 
   const handleSendMessage = () => {
+    
     // Static mock message logic is now largely redundant for dynamic chats
     if (!messageInput.trim() || !selectedConversation || selectedConversation.type !== 'direct') return;
 
