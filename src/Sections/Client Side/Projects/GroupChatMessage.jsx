@@ -138,6 +138,8 @@ const GroupChat = ({ userId, projectId, clientId, className = '', picker }) => {
     projectResponse?.projects?.forEach((p)=>{
       setGroupId(p.group_chat)
     })
+
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     
   }, [profileResponse, projectResponse, groupMessgeResponse]);
 
@@ -193,7 +195,7 @@ const GroupChat = ({ userId, projectId, clientId, className = '', picker }) => {
       type: 'human',
       file_packet: selectedFile ? file : []
     }
-    // setMessages((prevM) => [...prevM, message]); 
+    
     dispatch(onMessageSend(message));
     onFileReset();
     setMessageInput('');
@@ -432,7 +434,7 @@ const GroupChat = ({ userId, projectId, clientId, className = '', picker }) => {
                             {userInfo.firstname} {userInfo.lastname}
                           </p>
                         )}
-                        {(msg?.message_content?.trim() !== null && (!msg?.file_packet || !msg?.file_data )) && <div
+                        {(msg?.message_content?.trim() !== null && (!msg?.file_data )) && <div
                          className={`px-4 py-2.5 rounded-2xl
                           text-sm leading-relaxed shadow-sm ${
                           isFromUser
@@ -467,7 +469,7 @@ const GroupChat = ({ userId, projectId, clientId, className = '', picker }) => {
                             <div><File size={18} className= {` ml-0.5 ${isFromUser ? 'text-white' : 'text-black'}`} /></div>
                             <div>{msg?.file_data[0]?.file_name}</div>
                               { (msg.sender_tag === 'sender_b') && <div className='cursor-pointer' 
-                              onClick={()=> downloadFileFromUrl(msg?.file_data[0]?.file_name, msg?.file_data[0]?.file_url)}>
+                              onClick={()=> handleFileDownLoad(msg?.file_data[0]?.file_name, msg?.file_data[0]?.file_url)}>
                               <CircleArrowDown size={18} className= {` ml-0.5 ${isFromUser ? 'text-white' : 'text-black'}`}
                             /></div>}
                           </div>

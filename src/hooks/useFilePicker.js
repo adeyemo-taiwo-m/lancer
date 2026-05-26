@@ -1,5 +1,5 @@
 
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 
 const useFilePicker = () => {
     const fileInputRef = useRef(null);

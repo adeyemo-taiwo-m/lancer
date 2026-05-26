@@ -173,6 +173,7 @@ const DynamicDashboard = () => {
       const totaldays = Math.ceil(stipulatedDayMs / (1000 * 60 * 60 * 24));
       //100 - completiondays * 100 returns the days used in percentage
       const daysLeftInPercentage = Math.ceil(100 - (diffDays / totaldays) * 100);
+      if(daysLeftInPercentage >= 100) return 100;
       return daysLeftInPercentage;
     }
   }
@@ -221,7 +222,6 @@ const DynamicDashboard = () => {
   useEffect(() => {
 
     const handleClientNotification = (newNotification) => {
-      console.log('Dashboard received real-time notification:', newNotification);
       setNotifications(prev => {
         const updated = [newNotification, ...prev];
         return updated.slice(0, 5);

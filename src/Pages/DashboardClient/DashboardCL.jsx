@@ -5,7 +5,6 @@ import { sidebarComponent, userComponent } from '../../utils/componentUtility'
 
 import LogoutButton from '../../Components/Platform Users/Logout'
 import { Outlet, useNavigate, useLocation } from 'react-router-dom'
-import useAxiosGetRequest from '../../hooks/services/useAxiosGetRequest'
 import useProfile from '../../hooks/useProfile'
 
 const DashboardCl = () => {

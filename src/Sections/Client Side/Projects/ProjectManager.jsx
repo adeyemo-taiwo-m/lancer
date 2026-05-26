@@ -1,5 +1,5 @@
-import { useState, useEffect, useRef } from 'react';
-import { Send, Loader2, CheckCircle } from 'lucide-react';
+import { useState, useEffect, useRef, useContext } from 'react';
+import { Send, File, CircleArrowDown } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { initializeSocket } from '../../../Components/socket';
 import TextareaAutosize from 'react-textarea-autosize';
@@ -7,11 +7,14 @@ import useAxiosGetRequest from '../../../hooks/services/useAxiosGetRequest';
 import { useDispatch } from 'react-redux';
 import { onMessageSend } from '../../../store/slices/messengerSlice';
 import useChatJoined from '../../../hooks/useChatJoined';
+import FilePicker from '../../../utils/components/filePicker';
+import { PickerContext } from '../../../utils/contexts/pickerContext';
 
 
 const ProjectManager = ({
   userId,
   projectId,
+  picker,
   clientId,
   chat_type = 'project_manager',
   assistantName = 'Project Manager',
@@ -31,6 +34,8 @@ const ProjectManager = ({
   const [isLoadingAnswer, setIsLoadingAnswer] = useState(false);
   const [statusMessage, setStatusMessage] = useState('');
   const [userName, setUserName] = useState('You');
+  const currentFile = useContext(PickerContext);
+  const { selectedFile } = currentFile;
 
   const { userJoined } = useChatJoined(userId);
   const dispatch = useDispatch();
@@ -100,10 +105,11 @@ const ProjectManager = ({
 
   // ✅ UPDATED: Send message function with status completion
   const handleSendMessage = () => {
-    if (!inputValue.trim() || !userJoined) {
+    if (!inputValue.trim() && !userJoined && !selectedFile) {
       return;
     }
 
+    setStatusMessage([])
     const userMessage = {
       message_content: inputValue.trim(),
       timestamp: new Date().getTime(),
@@ -117,14 +123,18 @@ const ProjectManager = ({
       return [...prev, userMessage];
     });
 
+    const file = [selectedFile?.name, selectedFile];
+
     const messagePayload = {
-      message_content: inputValue.trim(),
+      message_content: !selectedFile ? inputValue.trim() : null,
       own_id: parseInt(userId),
       recipient_id: projectId,
-      type: 'ai'
+      type: 'ai',
+      file_packet: selectedFile ? file : []
     };
 
     dispatch(onMessageSend(messagePayload));
+    picker.onFileReset();
     setInputValue('');
     setIsWaitingForResponse(true);
     setIsLoadingAnswer(true);
@@ -138,6 +148,16 @@ const ProjectManager = ({
       handleSendMessage();
     }
   };
+
+
+  const handleFileDownLoad =(fileName, fileUrl)=>{
+    const a = document.createElement('a');
+    a.href = fileUrl;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  }
 
   const formatTime = (timestamp) => {
     return new Date(timestamp).toLocaleTimeString('en-US', {
@@ -229,12 +249,45 @@ const ProjectManager = ({
                     } ${isFromCurrentUser ? 'max-w-[75%] sm:max-w-[70%] md:max-w-[65%] lg:max-w-[60%]' :
                       'max-w-[80%] sm:max-w-[75%] md:max-w-[70%] lg:max-w-[65%]'
                     }`}>
-                    <div className={`rounded-2xl px-4 py-3 shadow-sm ${isFromCurrentUser
+                    { (message.message_content !== null && !message.file_data) && <div className={`rounded-2xl px-4 py-3 shadow-sm ${isFromCurrentUser
                       ? 'bg-primary text-white rounded-lg'
                       : 'bg-[#F3F4F6] text-gray-800 border border-gray-200 rounded-bl-md'
                       }`}>
                       <p className="whitespace-pre-wrap leading-relaxed text-sm">{message.message_content}</p>
-                    </div>
+                    </div>}
+                    
+                        { message?.file_data && <div 
+                          className={`px-4 py-2.5 rounded-2xl text-sm 
+                            flex items-center gap-4 justify-between
+                            px-2 py-4
+                            leading-relaxed shadow-sm ${
+                          isFromCurrentUser
+                            ? 'bg-blue-600 text-white'
+                            : 'bg-white text-gray-900 border border-gray-200'
+                        }`}>
+                          <div><File size={18} className={`ml-0.5 ${isFromCurrentUser ? 'text-white' : 'text-black'}`} /></div>
+                          <div>
+                            {message?.file_data[0]?.file_name}
+                          </div>
+                          {!isFromCurrentUser && <div className="cursor-pointer"
+                            onClick={()=>handleFileDownLoad(message?.file_data[0].file_name, message?.file_data[0].file_url)}
+                          >
+                            <CircleArrowDown size={18} className={`ml-0.5 ${isFromCurrentUser ? 'text-white' : 'text-black'}`} /></div>}
+                        </div>}
+
+
+                        {((message?.file_data || message.file_packet ) && message?.message_content) && <div className='flex flex-col gap-4'>
+                          <div className='flex justify-between items-center gap-4'>
+                            <div><File size={18} className= {` ml-0.5 ${isFromCurrentUser ? 'text-white' : 'text-black'}`} /></div>
+                            <div>{message?.file_data[0]?.file_name}</div>
+                              { (message.sender_tag === 'sender_b') && <div className='cursor-pointer' 
+                              onClick={()=> handleFileDownLoad(message?.file_data[0]?.file_name, message?.file_data[0]?.file_url)}>
+                              <CircleArrowDown size={18} className= {` ml-0.5 ${isFromCurrentUser ? 'text-white' : 'text-black'}`}
+                            /></div>}
+                          </div>
+
+                          <p className="text-sm leading-relaxed">{message?.message_content}</p>
+                        </div> }
                     <p className={`text-xs text-gray-500 mt-1 px-1 ${isFromCurrentUser ? 'text-right' : 'text-left'
                       }`}>
                       {formatTime(getTime())}
@@ -255,7 +308,7 @@ const ProjectManager = ({
               return <div className="flex justify-start" key={index}>
                         <div className="flex items-start gap-3 px-2 ml-[36px]">
                           <div className="flex-1 rounded-xl px-4 py-2 text-gray-300 max-w-[80%]">
-                            <p className="text-sm text-gray-100 opacity-50 leading-relaxed font-medium">
+                            <p className="text-sm text-gray-500 opacity-50 leading-relaxed font-medium">
                               {a}
                             </p>
                           </div>
@@ -290,6 +343,9 @@ const ProjectManager = ({
       <div className="p-4 bg-white border-t border-gray-200">
         <div className="flex gap-3 items-end">
           <div className="flex-1 relative">
+            <div className='absolute top-[17px] left-[10px]'>
+              <FilePicker disabled={!userJoined} picker={picker} />
+            </div>
             <TextareaAutosize
               ref={inputRef}
               value={inputValue}
@@ -297,7 +353,7 @@ const ProjectManager = ({
               onKeyDown={handleKeyPress}
               placeholder="What do you want to get done?"
               disabled={!userJoined || isLoadingAnswer}
-              className="w-full px-6 py-4 pr-12 border border-gray-300 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed transition-all text-sm resize-none"
+              className="w-full px-6 py-4 pr-12 pl-[37px] border border-gray-300 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed transition-all text-sm resize-none"
               minRows={1}
               maxRows={6}
             />
@@ -312,7 +368,7 @@ const ProjectManager = ({
           </div>
           <button
             onClick={handleSendMessage}
-            disabled={!inputValue.trim() || !userJoined || isLoadingAnswer}
+            disabled={!selectedFile && !inputValue || !userJoined}
             className="w-12 h-12 bg-blue-500 rounded-full flex items-center justify-center hover:bg-blue-600 transition-colors disabled:bg-gray-300 disabled:cursor-not-allowed shadow-md flex-shrink-0"
           >
             {isLoadingAnswer ? (

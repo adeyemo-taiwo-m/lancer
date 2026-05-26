@@ -99,6 +99,15 @@ const AISidebarChat = ({
   }
   )
 
+  const downloadFileFromUrl = (fileName, fileUrl) => {
+    const a = document.createElement('a');
+    a.href = fileUrl;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a)
+  }
+
 
   useEffect(() => {
     fetchUserProfile();
@@ -278,11 +287,17 @@ const AISidebarChat = ({
               <div className={`flex flex-col ${sender_a ? 'items-end' : statusUpdate ?  'items-center' : 'items-start'} max-w-[80%]`}>
                 <div className={`px-3 py-1 text-sm  ${sender_a ? 'bg-blue-600 text-white rounded-tr-none rounded-xl shadow-sm' : statusUpdate ? ' text-gray-500 bg-transparent opacity-50 rounded-tr-none' : 'bg-gray-100 text-gray-800 rounded-tl-none rounded-xl shadow-sm'}`}>
                   {((message.file_data || message.file_packet) && !message.message_content) ? (
-                    <a href={message.fileUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 hover:underline">
+                    <div cldivssName="flex items-center gap-2 ">
                       <FileText size={20} />
-                      <span>{message.file_packet ? message.file_packet[0] : message.file_data[0].file_name}</span>
+                     { sender_a && <span className='text-white' onClick={()=> downloadFileFromUrl(message?.file_data[0]?.file_name, message?.file_data[0]?.file_url)}>
+                        {message.file_packet ? message.file_packet[0] : message.file_data[0].file_name}
+                      </span>}
+                     { !sender_a && <span className='text-black' onClick={()=> downloadFileFromUrl(message?.file_data[0]?.file_name, message?.file_data[0]?.file_url)}>
+                        {message.file_packet ? message.file_packet[0] : message.file_data[0].file_name}
+                      </span>}
+                    
                       {message.size_bytes && <span className="text-xs opacity-75">({formatFileSize(message.size_bytes)})</span>}
-                    </a>
+                    </div>
                   ) : (
                     <p className={`whitespace-pre-wrap leading-relaxed ${statusUpdate ? 'text-xs': ''}`}>{message.message_content}</p>
                   )}

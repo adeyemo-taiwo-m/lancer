@@ -331,7 +331,7 @@ const TaskManagementComponent = ({ project }) => {
           taskInfo={tasks}
         />
       </div>
-        <Modal open={isOpen} onClose={(open)=> setIsOpen(!open)} modalTitle={'Create Task'}>
+        <Modal open={isOpen} onClose={(open)=> setIsOpen(!open)} modalTitle={'Create Task'} type={'l'}>
             <div className='px-4 py-2'>
               <form onSubmit={handleCreateTask} ref={formRef}>
                 <div className='flex justify-between items-center gap-4 flex-wrap'>
