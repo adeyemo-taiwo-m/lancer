@@ -212,7 +212,7 @@ const ClientDocument = () => {
             </div>
         </div>
         <Pagination totalPages={metaData.total} perPage={metaData.per_page} currentPage={metaData.page} onNext={handleNextPage} onPrevious={handlePreviousPage} onPageSizeChange={handlePageSizeChange} />
-        <Modal open={isModalOpen} modalTitle={'Upload Document'} onClose={handleModalClose}>
+        <Modal open={isModalOpen} modalTitle={'Upload Document'} onClose={handleModalClose} type={'m'}>
             <div className='px-4'>
                 <form ref={formRef} onSubmit={handleFileUpload}>
                     <div className='flex flex-col gap-1'>
@@ -239,6 +239,7 @@ const ClientDocument = () => {
         onClose={handleMoveableProjectCloseModal} 
         modalFooterBtn={'Move here'}
         handleAction={onMove}
+        type={'l'}
         modalSubTitle={<span className='flex items-center gap-2'>
             <span className='opacity-50 flex items-center'>Choose a destination</span> 
             <span className='font-extrabold font-lg'>{fileName}</span></span>} >

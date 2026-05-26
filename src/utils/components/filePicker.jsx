@@ -16,7 +16,7 @@ const FilePicker = ({disabled, picker}) => {
         {selectedFile?.name}
       </span>
     </div> }
-        <input type="file" ref={fileInputRef} 
+        <input type="file" ref={fileInputRef}  accept=".doc, .docx, .pdf, .csv"
           onChange={onFileChanged} className="hidden" />
 
         <button 

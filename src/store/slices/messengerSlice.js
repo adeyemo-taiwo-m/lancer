@@ -22,7 +22,7 @@ const messengerSlice = createSlice({
                 state = action.payload;
                 const {message_content, own_id, recipient_id, type, file_packet} = state;
                 let message ;
-                if(file_packet){
+                if(file_packet?.length !== 0){
                     file_packet.forEach(p=>{
                         if(p !== undefined){
                             message = {
@@ -32,15 +32,9 @@ const messengerSlice = createSlice({
                                 file_packet: file_packet 
                             }
                         }
-                        else{
-                            message = {
-                                message_content,
-                                own_id,
-                                recipient_id
-                            }
-                        }
                     })
-                }else{
+                }
+                else{
                     message = {
                         message_content,
                         own_id,

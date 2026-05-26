@@ -1,7 +1,7 @@
 
 
 
-const Modal = ({open, onClose, modalTitle, modalSubTitle, children, modalFooterBtn, handleAction}) => {
+const Modal = ({open, onClose, modalTitle, modalSubTitle, children, modalFooterBtn, handleAction, type}) => {
   //onclose recievs a parameter that must be negated to close the modal from outside
   return <>
    { open && 
@@ -16,7 +16,7 @@ const Modal = ({open, onClose, modalTitle, modalSubTitle, children, modalFooterB
                 <span className="inline-flex items-center cursor-pointer" onClick={()=> onClose(open)}>X</span>
             </div>
             {/* modal body */}
-            <div className="h-[350px] overflow-y-auto">{children}</div>
+            <div className={type !== 'm' ? 'h-[350px] overflow-y-auto' : ''}>{children}</div>
             {/* modal footer */}
             <div className="modal-footer px-4 py-4 flex justify-end gap-2 border-t border-gray-200 mt-5">
               <button className="rounded-lg bg-white text-gray-700 border border-transparent px-4 py-2 cursor-pointer" onClick={()=>onClose(open)}>Cancel</button>

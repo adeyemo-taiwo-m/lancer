@@ -35,6 +35,7 @@ const MessagesComponent = ({ project }) => {
     const {user_id} = getAuth();
     const pickerOption  = useFilePicker();
     const groupPicker = useFilePicker();
+    const pmPicker = useFilePicker();
 
   useEffect(() => {
     if (project) {
@@ -325,15 +326,18 @@ const MessagesComponent = ({ project }) => {
                   </div>
                 ) : (
                   <Suspense fallback=''>
-                    <ProjectManager 
-                      userId={user_id} 
-                      projectId={`project_manager_${(project?.id).toString()}`} 
-                      clientId={project?.client_id}
-                      chat_type="project_manager"
-                      assistantName="Project Manager AI"
-                      assistantAvatar="PM"
-                      className="h-full"
-                    />
+                    <PickerContext.Provider value={pmPicker}>
+                        <ProjectManager 
+                          userId={user_id} 
+                          projectId={`project_manager_${(project?.id).toString()}`} 
+                          clientId={project?.client_id}
+                          chat_type="project_manager"
+                          assistantName="Project Manager AI"
+                          assistantAvatar="PM"
+                          className="h-full"
+                          picker={pmPicker}
+                        />
+                    </PickerContext.Provider>
                   </Suspense>
                 )}
               </div>

@@ -296,6 +296,7 @@ const P2PChatComponent = ({
       <div className="p-4 border-t border-[#E5E7EB] bg-white flex-shrink-0">
         <div className="flex gap-2 items-center">
           <div className="flex-1 relative">
+            
             <TextareaAutosize
               value={newMessage}
               onChange={handleInputChange}
