@@ -396,7 +396,6 @@ const DynamicDashboard = () => {
                               <div className="mb-3">
                                 <div className="flex items-center justify-between mb-2">
                                   <span className="text-sm text-gray-700">Progress</span>
-                                  {console.log(projectPercentage)}
                                   <span className="text-sm font-semibold text-gray-700">{projectPercentage[index]}%</span>
                                 </div>
                                 <div className="w-full bg-gray-200 rounded-full h-3">
