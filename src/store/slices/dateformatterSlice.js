@@ -59,11 +59,3 @@ const DateformatterSlice = createSlice({
 
 export const {getEstimatedDate} = DateformatterSlice.actions;
 export default DateformatterSlice.reducer;
-
-        // "analytics": {
-        //     "tasks_completed": 0,
-        //     "tasks_on_time": 0,
-        //     "tasks_late": 0,
-        //     "on_time_rate": 0.0,
-        //     "average_cycle_time_hours": 0.0
-        // }
