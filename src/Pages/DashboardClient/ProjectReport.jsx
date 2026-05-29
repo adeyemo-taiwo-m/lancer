@@ -173,7 +173,7 @@ const DynamicDashboard = () => {
       const totaldays = Math.ceil(stipulatedDayMs / (1000 * 60 * 60 * 24));
       //100 - completiondays * 100 returns the days used in percentage
       const daysLeftInPercentage = Math.ceil(100 - (diffDays / totaldays) * 100);
-      // if(daysLeftInPercentage >= 100) return 100;
+      if(daysLeftInPercentage >= 100) return 100;
       return daysLeftInPercentage;
     }
   }
@@ -396,6 +396,7 @@ const DynamicDashboard = () => {
                               <div className="mb-3">
                                 <div className="flex items-center justify-between mb-2">
                                   <span className="text-sm text-gray-700">Progress</span>
+                                  {console.log(projectPercentage)}
                                   <span className="text-sm font-semibold text-gray-700">{projectPercentage[index]}%</span>
                                 </div>
                                 <div className="w-full bg-gray-200 rounded-full h-3">
