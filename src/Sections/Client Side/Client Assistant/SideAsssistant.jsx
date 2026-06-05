@@ -1,20 +1,19 @@
 // ==========================================
 // FIXED: AISidebarChat Component (Redux Integrated)
 // ==========================================
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import  { useState, useEffect, useRef, useCallback } from 'react';
 import { useDispatch, useSelector } from 'react-redux'; // <--- NEW IMPORT
-import { Send, Paperclip, Loader2, CheckCircle, Bot, X, FileText } from 'lucide-react';
-import { socket, sendFileToUser, setupFileTransferHandlers, removeFileTransferHandlers, onSendMessage } from '../../../Components/socket';
+import { Send, Paperclip, Loader2, Bot, X, FileText } from 'lucide-react';
+import { socket } from '../../../Components/socket';
 import TextareaAutosize from 'react-textarea-autosize';
-import { useChatSocket } from '../../../hooks/useChatSocket';
 import { MessageProcessor } from '../../../utils/chat/messageProcessor';
-import { StatusManager } from '../../../utils/chat/statusManager';
 import { ASSISTANT_ID, PROJECTMANAGER_ID } from '../../../utils/chat/chatConstant';
 import useGetAuth from '../../../utils/useGetAuth';
 import useAxiosGetRequest from '../../../hooks/services/useAxiosGetRequest';
 import { useSearchParams } from 'react-router-dom';
 import useChatJoined from '../../../hooks/useChatJoined';
 import { onMessageSend } from '../../../store/slices/messengerSlice';
+import DynamicFormCard from '../../../utils/components/dynamicFormCard';
 
 const AISidebarChat = ({
   assistantName,
@@ -49,6 +48,7 @@ const AISidebarChat = ({
   const inputRef = useRef(null);
   const fileInputRef = useRef(null);
   const messageProcessorRef = useRef(null);
+  const [activeForm, setActiveForm] = useState(null);
 
 
   const [searchParams, setSearchParams] = useSearchParams({
@@ -152,11 +152,20 @@ const AISidebarChat = ({
       setIsTyping(false)
     }
 
+    const handleControlInstruction = (data) => {
+      const { command } = data
+      if (command === 'show_form'){
+        setActiveForm(data.data);
+      }
+    }
+
     socket.on('new_agent_message', handleNewMessage);
     socket.on('status_update', handleStatusUpdate);
+    socket.on('control_instruction', handleControlInstruction);
     return () => {
       socket.off('new_agent_message', handleNewMessage);
       socket.off('status_update', handleStatusUpdate)
+      socket.off('control_instruction', handleControlInstruction)
     }
   }, [socket]);
 
@@ -180,7 +189,7 @@ const AISidebarChat = ({
       };
       const file = [attachments[0]?.name, attachments[0]];
       const message = {
-        message_content: (!userMessage?.message_content && attachments) ? null : userMessage.message_content,
+        message_content:  attachments.length > 0  ? null : userMessage.message_content,
         own_id: userMessage.sender_id,
         recipient_id: userMessage.recipient_id,
         type: 'ai',
@@ -235,18 +244,6 @@ const AISidebarChat = ({
       </div>
     );
   }
-
-  // if( !agentStatusUpdate?.update && messages.length === 0){
-  //   return (<div className={`flex flex-col h-full bg-white ${className} border-l border-gray-200`}>
-  //     <div className="flex-1 flex items-center justify-center">
-  //       <div className="text-center">
-  //         {assistantName?.agentName} has an Empty History
-  //       </div>
-  //     </div>
-  //   </div>)
-  // }
-
-
   return (
     <div className={`flex flex-col h-full bg-white shadow-xl border-l border-gray-200 ${className}`}>
       {/* Header */}
@@ -287,7 +284,7 @@ const AISidebarChat = ({
               <div className={`flex flex-col ${sender_a ? 'items-end' : statusUpdate ?  'items-center' : 'items-start'} max-w-[80%]`}>
                 <div className={`px-3 py-1 text-sm  ${sender_a ? 'bg-blue-600 text-white rounded-tr-none rounded-xl shadow-sm' : statusUpdate ? ' text-gray-500 bg-transparent opacity-50 rounded-tr-none' : 'bg-gray-100 text-gray-800 rounded-tl-none rounded-xl shadow-sm'}`}>
                   {((message.file_data || message.file_packet) && !message.message_content) ? (
-                    <div cldivssName="flex items-center gap-2 ">
+                    <div className="flex items-center gap-2 ">
                       <FileText size={20} />
                      { sender_a && <span className='text-white' onClick={()=> downloadFileFromUrl(message?.file_data[0]?.file_name, message?.file_data[0]?.file_url)}>
                         {message.file_packet ? message.file_packet[0] : message.file_data[0].file_name}
@@ -308,6 +305,50 @@ const AISidebarChat = ({
             </div>
           );
         })}
+
+        {activeForm && (
+          <DynamicFormCard
+            schema={activeForm}
+            onSubmit={(formData) => {
+              const lines = Object.entries(formData)
+                .map(([key, value]) => {
+                  const field = activeForm.fields.find(f => f.field_id === key);
+                  const label = field?.label || key;
+                  const displayValue = Array.isArray(value) ? value.join(', ') : String(value);
+                  return `${label}: ${displayValue}`;
+                })
+                .join('\n');
+
+              const submission = {
+                form_id: activeForm.form_id,
+                form_response: formData
+              };
+              const message = {
+              message_content: `[Form Response: ${activeForm.title}]\n${lines}\n\n__form_data__:${JSON.stringify(submission)}`,
+                own_id: user_id,
+                recipient_id: ASSISTANT_ID,
+                type: 'human'
+              }
+              dispatch(onMessageSend(message))
+              const userMessage = {
+                type: 'human',
+                message_content: `📋 Form submitted: ${activeForm.title}\n${lines}`,
+                own_id: user_id,
+                recipient_id: ASSISTANT_ID,
+              };
+              setMessages(prev => [...prev, userMessage]);
+
+              // Dismiss the form
+              setActiveForm(null);
+              // setIsWaitingForResponse(true);
+              // setIsLoadingAnswer(true);
+              setTimeout(() => setIsTyping(true), 500);
+            }}
+            onCancel={() => {
+              setActiveForm(null);
+            }}
+          />
+        )}
 
         {(agentStatusUpdate.length !== 0 && agentStatusUpdate) && (
           agentStatusUpdate.map((a, index)=>{

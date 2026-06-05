@@ -31,16 +31,16 @@ const messengerSlice = createSlice({
                                 recipient_id,
                                 file_packet: file_packet 
                             }
+                        }else{
+                            message = {
+                                message_content,
+                                own_id,
+                                recipient_id
+                            }
                         }
                     })
                 }
-                else{
-                    message = {
-                        message_content,
-                        own_id,
-                        recipient_id
-                    }
-                }
+               
                 if(type === 'ai'){
                     socket.emit('send_agent_message', message);
                 }else{

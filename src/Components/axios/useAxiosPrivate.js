@@ -46,7 +46,8 @@ const useAxiosPrivate = () => {
                     prevRequest?.headers.set({'Authorization': `Bearer ${newAccessToken}`});
                     return axiosPrivateInstance(prevRequest);
                 }
-                if(error.status === 401 || location.pathname === 'login'){
+                if(error.status === 401 || location.pathname === 'login' || typeof error.status === 'undefined'){
+                    
                     localStorage.clear();
                     sessionStorage.clear();
                     navigate('/login');
