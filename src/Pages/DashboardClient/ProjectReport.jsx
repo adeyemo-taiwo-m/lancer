@@ -173,7 +173,6 @@ const DynamicDashboard = () => {
       const totaldays = Math.ceil(stipulatedDayMs / (1000 * 60 * 60 * 24));
       //100 - completiondays * 100 returns the days used in percentage
       const daysLeftInPercentage = Math.ceil(100 - (diffDays / totaldays) * 100);
-      console.warn(daysLeftInPercentage)
       if(daysLeftInPercentage >= 100) return 100;
       return daysLeftInPercentage;
     }
