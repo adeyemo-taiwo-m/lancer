@@ -66,6 +66,7 @@ const ProjectManager = ({
   useEffect(() => {
     const socket = initializeSocket();
     const handleNewMessage = (msg) => {
+      setAgentUpdate([])
       if(msg){
         setIsTyping(true)
       }
@@ -119,19 +120,21 @@ const ProjectManager = ({
       is_read: false
     };
 
-    setMessages(prev => {
-      return [...prev, userMessage];
-    });
+
 
     const file = [selectedFile?.name, selectedFile];
 
     const messagePayload = {
-      message_content: !selectedFile ? inputValue.trim() : null,
+      message_content: ((selectedFile && inputValue ) || (inputValue && !selectedFile)) ? inputValue.trim() : null,
       own_id: parseInt(userId),
       recipient_id: projectId,
       type: 'ai',
       file_packet: selectedFile ? file : []
     };
+
+    setMessages(prev => {
+      return [...prev, messagePayload];
+    });
 
     dispatch(onMessageSend(messagePayload));
     picker.onFileReset();
@@ -220,7 +223,17 @@ const ProjectManager = ({
         <div className="space-y-6">
 
           {messages?.map((message, index) => {
+            let file;
             const isFromCurrentUser = message.sender_tag !== 'sender_b';
+            if(message?.file_data || message?.file_packet){
+              file = message?.file_packet ? message?.file_packet[1].name : message?.file_data[0]?.file_name;
+              if(file.length > 15){
+                let f = file.split('.');
+                const s = f[0]?.substring(0, 10);
+                file = `${s + '...' + f[1]}`;
+              }
+            }
+
             return (
               <div key={index} className={`flex gap-3 ${(message.stream_type === 'status_update') ? 'justify-start' :
                   isFromCurrentUser ? 'justify-end' : 'justify-start'
@@ -249,14 +262,14 @@ const ProjectManager = ({
                     } ${isFromCurrentUser ? 'max-w-[75%] sm:max-w-[70%] md:max-w-[65%] lg:max-w-[60%]' :
                       'max-w-[80%] sm:max-w-[75%] md:max-w-[70%] lg:max-w-[65%]'
                     }`}>
-                    { (message.message_content !== null && !message.file_data) && <div className={`rounded-2xl px-4 py-3 shadow-sm ${isFromCurrentUser
+                    { (message.message_content !== null && (!message.file_data || !message?.file_packet)) && <div className={`rounded-2xl px-4 py-3 shadow-sm ${isFromCurrentUser
                       ? 'bg-primary text-white rounded-lg'
                       : 'bg-[#F3F4F6] text-gray-800 border border-gray-200 rounded-bl-md'
                       }`}>
                       <p className="whitespace-pre-wrap leading-relaxed text-sm">{message.message_content}</p>
                     </div>}
                     
-                        { message?.file_data && <div 
+                        { (message?.file_data || message?.file_packet ) && <div 
                           className={`px-4 py-2.5 rounded-2xl text-sm 
                             flex items-center gap-4 justify-between
                             px-2 py-4
@@ -267,7 +280,7 @@ const ProjectManager = ({
                         }`}>
                           <div><File size={18} className={`ml-0.5 ${isFromCurrentUser ? 'text-white' : 'text-black'}`} /></div>
                           <div>
-                            {message?.file_data[0]?.file_name}
+                            { file }
                           </div>
                           {!isFromCurrentUser && <div className="cursor-pointer"
                             onClick={()=>handleFileDownLoad(message?.file_data[0].file_name, message?.file_data[0].file_url)}
@@ -279,7 +292,7 @@ const ProjectManager = ({
                         {((message?.file_data || message.file_packet ) && message?.message_content) && <div className='flex flex-col gap-4'>
                           <div className='flex justify-between items-center gap-4'>
                             <div><File size={18} className= {` ml-0.5 ${isFromCurrentUser ? 'text-white' : 'text-black'}`} /></div>
-                            <div>{message?.file_data[0]?.file_name}</div>
+                            <div>{ file }</div>
                               { (message.sender_tag === 'sender_b') && <div className='cursor-pointer' 
                               onClick={()=> handleFileDownLoad(message?.file_data[0]?.file_name, message?.file_data[0]?.file_url)}>
                               <CircleArrowDown size={18} className= {` ml-0.5 ${isFromCurrentUser ? 'text-white' : 'text-black'}`}

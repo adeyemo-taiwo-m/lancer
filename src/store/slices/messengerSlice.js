@@ -39,6 +39,21 @@ const messengerSlice = createSlice({
                             }
                         }
                     })
+                }else{
+                   if(file_packet?.length === 0){
+                        message = {
+                            message_content,
+                            own_id,
+                            recipient_id
+                        }
+                   }else{
+                        message = {
+                            message_content,
+                            own_id,
+                            recipient_id,
+                            file_packet: file_packet 
+                        }  
+                   }
                 }
                
                 if(type === 'ai'){
