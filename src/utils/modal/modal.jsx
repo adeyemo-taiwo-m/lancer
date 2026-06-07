@@ -1,6 +1,4 @@
 
-
-
 const Modal = ({open, onClose, modalTitle, modalSubTitle, children, modalFooterBtn, handleAction, type}) => {
   //onclose recievs a parameter that must be negated to close the modal from outside
   return <>

@@ -1,11 +1,100 @@
-import React, { useState } from 'react';
-import { ChevronLeft, Grid3X3, List, Plus, Download, Folder, Briefcase, FileText, File, Image, Package, Search, ArrowLeft } from 'lucide-react';
+import { useState, useRef, useEffect} from 'react';
+import { Grid3X3, List, Plus, Download, Folder, Briefcase, FileText, File, Image, Package, Search, ArrowLeft } from 'lucide-react';
+import Modal from '../../../utils/modal/modal';
+import usePost from '../../../hooks/services/usePost';
+import useAxiosPrivate from '../../../Components/axios/useAxiosPrivate';
 
-export default function FileManager() {
+
+const FILE_UPLOAD = 'files/upload';
+const FILE_URL = 'files?scope=project';
+export default function FileManager(project) {
   const [currentView, setCurrentView] = useState('root');
   const [viewMode, setViewMode] = useState('list');
   const [activeTab, setActiveTab] = useState('root');
   const [searchTerm, setSearchTerm] = useState('');
+  const [isModalOpen, setIsModlOpen] = useState(false);
+  const formRef = useRef(null);
+  const { postData, loading, success} = usePost();
+  const request = useAxiosPrivate();
+  const [formValue, setFormValue] = useState({
+      scope: 'project',
+      project_id: project?.project?.id,
+      attachment_type: 'project_doc',
+      file: []
+  });
+
+  
+  const [metaData, setMetaData] = useState({
+    page: 1,
+    per_page: 1,
+    total: 1,
+    pages: 1
+  })
+
+  const closeModal = (open) =>{
+    setIsModlOpen((prev)=> prev != open);
+  }
+  
+  const fetchFileWorkspace = async(page, per_page)=>{
+    console.log(typeof(page), typeof(per_page), typeof(project.project.id))
+    const response = await request.get(`${FILE_URL}&page=${page}&per_page=${per_page}&project_id=${project.project.id}`);
+    if(response.status === 200 || response.status === 201){
+        setFiles(response.data.files);
+        setMetaData((prev)=>{
+        return{...prev, page:response.data.page, pages: response.data.pages, per_page: response.data.per_page, total: response.data.total}
+      });
+    }  
+  }
+
+  useEffect(()=>{
+      fetchFileWorkspace(1, 10);
+  },[])
+
+  useEffect(() => {
+      if (success) {
+          formRef?.current?.reset();
+          setIsModlOpen(false);
+          fetchFileWorkspace(1, 10);
+          setFormValue({
+            scope: 'project',
+            project_id: project?.project?.id,
+            attachment_type: 'project_doc',
+            file: []
+          });
+      }
+  }, [success]);
+
+    const handleFileUpload = (e)=> {
+        e.preventDefault();
+        const formData = new FormData();
+        //This validation checks for is the value on is empty and not the key with project
+        const hasEmptyField = Object.entries(formValue).some((
+          [key, value]) => key !== 'project' && value.trim() === ''
+        )
+        if(hasEmptyField){
+          return
+        }else{
+          for(let [key, value] of Object.entries(formValue)){
+              if (key === 'file' && Array.isArray(value)) {
+                  const names = value[0];
+                  const files = value[1];
+                  if (Array.isArray(names)) {
+                  // Multiple files: Loop through and append individually to the same 'file' key
+                      names.forEach((name, index) => {
+                      formData.append(key, files[index], name);
+                  });
+                  } else if (typeof names === 'string') {
+                      // Single file safeguard
+                      formData.append(key, files, names);
+                  }
+              } else {
+                  // Standard text inputs (like 'scope')
+                formData.append(key, value);
+              }
+          }
+          postData(FILE_UPLOAD, formData);
+        }
+    }
 
   const fileStructure = {
     root: {
@@ -277,7 +366,7 @@ export default function FileManager() {
           </div>
         </div>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2" onClick={()=> setIsModlOpen(true)}>
         <button className="flex items-center gap-2 px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition text-sm ml-2">
           <Plus size={18} />
           {currentView === 'root' ? 'New Folder' : 'Upload'}
@@ -285,6 +374,29 @@ export default function FileManager() {
       </div>
     </div>
 
+   <Modal open={isModalOpen} onClose={closeModal} type={'m'} modalTitle={'File Upload'}>
+            <div className='px-4'>
+                <form ref={formRef} onSubmit={handleFileUpload}>
+                    <div className='flex flex-col gap-1'>
+                        <label htmlFor="scope" className='font-semibold'>Scope</label>
+                        <input type="text" className='border border-gray-400 p-2 rounded-xl'
+                            placeholder='Document scope...' defaultValue={formValue.scope} />
+                    </div>
+                    <input type="file" multiple accept='.doc, .docx, .pdf, .csv' onChange={(e)=> {
+                        const selectedFiles = Array.from(e.target.files);
+                        const fileNames = selectedFiles.map(file => file.name);
+                        const fileObjects = selectedFiles.map(file => file);
+                        setFormValue((prev)=>{
+                            return {...prev, file: [fileNames, fileObjects]
+                        }
+                        })
+                    }} />
+                    <div className='flex justify-center items-center bg-blue-600 py-4 mt-[20px] border border-transparent text-white rounded-xl cusor-pointer'>
+                         <button disabled={loading} className='w-full d-block cursor-pointer' type='submit'>{ loading ? 'Uploading Document...' :  "Upload Document"}</button>
+                    </div>
+                </form>
+            </div>
+   </Modal>
     {/* Content */}
     <div className="p-5">
       {activeTab === 'root' && currentView === 'root' && renderRootFolders()}
