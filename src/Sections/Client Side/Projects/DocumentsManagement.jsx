@@ -88,7 +88,7 @@ export default function FileManager(project) {
        //Validation logic here...
       const hasEmptyField = formValue['file'].length === 0;
         if(hasEmptyField){
-          toast.error('At least one file muct be uploaded!');
+          toast.error('At least one file must be uploaded!');
           return
         }else{
           for(let [key, value] of Object.entries(formValue)){
