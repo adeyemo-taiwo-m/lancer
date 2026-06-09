@@ -17,6 +17,7 @@ export default function FileManager(project) {
   const formRef = useRef(null);
   const { postData, loading, success} = usePost();
   const [files, setFiles] = useState([]);
+  const [searchString, setSearchString] = useState('');
   const [fetchingFiles, setFetchingFiles] = useState(false);
   const [filesFiltered, setFilesFiltered] = useState([]);
   const request = useAxiosPrivate();
@@ -78,6 +79,7 @@ export default function FileManager(project) {
 
   const handleFileFilter  = (e) => {
     const term = e.target.value;
+    setSearchString(term);
     const filteredFiles  = filterFiles(e, term, files);
     setFilesFiltered(filteredFiles);
   }
@@ -205,12 +207,9 @@ export default function FileManager(project) {
       if(files.length === 0 ){
         return <div className='flex justify-center'><p className="text-xs text-gray-500">Document is Empty...</p></div>
       }
-      // if(filesFiltered.length === 0  && !files){
-      //   return <div className='flex justify-center'><p className="text-xs text-gray-500">Search Document is Empty...</p></div>
-      // }
-      // if(files.length > 0 || filesFiltered.length > 0){
-
-      // }
+      if(filesFiltered.length === 0  && searchString.length !== 0 ){
+        return <div className='flex justify-center'><p className="text-xs text-gray-500">`Search Document ${searchString} cannot be find found..`</p></div>
+      }
      return <div className={viewMode === 'grid' ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4' : 'space-y-3'}>
       {(filesFiltered.length === 0 ? files : filesFiltered).map((folder) => (
         <div

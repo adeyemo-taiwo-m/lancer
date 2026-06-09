@@ -7,7 +7,6 @@ import useJobs from '../../hooks/useJobs';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { getEstimatedDate } from '../../store/slices/dateformatterSlice';
-import Fuse from 'fuse.js';
 
 // --- SUB-COMPONENT: Empty State ---
 const EmptyJobsState = () => (
@@ -160,17 +159,6 @@ export default function JobsDashboard() { // <--- Receive Prop from Parent
           break;
       }
 
-      if (searchQuery) {
-        const fuse = new Fuse(jobs, {
-          keys: ["job_title", "company"],
-          includeScore: true,
-          threshold: 0.4
-        })
-
-        const results = fuse.search(searchQuery)
-
-        filtered = results.sort((a, b) => a.score - b.score).map((result => result.item))
-      }
 
       setFilteredJobs(filtered)
     }
