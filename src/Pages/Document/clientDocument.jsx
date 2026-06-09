@@ -5,6 +5,7 @@ import Modal from '../../utils/modal/modal'
 import usePost from '../../hooks/services/usePost'
 import Pagination from '../../utils/components/pagination'
 import useAxiosPrivate from '../../Components/axios/useAxiosPrivate'
+import { truncatedFile } from '../../utils/fileTruncate'
 
 const FILE_UPLOAD = 'files/upload';
 const FILE_URL = 'files?scope=workspace';
@@ -39,7 +40,7 @@ const ClientDocument = () => {
         pages: 1
     })
     const { postData, loading, success} = usePost();
-
+    
     const fetchFileWorkspace = async(page, per_page)=>{
         const response = await request.get(`${FILE_URL}&page=${page}&per_page=${per_page}`);
         if(response.status === 200 || response.status === 201){
@@ -146,10 +147,16 @@ const ClientDocument = () => {
         setFileName(file.file_name);
     }
 
+    const onTruncateFile = (fileName)=>{
+        const trf = truncatedFile(fileName)
+        return <span className='text-sm font-medium text-gray-900'>{trf}</span>;
+    }
+
     const columns = [
-        {columnLabel: 'Name', render: (row)=> <span className='text-sm font-medium text-gray-900'>{row.file_name}</span>, id: 1 },
+        {columnLabel: 'Name', render: (row)=> onTruncateFile(row.file_name), id: 1 },
+        // {columnLabel: 'Name', render: (row)=> <span className='text-sm font-medium text-gray-900'>{()=>onTruncateFile(row.file_name)}</span>, id: 1 },
         {columnLabel: 'Date Modified', render: (row)=> <span className='text-sm font-medium text-gray-500'>{getDate(row.date_created)}</span>, id: 2 },
-        {columnLabel: '', render: (row)=>  <div className='relative bg-gray-100 p-2 rounded-xl flex justify-center cursor-pointer'>
+        {columnLabel: '', render: (row)=>  <div className='relative bg-gray-100 p-2 rounded-xl flex justify-center cursor-pointer w-[60px]'>
             <span onClick={()=> handleAction(row.id)}><Ellipsis/></span>
          {  actionId === row.id && <div className='absolute rounded-xl bg-white z-10  py-4 flex flex-col items-start justify-start gap-2 w-[160px] left-[45px] top-0 shadow-lg border border-gray-300'>
                 <div className='flex gap-2 items-center w-full block cursor-pointer px-2' onClick={()=> handleMoveableFile(row.id, true)}><FolderInput size={18} className='text-gray-400' /> Move</div>
@@ -242,7 +249,7 @@ const ClientDocument = () => {
         type={'l'}
         modalSubTitle={<span className='flex items-center gap-2'>
             <span className='opacity-50 flex items-center'>Choose a destination</span> 
-            <span className='font-extrabold font-lg'>{fileName}</span></span>} >
+            <span className='font-extrabold font-lg'>{truncatedFile(fileName)}</span></span>} >
             <div className='px-6 py-2'>
                 <div className="w-full">
                     <input type="text" placeholder='Search Projects...'  className='border border-gray-300 rounded-xl pl-[30px] w-full py-2' onChange={handleSearchProject}/>

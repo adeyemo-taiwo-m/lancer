@@ -230,8 +230,9 @@ const ProjectManager = ({
               if(file.length > 15){
                 let f = file.split('.');
                 const s = f[0]?.substring(0, 10);
-                file = `${s + '...' + f[1]}`;
+                return file = `${s + '...' + f[1]}`;
               }
+              return file;
             }
 
             return (

@@ -3,6 +3,8 @@ import { Grid3X3, List, Plus, Download, Folder, Briefcase, FileText, File, Image
 import Modal from '../../../utils/modal/modal';
 import usePost from '../../../hooks/services/usePost';
 import useAxiosPrivate from '../../../Components/axios/useAxiosPrivate';
+import { truncatedFile, transformDateToDDMMYY, filterFiles } from '../../../utils/fileTruncate';
+import { toast } from 'react-toastify';
 
 
 const FILE_UPLOAD = 'files/upload';
@@ -11,10 +13,12 @@ export default function FileManager(project) {
   const [currentView, setCurrentView] = useState('root');
   const [viewMode, setViewMode] = useState('list');
   const [activeTab, setActiveTab] = useState('root');
-  const [searchTerm, setSearchTerm] = useState('');
   const [isModalOpen, setIsModlOpen] = useState(false);
   const formRef = useRef(null);
   const { postData, loading, success} = usePost();
+  const [files, setFiles] = useState([]);
+  const [fetchingFiles, setFetchingFiles] = useState(false);
+  const [filesFiltered, setFilesFiltered] = useState([]);
   const request = useAxiosPrivate();
   const [formValue, setFormValue] = useState({
       scope: 'project',
@@ -36,14 +40,22 @@ export default function FileManager(project) {
   }
   
   const fetchFileWorkspace = async(page, per_page)=>{
-    console.log(typeof(page), typeof(per_page), typeof(project.project.id))
-    const response = await request.get(`${FILE_URL}&page=${page}&per_page=${per_page}&project_id=${project.project.id}`);
-    if(response.status === 200 || response.status === 201){
-        setFiles(response.data.files);
-        setMetaData((prev)=>{
-        return{...prev, page:response.data.page, pages: response.data.pages, per_page: response.data.per_page, total: response.data.total}
-      });
-    }  
+    setFetchingFiles(true);
+    try {
+      const response = await request.get(`${FILE_URL}&page=${page}&per_page=${per_page}&project_id=${project.project.id}`);
+      if(response.status === 200 || response.status === 201){
+          setFiles(response.data.files);
+          setFetchingFiles(false)
+          setMetaData((prev)=>{
+          return{...prev, page:response.data.page, pages: response.data.pages, per_page: response.data.per_page, total: response.data.total}
+        });
+      }  
+      
+    } catch (error) {
+      toast.error(error.message);
+    }finally{
+      setFetchingFiles(false);
+    }
   }
 
   useEffect(()=>{
@@ -64,14 +76,19 @@ export default function FileManager(project) {
       }
   }, [success]);
 
-    const handleFileUpload = (e)=> {
-        e.preventDefault();
-        const formData = new FormData();
-        //This validation checks for is the value on is empty and not the key with project
-        const hasEmptyField = Object.entries(formValue).some((
-          [key, value]) => key !== 'project' && value.trim() === ''
-        )
+  const handleFileFilter  = (e) => {
+    const term = e.target.value;
+    const filteredFiles  = filterFiles(e, term, files);
+    setFilesFiltered(filteredFiles);
+  }
+
+  const handleFileUpload = (e)=> {
+      e.preventDefault();
+      const formData = new FormData();
+       //Validation logic here...
+      const hasEmptyField = formValue['file'].length === 0;
         if(hasEmptyField){
+          toast.error('At least one file muct be uploaded!');
           return
         }else{
           for(let [key, value] of Object.entries(formValue)){
@@ -181,9 +198,21 @@ export default function FileManager(project) {
     return icons[type] || <File {...iconProps} />;
   };
 
-  const renderRootFolders = () => (
-    <div className={viewMode === 'grid' ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4' : 'space-y-3'}>
-      {fileStructure.root.folders.map((folder) => (
+  const renderRootFolders = () => {
+    if(fetchingFiles){
+      return <div><p className="text-xs text-gray-500">Fetching Files Record...</p> </div> 
+    }else{
+      if(files.length === 0 ){
+        return <div className='flex justify-center'><p className="text-xs text-gray-500">Document is Empty...</p></div>
+      }
+      // if(filesFiltered.length === 0  && !files){
+      //   return <div className='flex justify-center'><p className="text-xs text-gray-500">Search Document is Empty...</p></div>
+      // }
+      // if(files.length > 0 || filesFiltered.length > 0){
+
+      // }
+     return <div className={viewMode === 'grid' ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4' : 'space-y-3'}>
+      {(filesFiltered.length === 0 ? files : filesFiltered).map((folder) => (
         <div
           key={folder.id}
           onClick={() => { setCurrentView(folder.id); setActiveTab('root'); }}
@@ -201,8 +230,8 @@ export default function FileManager(project) {
                 </div>
               </div>
               <div>
-                <h3 className="font-semibold text-gray-900 mb-2 text-sm">{folder.name}</h3>
-                <p className="text-xs text-gray-500">{folder.fileCount} files • Updated {folder.lastUpdated}</p>
+                <h3 className="font-semibold text-gray-900 mb-2 text-sm">{truncatedFile(folder.file_name)}</h3>
+                <p className="text-xs text-gray-500"> Updated {transformDateToDDMMYY(folder.date_created)}</p>
               </div>
             </>
           ) : (
@@ -211,15 +240,17 @@ export default function FileManager(project) {
                 <Folder size={24} className='text-blue-600' />
               </div>
               <div className="flex-1 min-w-0">
-                <h3 className="font-semibold text-gray-900 text-sm truncate">{folder.name}</h3>
-                <p className="text-xs text-gray-500">{folder.fileCount} files • Updated {folder.lastUpdated}</p>
+                <h3 className="font-semibold text-gray-900 text-sm truncate">{truncatedFile(folder.file_name)}</h3>
+                <p className="text-xs text-gray-500">Updated {transformDateToDDMMYY(folder.date_created)}</p>
               </div>
             </>
           )}
         </div>
       ))}
     </div>
-  );
+    }
+  }
+  
 
   const renderJobFolders = () => (
     <div className={viewMode === 'grid' ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4' : 'space-y-3'}>
@@ -338,14 +369,13 @@ export default function FileManager(project) {
           <input
             type="text"
             placeholder="Search documents"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            onChange={handleFileFilter}
+            className="w-full pl-3 pr-4 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
           />
           <div className='flex flex-row bg-black rounded-lg border-2 border-[#E5E7EB] gap-0'>
             <button
               onClick={() => setViewMode('list')}
-              className={`p-2 transition ${
+              className={`p-2 transition cursor-pointer ${
                 viewMode === 'list'
                   ? 'bg-blue-100 text-blue-600'
                   : 'bg-gray-200 text-gray-600 hover:bg-gray-300'
@@ -355,7 +385,7 @@ export default function FileManager(project) {
             </button>
             <button
               onClick={() => setViewMode('grid')}
-              className={`p-2 transition ${
+              className={`p-2 transition cursor-pointer ${
                 viewMode === 'grid'
                   ? 'bg-blue-100 text-blue-600'
                   : 'bg-gray-200 text-gray-600 hover:bg-gray-300'
@@ -400,10 +430,10 @@ export default function FileManager(project) {
     {/* Content */}
     <div className="p-5">
       {activeTab === 'root' && currentView === 'root' && renderRootFolders()}
-      {activeTab === 'root' && currentView !== 'root' && renderFiles(
+      {/* {activeTab === 'root' && currentView !== 'root' && renderFiles(
         fileStructure.root.folders.find(f => f.id === currentView)?.files || [],
         fileStructure.root.folders.find(f => f.id === currentView)?.name || ''
-      )}
+      )} */}
       {activeTab === 'jobs' && currentView === 'root' && renderJobFolders()}
       {activeTab === 'jobs' && currentView !== 'root' && renderFiles(
         fileStructure.jobs.find(j => j.id === currentView)?.files || [],
