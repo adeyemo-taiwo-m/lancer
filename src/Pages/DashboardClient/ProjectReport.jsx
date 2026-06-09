@@ -120,6 +120,35 @@ const DynamicDashboard = () => {
     }
   };
 
+  const projectTimeDiff = (name, pObj) => {
+    const initiationDate = new Date(pObj.init_date).toLocaleDateString();
+    const dateNow = new Date();
+    let initdateFormatted = initiationDate.split("/");
+    const month = initdateFormatted[0];
+    const year = +initdateFormatted[2];
+    const day = +initdateFormatted[1];
+    let formattedYear = year;
+    let formattedMonth = +month + pObj.duration;
+    if (formattedMonth > 12) {
+      // formattedMonth - 1 is used because js month is 0 based i.e 0 - jannuary 
+      formattedYear += Math.floor((formattedMonth - 1) / 12);
+      formattedMonth = ((formattedMonth - 1) % 12) + 1;
+    }
+    const finalDate = new Date(formattedYear, formattedMonth - 1, day);
+    const diffMs = finalDate - dateNow;
+    const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+    if (name === 'upcomingDeadline') {
+      return diffDays;
+    } else {
+      const stipulatedDayMs = finalDate - new Date(pObj.init_date);
+      const totaldays = Math.ceil(stipulatedDayMs / (1000 * 60 * 60 * 24));
+      //100 - completiondays * 100 returns the days used in percentage
+      const daysLeftInPercentage = Math.ceil(100 - (diffDays / totaldays) * 100);
+      if(daysLeftInPercentage >= 100) return 100;
+      return daysLeftInPercentage;
+    }
+  }
+
   const projects = (p) => {
     let totalBudget = 0;
     let precentages = [];
@@ -149,34 +178,6 @@ const DynamicDashboard = () => {
     setProjectPercentage(precentages)
   }
 
-  const projectTimeDiff = (name, pObj) => {
-    const initiationDate = new Date(pObj.init_date).toLocaleDateString();
-    const dateNow = new Date();
-    let initdateFormatted = initiationDate.split("/");
-    const month = initdateFormatted[0];
-    const year = +initdateFormatted[2];
-    const day = +initdateFormatted[1];
-    let formattedYear = year;
-    let formattedMonth = +month + pObj.duration;
-    if (formattedMonth > 12) {
-      // formattedMonth - 1 is used because js month is 0 based i.e 0 - jannuary 
-      formattedYear += Math.floor((formattedMonth - 1) / 12);
-      formattedMonth = ((formattedMonth - 1) % 12) + 1;
-    }
-    const finalDate = new Date(formattedYear, formattedMonth - 1, day);
-    const diffMs = finalDate - dateNow;
-    const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
-    if (name === 'upcomingDeadline') {
-      return diffDays;
-    } else {
-      const stipulatedDayMs = finalDate - new Date(pObj.init_date);
-      const totaldays = Math.ceil(stipulatedDayMs / (1000 * 60 * 60 * 24));
-      //100 - completiondays * 100 returns the days used in percentage
-      const daysLeftInPercentage = Math.ceil(100 - (diffDays / totaldays) * 100);
-      if(daysLeftInPercentage >= 100) return 100;
-      return daysLeftInPercentage;
-    }
-  }
 
   const handleProject = (id) => {
     sessionStorage.setItem('PROJECT_ID', id);

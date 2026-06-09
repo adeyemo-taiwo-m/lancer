@@ -11,7 +11,7 @@ const store = configureStore({
         user: userReducer,
         socket: socketReducer, // Adds the connection state to Redux
         messenger: messengerReducer,
-        formatter: dateformatterReducer,
+        formatter: dateformatterReducer
     },
     // This middle wear is created because i am sending a non-serializable content
     //with the redux, so in order to support it, there is need to do this configuration for the middlewear
