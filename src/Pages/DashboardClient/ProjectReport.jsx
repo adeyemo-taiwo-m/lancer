@@ -157,8 +157,8 @@ const DynamicDashboard = () => {
     p?.forEach((project) => {
       totalBudget += project.budget;
 
-      // const percentage = projectTimeDiff('projeectInPercentage', project);
-      // precentages.push(percentage);
+      const percentage = projectTimeDiff('projeectInPercentage', project);
+      precentages.push(percentage);
       
 
       if (project.status !== 'completed') {
@@ -176,7 +176,7 @@ const DynamicDashboard = () => {
 
     })
     setBudget(totalBudget);
-    // setProjectPercentage(precentages)
+    setProjectPercentage(precentages)
   }
 
 
@@ -395,7 +395,7 @@ const DynamicDashboard = () => {
                                 </span>
                               </div>
 
-                              {/* <div className="mb-3">
+                              <div className="mb-3">
                                 <div className="flex items-center justify-between mb-2">
                                   <span className="text-sm text-gray-700">Progress</span>
                                   <span className="text-sm font-semibold text-gray-700">{projectPercentage[index]}%</span>
@@ -406,7 +406,7 @@ const DynamicDashboard = () => {
                                     style={{ width: `${projectPercentage[index]}%` }}
                                   ></div>
                                 </div>
-                              </div> */}
+                              </div>
 
                               <div className="text-sm text-gray-500">
                                 Due: {dueDate.toLocaleDateString('en-US', {
