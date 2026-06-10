@@ -102,8 +102,8 @@ const DynamicDashboard = () => {
     }
   };
 
-  // FIX: Replaced the broken projectTimeDiff that used toLocaleDateString().split("/")
-  // — that format differs across browsers/devices (mobile returns "23/5/2026", desktop
+  // Note thattoLocaleDateString().split("/")
+  // format differs across browsers/devices (mobile returns "23/5/2026", desktop
   // returns "5/23/2026"), causing month/day to swap and producing negative percentages.
   // Now uses pure Date arithmetic which is identical on every platform.
   const projectTimeDiff = (name, pObj) => {
@@ -129,9 +129,7 @@ const DynamicDashboard = () => {
     }
   };
 
-  // FIX: Moved all setState calls OUTSIDE the forEach loop.
-  // Calling setState inside a loop triggers multiple re-renders and React batches
-  // them inconsistently between mobile and desktop, producing different displayed values.
+
   const projects = (p) => {
     if (!p) return;
 
@@ -158,13 +156,11 @@ const DynamicDashboard = () => {
           highRisk.push({ ...project, dueDate });
         }
       } else {
-        // FIX: was setCompletedProjects(project.length) — project is an object,
-        // not an array, so .length was always undefined. Now correctly counts.
         completedCount += 1;
       }
     });
 
-    // FIX: all setState calls happen once after the loop, not inside it
+    
     setBudget(totalBudget);
     setProjectPercentage(percentages);
     setActiveProjects(activeCount);
