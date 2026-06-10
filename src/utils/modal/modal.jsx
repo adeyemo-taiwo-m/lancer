@@ -1,5 +1,5 @@
 
-const Modal = ({open, onClose, modalTitle, modalSubTitle, children, modalFooterBtn, handleAction, type}) => {
+const Modal = ({open, onClose, modalTitle, modalSubTitle, children, modalFooterBtn, handleAction, type, disableFooterBtn}) => {
   //onclose recievs a parameter that must be negated to close the modal from outside
   return <>
    { open && 
@@ -18,7 +18,13 @@ const Modal = ({open, onClose, modalTitle, modalSubTitle, children, modalFooterB
             {/* modal footer */}
             <div className="modal-footer px-4 py-4 flex justify-end gap-2 border-t border-gray-200 mt-5">
               <button className="rounded-lg bg-white text-gray-700 border border-transparent px-4 py-2 cursor-pointer" onClick={()=>onClose(open)}>Cancel</button>
-             { modalFooterBtn && <button className="rounded-lg bg-blue-600 text-white border border-transparent px-4 py-2 cursor-pointer" onClick={handleAction}>{modalFooterBtn}</button>}
+             { modalFooterBtn && 
+              <button disabled={disableFooterBtn}
+               className="rounded-lg bg-blue-600 text-white border 
+                border-transparent px-4 py-2 cursor-pointer 
+                disabled:cursor-not-allowed disabled:opacity-50 
+                transition-all duration-200" 
+                onClick={handleAction}>{modalFooterBtn}</button>}
             </div>
         </div>
      </div>

@@ -5,15 +5,16 @@ import usePost from '../../../hooks/services/usePost';
 import useAxiosPrivate from '../../../Components/axios/useAxiosPrivate';
 import { truncatedFile, transformDateToDDMMYY, filterFiles } from '../../../utils/fileTruncate';
 import { toast } from 'react-toastify';
+import Pagination from '../../../utils/components/pagination';
 
 
 const FILE_UPLOAD = 'files/upload';
 const FILE_URL = 'files?scope=project';
+const FOLDER_URL = 'folders';
 export default function FileManager(project) {
-  const [currentView, setCurrentView] = useState('root');
   const [viewMode, setViewMode] = useState('list');
-  const [activeTab, setActiveTab] = useState('root');
   const [isModalOpen, setIsModlOpen] = useState(false);
+  const [folderModal, setFolderModal] = useState(false);
   const formRef = useRef(null);
   const { postData, loading, success} = usePost();
   const [files, setFiles] = useState([]);
@@ -27,6 +28,11 @@ export default function FileManager(project) {
       attachment_type: 'project_doc',
       file: []
   });
+  const [folderValue, setFolderValue] = useState({
+    scope: 'project',
+    project_id: project?.project?.id,
+    name: ''
+  })
 
   
   const [metaData, setMetaData] = useState({
@@ -40,12 +46,29 @@ export default function FileManager(project) {
     setIsModlOpen((prev)=> prev != open);
   }
   
+  const closeFolderModal = (open) =>{
+    setFolderModal((prev)=> prev != open);
+  }
+  
   const fetchFileWorkspace = async(page, per_page)=>{
     setFetchingFiles(true);
     try {
       const response = await request.get(`${FILE_URL}&page=${page}&per_page=${per_page}&project_id=${project.project.id}`);
-      if(response.status === 200 || response.status === 201){
-          setFiles(response.data.files);
+        if(response.status === 200 || response.status === 201){
+          const {folders, files} = response.data;
+          setFiles(files);
+          let map = new Map();
+          if(folders?.length > 0){
+            const mappedFolder = folders.map((f)=>{
+              return {...f, file_name: f.name};
+            })
+            
+            map.set('FOLDER_KEY', mappedFolder)
+            const fo = map.get('FOLDER_KEY');
+            setFiles((d)=>{
+              return [...d, ...fo];
+            });
+          }
           setFetchingFiles(false)
           setMetaData((prev)=>{
           return{...prev, page:response.data.page, pages: response.data.pages, per_page: response.data.per_page, total: response.data.total}
@@ -59,14 +82,46 @@ export default function FileManager(project) {
     }
   }
 
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    const isValid = folderValue.name.length !== 0;
+    if(!isValid){
+      toast.error('Folder Name must be Added to create a folder');
+      return;
+    } 
+    postData(FOLDER_URL, folderValue);
+  }
   useEffect(()=>{
       fetchFileWorkspace(1, 10);
   },[])
+
+  const handleNextPage = (page) => {
+    setMetaData((p)=>{
+      return {...p, page: p};
+    })
+    fetchFileWorkspace(page, metaData.per_page);
+  }
+
+  const handlePreviousPage = (page) => {
+    setMetaData((p)=>{
+      return {...p, page: p};
+    })
+    fetchFileWorkspace(page, metaData.per_page);
+  }
+
+  const handlePageSize = (size) => {
+    const updateMetaData = {
+      ...metaData, per_page: size
+    }
+    setMetaData(updateMetaData);
+    fetchFileWorkspace(updateMetaData.page, updateMetaData.per_page);
+  }
 
   useEffect(() => {
       if (success) {
           formRef?.current?.reset();
           setIsModlOpen(false);
+          setFolderModal(false);
           fetchFileWorkspace(1, 10);
           setFormValue({
             scope: 'project',
@@ -74,6 +129,11 @@ export default function FileManager(project) {
             attachment_type: 'project_doc',
             file: []
           });
+          setFolderValue({
+            scope: 'project',
+            project_id: project?.project?.id,
+            name: ''
+          })
       }
   }, [success]);
 
@@ -82,6 +142,13 @@ export default function FileManager(project) {
     setSearchString(term);
     const filteredFiles  = filterFiles(e, term, files);
     setFilesFiltered(filteredFiles);
+  }
+
+  const setFolderName = (e) => {
+    const name = e?.target?.value;
+    setFolderValue((n)=> {
+      return {...n, name}
+    })
   }
 
   const handleFileUpload = (e)=> {
@@ -95,98 +162,25 @@ export default function FileManager(project) {
         }else{
           for(let [key, value] of Object.entries(formValue)){
               if (key === 'file' && Array.isArray(value)) {
-                  const names = value[0];
-                  const files = value[1];
-                  if (Array.isArray(names)) {
+                const names = value[0];
+                const files = value[1];
+                if (Array.isArray(names)) {
                   // Multiple files: Loop through and append individually to the same 'file' key
-                      names.forEach((name, index) => {
-                      formData.append(key, files[index], name);
-                  });
-                  } else if (typeof names === 'string') {
-                      // Single file safeguard
-                      formData.append(key, files, names);
-                  }
-              } else {
-                  // Standard text inputs (like 'scope')
-                formData.append(key, value);
-              }
+                  names.forEach((name, index) => {
+                  formData.append(key, files[index], name);
+                });} 
+                else if (typeof names === 'string') {
+                  // Single file safeguard
+                  formData.append(key, files, names);
+                }
+            } else {
+              // Standard text inputs (like 'scope')
+              formData.append(key, value);
+            }
           }
           postData(FILE_UPLOAD, formData);
         }
     }
-
-  const fileStructure = {
-    root: {
-      name: 'Root Folder',
-      type: 'folder',
-      folders: [
-        {
-          id: 'project-req',
-          name: 'Project Requirements',
-          fileCount: 3,
-          lastUpdated: '2023-05-15',
-          files: [
-            { id: 1, name: 'Initial Requirements.docx', size: '245 KB', date: '2023-05-10', type: 'doc' },
-            { id: 2, name: 'Technical Specifications.pdf', size: '1.2 MB', date: '2023-05-12', type: 'pdf' },
-            { id: 3, name: 'User Stories.xlsx', size: '380 KB', date: '2023-05-15', type: 'sheet' }
-          ]
-        },
-        {
-          id: 'client-assets',
-          name: 'Client Assets',
-          fileCount: 5,
-          lastUpdated: '2023-06-12',
-          files: [
-            { id: 1, name: 'Logo.png', size: '120 KB', date: '2023-05-01', type: 'image' },
-            { id: 2, name: 'Brand Guideline.pdf', size: '1.2 MB', date: '2023-05-12', type: 'pdf' },
-            { id: 3, name: 'Product Photos.zip', size: '15 MB', date: '2023-06-01', type: 'zip' },
-            { id: 4, name: 'Banner Images.zip', size: '8.3 MB', date: '2023-06-02', type: 'zip' },
-            { id: 5, name: 'Color Palette.png', size: '5 MB', date: '2023-06-02', type: 'image' }
-          ]
-        },
-        {
-          id: 'contracts',
-          name: 'Contracts',
-          fileCount: 2,
-          lastUpdated: '2023-04-28',
-          files: [
-            { id: 1, name: 'Service Agreement.pdf', size: '850 KB', date: '2023-04-15', type: 'pdf' },
-            { id: 2, name: 'NDA.docx', size: '320 KB', date: '2023-04-28', type: 'doc' }
-          ]
-        }
-      ]
-    },
-    jobs: [
-      {
-        id: 'damilare',
-        name: 'Damilare Alabi',
-        role: 'Operation Manager',
-        lastEdited: '2023-06-10',
-        fileCount: 3,
-        files: [
-          { id: 1, name: 'Meeting Notes.docx', size: '180 KB', date: '2023-06-05', type: 'doc' },
-          { id: 2, name: 'Client Feedback.pdf', size: '750 KB', date: '2023-06-08', type: 'pdf' },
-          { id: 3, name: 'Project Timeline.xlsx', size: '450 KB', date: '2023-06-05', type: 'sheet' }
-        ]
-      },
-      {
-        id: 'ocheje',
-        name: 'Ocheje Sunday',
-        role: 'Inventory Specialist',
-        lastEdited: '2023-06-15',
-        fileCount: 0,
-        files: []
-      },
-      {
-        id: 'hephzibah',
-        name: 'Hephzibah Ilori',
-        role: 'Customer Support Lead',
-        lastEdited: '2023-06-12',
-        fileCount: 0,
-        files: []
-      }
-    ]
-  };
 
   const getFileIcon = (type) => {
     const iconProps = { size: 20, className: 'text-gray-500' };
@@ -208,39 +202,41 @@ export default function FileManager(project) {
         return <div className='flex justify-center'><p className="text-xs text-gray-500">Document is Empty...</p></div>
       }
       if(filesFiltered.length === 0  && searchString.length !== 0 ){
-        return <div className='flex justify-center'><p className="text-xs text-gray-500">`Search Document ${searchString} cannot be find found..`</p></div>
+        return <div className='flex justify-center'><p className="text-xs text-gray-500">Search Document "{searchString}" cannot be find found..</p></div>
       }
      return <div className={viewMode === 'grid' ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4' : 'space-y-3'}>
       {(filesFiltered.length === 0 ? files : filesFiltered).map((folder) => (
         <div
           key={folder.id}
-          onClick={() => { setCurrentView(folder.id); setActiveTab('root'); }}
+          onClick={() => { setActiveTab('root'); }}
           className={`bg-white rounded-lg border border-gray-200 cursor-pointer hover:shadow-lg hover:border-blue-300 transition ${
             viewMode === 'grid' 
               ? 'p-5 flex flex-col items-center text-center' 
               : 'p-4 flex items-center gap-3'
           }`}
-        >
+          >
           {viewMode === 'grid' ? (
             <>
               <div className="mb-3 flex justify-center">
                 <div className="p-2 bg-blue-50 rounded-lg">
-                  <Folder size={32} className='text-blue-600' />
+                  {folder.file_type === 'documents' && <File size={32} className='text-blue-600' />}
+                  {folder.file_type !== 'documents' && <Folder size={32} className='text-blue-600' />}
                 </div>
               </div>
               <div>
-                <h3 className="font-semibold text-gray-900 mb-2 text-sm">{truncatedFile(folder.file_name)}</h3>
-                <p className="text-xs text-gray-500"> Updated {transformDateToDDMMYY(folder.date_created)}</p>
+                <h3 className="font-semibold text-gray-900 mb-2 text-sm">{ folder.file_type === 'documents' ? truncatedFile(folder.file_name) : folder.name}</h3>
+                <p className="text-xs text-gray-500"> Updated {transformDateToDDMMYY(folder.date_created ?? folder.timestamp ?  folder.timestamp :  Date.now())}</p>
               </div>
             </>
           ) : (
             <>
               <div className="p-2 bg-blue-50 rounded-lg flex-shrink-0">
-                <Folder size={24} className='text-blue-600' />
+                {folder.file_type === 'documents' && <File size={32} className='text-blue-600' />}
+                {folder.file_type !== 'documents' && <Folder size={32} className='text-blue-600' />}
               </div>
               <div className="flex-1 min-w-0">
-                <h3 className="font-semibold text-gray-900 text-sm truncate">{truncatedFile(folder.file_name)}</h3>
-                <p className="text-xs text-gray-500">Updated {transformDateToDDMMYY(folder.date_created)}</p>
+                <h3 className="font-semibold text-gray-900 text-sm truncate">{folder.file_type === 'documents' ? truncatedFile(folder.file_name) : folder.name}</h3>
+                <p className="text-xs text-gray-500">Updated {transformDateToDDMMYY(folder.date_created ?? folder.timestamp ?  folder.timestamp :  Date.now())}</p>
               </div>
             </>
           )}
@@ -251,113 +247,11 @@ export default function FileManager(project) {
   }
   
 
-  const renderJobFolders = () => (
-    <div className={viewMode === 'grid' ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4' : 'space-y-3'}>
-      {fileStructure.jobs.map((job) => (
-        <div
-          key={job.id}
-          onClick={() => { setCurrentView(job.id); setActiveTab('jobs'); }}
-          className={`bg-white rounded-lg border border-gray-200 cursor-pointer hover:shadow-lg hover:border-purple-300 transition ${
-            viewMode === 'grid' 
-              ? 'p-5 flex flex-col items-center text-center' 
-              : 'p-4 flex items-center gap-3'
-          }`}
-        >
-          {viewMode === 'grid' ? (
-            <>
-              <div className="mb-3 flex justify-center">
-                <div className="p-2 bg-purple-50 rounded-lg">
-                  <Briefcase size={32} className='text-purple-600' />
-                </div>
-              </div>
-              <div>
-                <h3 className="font-semibold text-gray-900 mb-1 text-sm">Created by {job.name}</h3>
-                <p className="text-xs text-gray-500 mb-2">{job.role}</p>
-                <p className="text-xs text-gray-400">Last edited: {job.lastEdited}</p>
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="p-2 bg-purple-50 rounded-lg flex-shrink-0">
-                <Briefcase size={24} className='text-purple-600' />
-              </div>
-              <div className="flex-1 min-w-0">
-                <h3 className="font-semibold text-gray-900 text-sm truncate">Created by {job.name}</h3>
-                <p className="text-xs text-gray-500">{job.role}</p>
-                <p className="text-xs text-gray-400">Last edited: {job.lastEdited}</p>
-              </div>
-            </>
-          )}
-        </div>
-      ))}
-    </div>
-  );
-
-  const renderFiles = (files, folderName) => (
-    <div>
-      <div className="flex items-center gap-3 mb-5">
-        <button
-          onClick={() => setCurrentView('root')}
-          className="p-2 hover:bg-gray-100 rounded-lg transition flex-shrink-0"
-        >
-          <Briefcase size={18} className="text-[#16A34A]" />
-        </button>
-        <div>
-          <h2 className="text-lg font-semibold text-gray-900">{folderName}</h2>
-          <p className="text-xs text-gray-500">{files.length} documents</p>
-        </div>
-      </div>
-
-      <div className="space-y-2">
-        {files.map((file) => (
-          <div key={file.id} className="flex items-center justify-between p-3 bg-white rounded-lg border border-gray-200 hover:bg-gray-50 transition">
-            <div className="flex items-center gap-3 flex-1 min-w-0">
-              {getFileIcon(file.type)}
-              <div className="flex-1 min-w-0">
-                <p className="font-medium text-gray-900 text-sm truncate">{file.name}</p>
-                <p className="text-xs text-gray-500">{file.size} • Modified {file.date}</p>
-              </div>
-            </div>
-            <button className="p-2 hover:bg-gray-200 rounded-lg transition flex-shrink-0">
-              <Download size={18} className="text-gray-600" />
-            </button>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-
   return (
     <div className="w-full h-full bg-[#F9FAFB] p-4 sm:p-6">
     <div className="w-full">
   {/* White background container wrapping tabs, controls, and content */}
   <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
-    {/* Tabs */}
-    <div className="flex border-b border-gray-200">
-      <button
-        onClick={() => { setActiveTab('root'); setCurrentView('root'); }}
-        className={`flex items-center gap-2 px-4 py-3 font-medium border-b-3 transition text-sm ${
-          activeTab === 'root'
-            ? 'border-[[#1D4ED8]] text-[#1D4ED8]'
-            : 'border-transparent text-gray-600 hover:text-gray-900'
-        }`}
-      >
-        <Folder size={18} />
-        Root Folder
-      </button>
-      <button
-        onClick={() => { setActiveTab('jobs'); setCurrentView('root'); }}
-        className={`flex items-center gap-2 px-4 py-3 font-medium border-b-3 transition text-sm ${
-          activeTab === 'jobs'
-            ? 'border-[#1D4ED8] text-[#1D4ED8]'
-            : 'border-transparent text-gray-600 hover:text-gray-900'
-        }`}
-      >
-        <Briefcase size={18} />
-        Job Folder
-      </button>
-    </div>
-
     {/* Controls */}
     <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-5 border-b border-gray-200">
       <div className="w-full sm:max-w-xs">
@@ -395,11 +289,20 @@ export default function FileManager(project) {
           </div>
         </div>
       </div>
-      <div className="flex items-center gap-2" onClick={()=> setIsModlOpen(true)}>
-        <button className="flex items-center gap-2 px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition text-sm ml-2">
-          <Plus size={18} />
-          {currentView === 'root' ? 'New Folder' : 'Upload'}
-        </button>
+      <div className="flex items-ceter gap-2">
+        <div className="flex items-center gap-2" onClick={()=> setIsModlOpen(true)}>
+          <button className="flex items-center gap-2 px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition text-sm ml-2">
+            <Plus size={18} />
+            { 'New File' }
+          </button>
+        </div>
+
+        <div className="flex items-center gap-2" onClick={()=> setFolderModal(true)}>
+          <button className="flex items-center gap-2 px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition text-sm ml-2">
+            <Plus size={18} />
+            { 'New Folder' }
+          </button>
+        </div>
       </div>
     </div>
 
@@ -408,8 +311,8 @@ export default function FileManager(project) {
                 <form ref={formRef} onSubmit={handleFileUpload}>
                     <div className='flex flex-col gap-1'>
                         <label htmlFor="scope" className='font-semibold'>Scope</label>
-                        <input type="text" className='border border-gray-400 p-2 rounded-xl'
-                            placeholder='Document scope...' defaultValue={formValue.scope} />
+                        <input type="text" className='border border-gray-400 p-2 rounded-xl disabled:cursor-not-allowed'
+                            placeholder='Document scope...' defaultValue={formValue.scope} disabled={true} />
                     </div>
                     <input type="file" multiple accept='.doc, .docx, .pdf, .csv' onChange={(e)=> {
                         const selectedFiles = Array.from(e.target.files);
@@ -426,19 +329,30 @@ export default function FileManager(project) {
                 </form>
             </div>
    </Modal>
-    {/* Content */}
-    <div className="p-5">
-      {activeTab === 'root' && currentView === 'root' && renderRootFolders()}
-      {/* {activeTab === 'root' && currentView !== 'root' && renderFiles(
-        fileStructure.root.folders.find(f => f.id === currentView)?.files || [],
-        fileStructure.root.folders.find(f => f.id === currentView)?.name || ''
-      )} */}
-      {activeTab === 'jobs' && currentView === 'root' && renderJobFolders()}
-      {activeTab === 'jobs' && currentView !== 'root' && renderFiles(
-        fileStructure.jobs.find(j => j.id === currentView)?.files || [],
-        fileStructure.jobs.find(j => j.id === currentView)?.name || ''
-      )}
+   <Modal open={folderModal} onClose={closeFolderModal} 
+    modalTitle={'Folder Upload'} modalFooterBtn={`${loading ? 'Uploading Folder' : 'Upload Folder'}`} 
+    handleAction={handleSubmit} type={'m'} disableFooterBtn={loading} >
+    <div className='w-full px-2 py-4'>
+      <div className='flex flex-col gap-2'>
+        <label htmlFor="scope">
+          Scope
+        </label>
+        <input type="text" className='border border-gray-300 p-2 rounded-lg disabled:cursor-not-allowed '  defaultValue={folderValue.scope} disabled={true} />
+      </div>
+      <div className='flex flex-col gap-2 mt-3'>
+        <label htmlFor="scope">
+          Folder Name
+        </label>
+        <input type="text" placeholder='Set a name for your folder' className='border border-gray-300 p-2 rounded-lg' onChange={setFolderName} />
+      </div>
     </div>
+   </Modal>
+   
+    {/* Content */}
+    <div className="p-5 h-[450px] overflow-auto">
+     {renderRootFolders()}
+    </div>
+    <Pagination totalPages={metaData.total} perPage={metaData.per_page} currentPage={metaData.page} onNext={handleNextPage} onPrevious={handlePreviousPage} onPageSizeChange={handlePageSize} />
   </div>
 </div>
     </div>
