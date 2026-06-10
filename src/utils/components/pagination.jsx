@@ -31,11 +31,11 @@ const Pagination = ({totalPages, perPage, currentPage, onNext, onPrevious, onPag
 
 
   return (
-    <div className='flex justify-between items-center px-2 py-2'>
+    <div className='flex justify-between items-center px-2 py-2 text-xs text-gray-500'>
         <div>Showing {start} - {end} of {totalItems} pageSize:   
             <select name="size" id="size" onChange={(e)=> {
                 handlePagesizeChange(e.target.value)
-            }} className="rounded-lg px-2 py-1 bg-blue-500 text-white border border-transparent cursor-pointer" >
+            }} className="rounded-lg px-2 py-1 bg-blue-500 ml-1 text-white border border-transparent cursor-pointer" >
                 {sizes.map((s)=> {
                     return <option key={s.id} value={s.pageSize}>{s.pageSize}</option>
                 }
@@ -44,9 +44,9 @@ const Pagination = ({totalPages, perPage, currentPage, onNext, onPrevious, onPag
 
         </div>
         <div className='flex gap-2 items-center'>
-            { currentPage > 1 && <button onClick={handlePrevPage} className="rounded-xl px-3 py-1 bg-blue-500 text-white border border-transparent cursor-pointer"><ChevronLeft /></button>}
+            { currentPage > 1 && <button onClick={handlePrevPage} className="rounded-lg px-3 py-1 bg-blue-500 text-white border border-transparent cursor-pointer"><ChevronLeft size={15} /></button>}
             <span>{currentPage}</span>
-            { currentPage !== totalItems && <button onClick={handleNextPage} className="rounded-xl px-3 py-1 bg-blue-500 text-white border border-transparent cursor-pointer"><ChevronRight /></button>}
+            { currentPage !== totalItems && <button onClick={handleNextPage} className="rounded-lg px-3 py-1 bg-blue-500 text-white border border-transparent cursor-pointer"><ChevronRight size={15} /></button>}
         </div>
     </div>
   )
