@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import axios from 'axios'; // 1. Import Axios
+import React, { useState, useEffect, useMemo } from 'react';
+import axios from 'axios';
 import { Calendar, DollarSign, Bot, ArrowRight, Briefcase, CheckCircle, Sparkles, X, Mail, Bell } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { isSocketConnected, socket } from '../../Components/socket';
@@ -8,15 +8,13 @@ import useAxiosGetRequest from '../../hooks/services/useAxiosGetRequest';
 import useProfile from '../../hooks/useProfile';
 import { ASSISTANT_ID, PROJECTMANAGER_ID } from '../../utils/chat/chatConstant';
 
-
-
 const DynamicDashboard = () => {
   const [notifications, setNotifications] = useState([]);
   const [highRiskProjects, setHighRiskProjects] = useState([]);
   const [activeProjects, setActiveProjects] = useState(0);
   const [completedProjects, setCompletedProjects] = useState(0);
   const [upcomingDeadline, setUpcomingDeadline] = useState(0);
-  const [projectPercentage, setProjectPercentage] = useState(0);
+  const [projectPercentage, setProjectPercentage] = useState([]);
   const [budget, setBudget] = useState(0);
   const [aiAssistanceList, setAiAssistantList] = useState([{ id: 1, agentName: 'Client Assistant', agentType: ASSISTANT_ID }]);
   const [isAssistantOpen, setisAiAssistantOpen] = useState(false);
@@ -27,35 +25,20 @@ const DynamicDashboard = () => {
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [showFAB, setShowFAB] = useState(true);
   const [fabTimeout, setFabTimeout] = useState(null);
-  const { profileData } = useProfile()
+  const { profileData } = useProfile();
   const { responseData: projectsData, isLoading } = useAxiosGetRequest('projects');
+
   // --- NOTIFICATION HELPERS ---
   const getNotificationConfig = (type) => {
     switch (type) {
       case 'interview':
-        return {
-          icon: <Mail size={20} className="text-blue-500" />,
-          title: 'Interview Request',
-          bg: 'bg-blue-50'
-        };
+        return { icon: <Mail size={20} className="text-blue-500" />, title: 'Interview Request', bg: 'bg-blue-50' };
       case 'payment':
-        return {
-          icon: <CheckCircle size={20} className="text-green-500" />,
-          title: 'Payment Received',
-          bg: 'bg-green-50'
-        };
+        return { icon: <CheckCircle size={20} className="text-green-500" />, title: 'Payment Received', bg: 'bg-green-50' };
       case 'project':
-        return {
-          icon: <Briefcase size={20} className="text-purple-500" />,
-          title: 'Project Update',
-          bg: 'bg-purple-50'
-        };
+        return { icon: <Briefcase size={20} className="text-purple-500" />, title: 'Project Update', bg: 'bg-purple-50' };
       default:
-        return {
-          icon: <Bell size={20} className="text-gray-500" />,
-          title: 'System Notification',
-          bg: 'bg-gray-50'
-        };
+        return { icon: <Bell size={20} className="text-gray-500" />, title: 'System Notification', bg: 'bg-gray-50' };
     }
   };
 
@@ -107,7 +90,6 @@ const DynamicDashboard = () => {
     setIsChatOpen(true);
   };
 
-  // Navigation Logic
   const viewAllProjects = () => {
     navigate('projects');
   };
@@ -120,109 +102,115 @@ const DynamicDashboard = () => {
     }
   };
 
+  // FIX: Replaced the broken projectTimeDiff that used toLocaleDateString().split("/")
+  // — that format differs across browsers/devices (mobile returns "23/5/2026", desktop
+  // returns "5/23/2026"), causing month/day to swap and producing negative percentages.
+  // Now uses pure Date arithmetic which is identical on every platform.
   const projectTimeDiff = (name, pObj) => {
-    const initiationDate = new Date(pObj.init_date).toLocaleDateString();
+    const initDate = new Date(pObj.init_date);
     const dateNow = new Date();
-    let initdateFormatted = initiationDate.split("/");
-    const month = initdateFormatted[0];
-    const year = +initdateFormatted[2];
-    const day = +initdateFormatted[1];
-    let formattedYear = year;
-    let formattedMonth = +month + pObj.duration;
-    if (formattedMonth > 12) {
-      // formattedMonth - 1 is used because js month is 0 based i.e 0 - jannuary 
-      formattedYear += Math.floor((formattedMonth - 1) / 12);
-      formattedMonth = ((formattedMonth - 1) % 12) + 1;
-    }
-    const finalDate = new Date(formattedYear, formattedMonth - 1, day);
-    const diffMs = finalDate - dateNow;
+
+    // Add duration months directly on the Date object — no locale string parsing
+    const finalDate = new Date(initDate);
+    finalDate.setMonth(finalDate.getMonth() + pObj.duration);
+
+    const diffMs   = finalDate - dateNow;
     const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+
     if (name === 'upcomingDeadline') {
       return diffDays;
     } else {
-      const stipulatedDayMs = finalDate - new Date(pObj.init_date);
-      const totaldays = Math.ceil(stipulatedDayMs / (1000 * 60 * 60 * 24));
-      //100 - completiondays * 100 returns the days used in percentage
+      const stipulatedDayMs = finalDate - initDate;
+      const totaldays       = Math.ceil(stipulatedDayMs / (1000 * 60 * 60 * 24));
       const daysLeftInPercentage = Math.ceil(100 - (diffDays / totaldays) * 100);
-      if(daysLeftInPercentage >= 100) return 100;
+      if (daysLeftInPercentage >= 100) return 100;
+      if (daysLeftInPercentage < 0) return 0;   // guard: never show negative
       return daysLeftInPercentage;
     }
-  }
+  };
 
+  // FIX: Moved all setState calls OUTSIDE the forEach loop.
+  // Calling setState inside a loop triggers multiple re-renders and React batches
+  // them inconsistently between mobile and desktop, producing different displayed values.
   const projects = (p) => {
-    let totalBudget = 0;
-    let precentages = [];
-    //project count must be outside to main a proper loop result
-    const projectCount = [];
-    p?.forEach((project) => {
-      totalBudget += project.budget;
+    if (!p) return;
 
-      const percentage = projectTimeDiff('projeectInPercentage', project);
-      precentages.push(percentage);
-      
+    let totalBudget       = 0;
+    let percentages       = [];
+    let activeCount       = 0;
+    let completedCount    = 0;
+    let upcomingCount     = 0;
+    const highRisk        = [];
+
+    p.forEach((project) => {
+      totalBudget += project.budget ?? 0;
+
+      const percentage = projectTimeDiff('projectInPercentage', project);
+      percentages.push(percentage);
+
+      const daysLeft = projectTimeDiff('upcomingDeadline', project);
 
       if (project.status !== 'completed') {
-        projectCount.push(project.status);
-        setActiveProjects(projectCount.length);
-        let upcomingDeadline = 0;
-        const daysLeft = projectTimeDiff('upcomingDeadline', project);
+        activeCount += 1;
         if (daysLeft <= 7) {
-          setUpcomingDeadline(upcomingDeadline += 1);
+          upcomingCount += 1;
+          const dueDate = calculateDueDate(project.init_date, project.duration);
+          highRisk.push({ ...project, dueDate });
         }
       } else {
-        projectCount.push(project.status)
-        setCompletedProjects(project.length);
+        // FIX: was setCompletedProjects(project.length) — project is an object,
+        // not an array, so .length was always undefined. Now correctly counts.
+        completedCount += 1;
       }
+    });
 
-    })
+    // FIX: all setState calls happen once after the loop, not inside it
     setBudget(totalBudget);
-    setProjectPercentage(precentages)
-  }
-
+    setProjectPercentage(percentages);
+    setActiveProjects(activeCount);
+    setCompletedProjects(completedCount);
+    setUpcomingDeadline(upcomingCount);
+    setHighRiskProjects(highRisk);
+  };
 
   const handleProject = (id) => {
     sessionStorage.setItem('PROJECT_ID', id);
     navigate(`projects/${id}`);
-  }
+  };
 
   useEffect(() => {
     projects(projectsData?.projects);
     const agentStacks = new Map();
     projectsData?.projects?.forEach((project, index) => {
-      const agent = { id: index++, agentName: `Project Manger ${index++}`, agentType: project?.agent_stack[0] };
+      const agent = { id: index, agentName: `Project Manger ${index + 1}`, agentType: project?.agent_stack[0] };
       agentStacks.set(index, agent);
-    })
-    setAiAssistantList((prevList) => {
-      const agents = [...agentStacks.values()];
-      const newAgents = agents.filter(
-        //This checks for duplicate using the negation gate logic !(not), this is a must else duplicte items are returned 
-        (agent) => !prevList.some((p) => p.agentName === agent.agentName)
-      )
-      return [...prevList, ...newAgents]
     });
-  }, [projectsData?.projects])
+    setAiAssistantList((prevList) => {
+      const agents    = [...agentStacks.values()];
+      const newAgents = agents.filter(
+        (agent) => !prevList.some((p) => p.agentName === agent.agentName)
+      );
+      return [...prevList, ...newAgents];
+    });
+  }, [projectsData?.projects]);
 
   const fetchNotifications = async () => {
     try {
-      // Updated to Axios
       const res = await axios.get(`${apiUrl}/api/notifications`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
-
       const data = res.data;
       const transformed = (data.notifications || []).slice(0, 5).map(n => ({
         ...n,
         time: n.time || 'Just now'
       }));
       setNotifications(transformed);
-
     } catch (e) {
       console.error("Error fetching notifications", e);
     }
   };
 
   useEffect(() => {
-
     const handleClientNotification = (newNotification) => {
       setNotifications(prev => {
         const updated = [newNotification, ...prev];
@@ -260,7 +248,7 @@ const DynamicDashboard = () => {
     );
   }
 
-  const firstName = profileData?.firstname;
+  const firstName    = profileData?.firstname;
   const userInitials = firstName?.charAt(0).toUpperCase();
 
   return (
@@ -303,7 +291,6 @@ const DynamicDashboard = () => {
                     <div className='flex flex-col items-center justify-center gap-1'>
                       <h2 className="text-sm font-normal text-[#6B7280] mb-2">Project activity chart would render here</h2>
                       <p className="text-[#9CA3AF] text-xs">Using actual chart library in production</p>
-
                       <button
                         onClick={() => setIsChatOpen(true)}
                         className="text-[#2255d7] hover:text-blue-800 hover:underline p-2 text-sm font-bold transition-all mt-2"
@@ -318,7 +305,6 @@ const DynamicDashboard = () => {
                 <>
                   {/* Metrics Cards */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-                    {/* Active Projects Metric */}
                     <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-100">
                       <div className="flex items-center justify-between mb-4">
                         <div className="bg-blue-100 rounded-lg p-3">
@@ -329,7 +315,6 @@ const DynamicDashboard = () => {
                       <p className="text-3xl font-bold text-gray-900">{activeProjects > 9 ? activeProjects : `0${activeProjects}`}</p>
                     </div>
 
-                    {/* Completed Projects Metric */}
                     <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-100">
                       <div className="flex items-center justify-between mb-4">
                         <div className="bg-green-100 rounded-lg p-3">
@@ -340,7 +325,6 @@ const DynamicDashboard = () => {
                       <p className="text-3xl font-bold text-gray-900">{completedProjects > 9 ? completedProjects : `0${completedProjects}`}</p>
                     </div>
 
-                    {/* Budget Metric */}
                     <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-100">
                       <div className="flex items-center justify-between mb-4">
                         <div className="bg-indigo-600 rounded-lg p-3">
@@ -351,7 +335,6 @@ const DynamicDashboard = () => {
                       <p className="text-3xl font-bold text-gray-900">${budget}</p>
                     </div>
 
-                    {/* Deadlines Metric */}
                     <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-100">
                       <div className="flex items-center justify-between mb-4">
                         <div className="bg-yellow-500 rounded-lg p-3">
@@ -376,8 +359,8 @@ const DynamicDashboard = () => {
                       <div className="space-y-0">
                         {projectsData && projectsData?.projects?.slice(0, 2).map((projectObj, index) => {
                           const dueDate = calculateDueDate(projectObj.init_date, projectObj.duration);
-                          const { projects } = projectsData;
-                          const isLast = index === projects.slice(0, 2).length - 1;
+                          const { projects: projectsList } = projectsData;
+                          const isLast = index === projectsList.slice(0, 2).length - 1;
 
                           return (
                             <div
@@ -430,7 +413,6 @@ const DynamicDashboard = () => {
                     {/* Recent Activity Section */}
                     <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-100">
                       <h2 className="text-xl font-bold text-gray-900 mb-6">Recent Activity</h2>
-
                       <div className="space-y-4">
                         {notifications.length > 0 ? (
                           notifications.map((notification, index) => {
@@ -441,15 +423,9 @@ const DynamicDashboard = () => {
                                   {config.icon}
                                 </div>
                                 <div className="flex-1 min-w-0">
-                                  <p className="text-sm font-medium text-gray-900 line-clamp-2">
-                                    {config.title}
-                                  </p>
-                                  <p className="text-sm text-gray-600 line-clamp-1">
-                                    {notification.message}
-                                  </p>
-                                  <p className="text-xs text-gray-500 mt-1">
-                                    {getTimeAgo(notification.createdAt || new Date())}
-                                  </p>
+                                  <p className="text-sm font-medium text-gray-900 line-clamp-2">{config.title}</p>
+                                  <p className="text-sm text-gray-600 line-clamp-1">{notification.message}</p>
+                                  <p className="text-xs text-gray-500 mt-1">{getTimeAgo(notification.createdAt || new Date())}</p>
                                 </div>
                               </div>
                             );
@@ -457,11 +433,7 @@ const DynamicDashboard = () => {
                         ) : (
                           <p className="text-sm text-gray-500 text-center py-8">No recent activity</p>
                         )}
-
-                        <button
-                          // onClick={viewAllActivity} 
-                          className="w-full text-center py-3 text-blue-600 hover:text-blue-700 font-medium flex items-center justify-center gap-2 mt-2"
-                        >
+                        <button className="w-full text-center py-3 text-blue-600 hover:text-blue-700 font-medium flex items-center justify-center gap-2 mt-2">
                           View all activity <ArrowRight size={16} />
                         </button>
                       </div>
@@ -487,29 +459,22 @@ const DynamicDashboard = () => {
                           let colorClass = '';
 
                           if (daysUntilDue < 0) {
-                            timeLabel = 'Overdue';
-                            colorClass = 'bg-red-100 text-red-700';
+                            timeLabel = 'Overdue'; colorClass = 'bg-red-100 text-red-700';
                           } else if (daysUntilDue === 0) {
-                            timeLabel = 'Today';
-                            colorClass = 'bg-red-50 text-red-700';
+                            timeLabel = 'Today'; colorClass = 'bg-red-50 text-red-700';
                           } else if (daysUntilDue === 1) {
-                            timeLabel = 'Tomorrow';
-                            colorClass = 'bg-red-50 text-red-700';
+                            timeLabel = 'Tomorrow'; colorClass = 'bg-red-50 text-red-700';
                           } else if (daysUntilDue <= 7) {
-                            timeLabel = `${daysUntilDue} days`;
-                            colorClass = 'bg-yellow-50 text-yellow-700';
+                            timeLabel = `${daysUntilDue} days`; colorClass = 'bg-yellow-50 text-yellow-700';
                           } else if (daysUntilDue <= 30) {
-                            timeLabel = `${Math.ceil(daysUntilDue / 7)} weeks`;
-                            colorClass = 'bg-blue-50 text-blue-700';
+                            timeLabel = `${Math.ceil(daysUntilDue / 7)} weeks`; colorClass = 'bg-blue-50 text-blue-700';
                           } else {
-                            timeLabel = `${Math.ceil(daysUntilDue / 30)} months`;
-                            colorClass = 'bg-gray-50 text-gray-700';
+                            timeLabel = `${Math.ceil(daysUntilDue / 30)} months`; colorClass = 'bg-gray-50 text-gray-700';
                           }
 
                           return (
                             <div
                               key={project.id || index}
-                              // onClick={() => onSelectProject && onSelectProject(project)}
                               className="flex items-center justify-between p-4 border border-gray-200 rounded-lg cursor-pointer hover:bg-gray-50 transition-colors"
                             >
                               <div className="flex-1 min-w-0 mr-4">
@@ -538,67 +503,47 @@ const DynamicDashboard = () => {
         </div>
       </div>
 
-      {/* Right Side Chat Assistant - UPDATED: Fixed to Client Assistant */}
+      {/* Right Side Chat Assistant */}
       {isChatOpen && (
         <div className="hidden lg:flex lg:w-96 h-full bg-white border-l border-gray-200 flex-col pt-4">
           <div className="p-2 pt-10 border-b border-gray-200 flex-shrink-0">
             <div className="relative cursor-pointer">
-              {/*Dropdown */}
-              <div
-                className={`absolute flex flex-col gap-2 border border-white rounded-xl
-                transition-all duration-200 transform
-                bg-white z-30 w-full
-                ${isAssistantOpen ? 'opacity-100 translate-y-[50px] pointer-events-auto' : 'opacity-0 translate-y-0 pointer-events-none'}
-              `}>
+              <div className={`absolute flex flex-col gap-2 border border-white rounded-xl transition-all duration-200 transform bg-white z-30 w-full
+                ${isAssistantOpen ? 'opacity-100 translate-y-[50px] pointer-events-auto' : 'opacity-0 translate-y-0 pointer-events-none'}`}>
                 {aiAssistanceList.map((assistant, index) => {
                   return <div key={index}
-                    onClick={() => {
-                      setAssistantType(assistant);
-                      setisAiAssistantOpen(false)
-                    }}
+                    onClick={() => { setAssistantType(assistant); setisAiAssistantOpen(false); }}
                     className='hover:font-bold transition-all duration-200'
                   >{assistant.agentName}</div>
                 })}
               </div>
               <div className="w-full flex items-center gap-2 px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm font-medium text-gray-700"
-                onClick={() => {
-                  setisAiAssistantOpen(prev => !prev)
-                }}
-              >
+                onClick={() => { setisAiAssistantOpen(prev => !prev); }}>
                 <Bot size={16} className="text-blue-600" />
-                <span >{assistantType.agentName}</span>
+                <span>{assistantType.agentName}</span>
               </div>
             </div>
           </div>
-
           <div className="flex-1 overflow-hidden" onClick={() => setisAiAssistantOpen(false)}>
-            {/* Always render Client Assistant */}
             {assistantType.agentType === ASSISTANT_ID && <AISidebarChat
               onClose={toggleChat}
               assistantName={assistantType.agentName}
               className="w-full h-full"
             />}
-            {/* {assistantType.agentType !== ASSISTANT_ID && <AISidebarChat
-              onClose={toggleChat}
-              assistantName={assistantType}
-              className="w-full h-full"
-            />} */}
           </div>
-        </div >
+        </div>
       )}
 
       {/* Floating Action Button */}
-      {
-        !showFAB && !isChatOpen && (
-          <div className="fixed bottom-12 right-12 z-40 pointer-events-none">
-            <div className="relative w-6 h-6">
-              <div className="absolute inset-0 bg-blue-500 rounded-full animate-ping opacity-75"></div>
-              <div className="absolute inset-0 bg-blue-500 rounded-full animate-pulse opacity-50"></div>
-              <div className="absolute inset-0 m-auto w-3 h-3 bg-blue-600 rounded-full"></div>
-            </div>
+      {!showFAB && !isChatOpen && (
+        <div className="fixed bottom-12 right-12 z-40 pointer-events-none">
+          <div className="relative w-6 h-6">
+            <div className="absolute inset-0 bg-blue-500 rounded-full animate-ping opacity-75"></div>
+            <div className="absolute inset-0 bg-blue-500 rounded-full animate-pulse opacity-50"></div>
+            <div className="absolute inset-0 m-auto w-3 h-3 bg-blue-600 rounded-full"></div>
           </div>
-        )
-      }
+        </div>
+      )}
 
       <button
         onClick={() => setIsChatOpen(!isChatOpen)}
@@ -612,46 +557,32 @@ const DynamicDashboard = () => {
         <Bot className="text-white" size={24} />
       </button>
 
-      {/* Mobile Chat Overlay - UPDATED: Fixed to Client Assistant */}
-      {
-        isChatOpen && (
-          <div className="lg:hidden fixed inset-0 bg-black bg-opacity-50 z-50" onClick={() => setIsChatOpen(false)}>
-            <div className="absolute right-0 top-0 bottom-0 w-full max-w-sm bg-white flex flex-col" onClick={(e) => e.stopPropagation()}>
-              <div className="p-4 border-b border-gray-200 flex-shrink-0">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 bg-gradient-to-br from-purple-500 to-blue-600 rounded-lg flex items-center justify-center">
-                      <Sparkles className="text-white" size={20} />
-                    </div>
-                    <div>
-                      <h3 className="font-semibold text-gray-900">Client Assistant</h3>
-                      <p className="text-xs text-gray-500">
-                        {new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })}
-                      </p>
-                    </div>
+      {/* Mobile Chat Overlay */}
+      {isChatOpen && (
+        <div className="lg:hidden fixed inset-0 bg-black bg-opacity-50 z-50" onClick={() => setIsChatOpen(false)}>
+          <div className="absolute right-0 top-0 bottom-0 w-full max-w-sm bg-white flex flex-col" onClick={(e) => e.stopPropagation()}>
+            <div className="p-4 border-b border-gray-200 flex-shrink-0">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 bg-gradient-to-br from-purple-500 to-blue-600 rounded-lg flex items-center justify-center">
+                    <Sparkles className="text-white" size={20} />
                   </div>
-                  <button
-                    onClick={() => setIsChatOpen(false)}
-                    className="text-gray-500 hover:text-gray-700 p-1"
-                  >
-                    <X size={20} />
-                  </button>
+                  <div>
+                    <h3 className="font-semibold text-gray-900">Client Assistant</h3>
+                    <p className="text-xs text-gray-500">
+                      {new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })}
+                    </p>
+                  </div>
                 </div>
+                <button onClick={() => setIsChatOpen(false)} className="text-gray-500 hover:text-gray-700 p-1">
+                  <X size={20} />
+                </button>
               </div>
-
-              {/* <div className="flex-1 overflow-hidden">
-                <AISidebarChat
-                  assistantName="Client Assistant"
-                  userName={firstName}
-                  userAvatar={userInitials}
-                  onActionClick={handleChatAction}
-                />
-              </div> */}
             </div>
           </div>
-        )
-      }
-    </div >
+        </div>
+      )}
+    </div>
   );
 };
 
