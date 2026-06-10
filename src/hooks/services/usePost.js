@@ -14,7 +14,6 @@ const usePost = () => {
         try {
             const response = await request.post(url, body);
             if(response.status === 200 || response.status === 201){
-                // console.log(response.data)
                 if(response.data){
                     setData(response.data);
                     setSuccess(response.data.well_received)
@@ -22,8 +21,9 @@ const usePost = () => {
                 }
             }
         } catch (error) {
-            setError(error.message);
-            toast.error(error.message);
+            const {error_message} = error.response.data;
+            setError(error_message);
+            toast.error(error_message);
             setLoading(false)
         } finally{
             setLoading(false)
