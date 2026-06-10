@@ -29,6 +29,8 @@ const ClientDocument = () => {
     const [projects, setProjects] = useState(projectsDetails);
     const [actionId, setActionId] = useState(0);
     const formRef = useRef(null);
+    const [fetchingData, setFetchingData] = useState(false);
+    const [viewMode, setViewMode] = useState('block');
     const [formValue, setFormValue] = useState({
         scope: 'workspace',
         file: []
@@ -42,13 +44,21 @@ const ClientDocument = () => {
     const { postData, loading, success} = usePost();
     
     const fetchFileWorkspace = async(page, per_page)=>{
-        const response = await request.get(`${FILE_URL}&page=${page}&per_page=${per_page}`);
-        if(response.status === 200 || response.status === 201){
-            setFiles(response.data.files);
-            setMetaData((prev)=>{
-                return{...prev, page:response.data.page, pages: response.data.pages, per_page: response.data.per_page, total: response.data.total}
-            });
-        }  
+        setFetchingData(true);
+        try {
+            const response = await request.get(`${FILE_URL}&page=${page}&per_page=${per_page}`);
+            if(response.status === 200 || response.status === 201){
+                setFiles(response.data.files);
+                setMetaData((prev)=>{
+                    return{...prev, page:response.data.page, pages: response.data.pages, per_page: response.data.per_page, total: response.data.total}
+                });
+            }  
+            
+        } catch (error) {
+            setFetchingData(false)
+        }finally{
+            setFetchingData(false)
+        }
     }
 
     useEffect(()=>{
@@ -152,6 +162,10 @@ const ClientDocument = () => {
         return <span className='text-sm font-medium text-gray-900'>{trf}</span>;
     }
 
+    const onViewChange = (viewMode) => {
+        setViewMode(viewMode)
+    }
+
     const columns = [
         {columnLabel: 'Name', render: (row)=> onTruncateFile(row.file_name), id: 1 },
         // {columnLabel: 'Name', render: (row)=> <span className='text-sm font-medium text-gray-900'>{()=>onTruncateFile(row.file_name)}</span>, id: 1 },
@@ -209,13 +223,14 @@ const ClientDocument = () => {
                     <div className="absolute text-gray-300 top-[12px] left-[7px]"><Search size={18}/></div>
                     <input type="text" className='border border-gray-300 p-2 rounded-lg pl-[30px]' placeholder='Search documents' />
                 </div>
-                <div className='flex gap-2 rounded-xl bg-white-300 p-2 border border-gray-300'>
-                    <div className='bg-gray-200'><Logs /></div>
-                    <div><Grid3X3 /></div>
+                <div className='flex gap-2 justify-center items-center rounded-lg overflow-hidden p-1 bg-white-300  border border-gray-300 bg-gray-200 '>
+                    <div onClick={()=> onViewChange('block')} className={`${viewMode === 'block' ? 'bg-blue-200 px-2 py-1 rounded-lg' : ''} transition-color duration-300 cursor-pointer`}><Logs size={20} /></div>
+                    <div onClick={()=> onViewChange('grid')} className={`${viewMode === 'grid' ? 'bg-blue-200 px-2 py-1 rounded-lg' : ''} transition-color duration-300  cursor-pointer`}><Grid3X3 size={20} /></div>
                 </div>
             </div>
             <div>
-                <TableComponent tableHeadList={columns} tableBodyList={files} taskId={null} taskInfo={null} />
+                {fetchingData && <div className='pl-[30px] py-4'><p className="text-xs text-gray-500">Fetching Files Record...</p> </div> }
+                {(!fetchingData && viewMode === 'block') && <TableComponent tableHeadList={columns} tableBodyList={files} taskId={null} taskInfo={null} /> }
             </div>
         </div>
         <Pagination totalPages={metaData.total} perPage={metaData.per_page} currentPage={metaData.page} onNext={handleNextPage} onPrevious={handlePreviousPage} onPageSizeChange={handlePageSizeChange} />
