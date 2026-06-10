@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect} from 'react';
-import { Grid3X3, List, Plus, Download, Folder, Briefcase, FileText, File, Image, Package, Search, ArrowLeft } from 'lucide-react';
+import { Grid3X3, List, Plus, Folder, FileText, File, Image, Package, ArrowLeft } from 'lucide-react';
 import Modal from '../../../utils/modal/modal';
 import usePost from '../../../hooks/services/usePost';
 import useAxiosPrivate from '../../../Components/axios/useAxiosPrivate';
@@ -11,6 +11,7 @@ import Pagination from '../../../utils/components/pagination';
 const FILE_UPLOAD = 'files/upload';
 const FILE_URL = 'files?scope=project';
 const FOLDER_URL = 'folders';
+const FILES_SCOPE_URL = 'files?scope=project'
 export default function FileManager(project) {
   const [viewMode, setViewMode] = useState('list');
   const [isModalOpen, setIsModlOpen] = useState(false);
@@ -18,8 +19,11 @@ export default function FileManager(project) {
   const formRef = useRef(null);
   const { postData, loading, success} = usePost();
   const [files, setFiles] = useState([]);
+  const [folderFiles, SetFolderFiles] = useState([]);
   const [searchString, setSearchString] = useState('');
   const [fetchingFiles, setFetchingFiles] = useState(false);
+  const [openingFolder, setOpeningFolder] = useState(false);
+  const [folderOpened, setisFolderOpened] = useState(false);
   const [filesFiltered, setFilesFiltered] = useState([]);
   const request = useAxiosPrivate();
   const [formValue, setFormValue] = useState({
@@ -33,9 +37,14 @@ export default function FileManager(project) {
     project_id: project?.project?.id,
     name: ''
   })
-
-  
   const [metaData, setMetaData] = useState({
+    page: 1,
+    per_page: 1,
+    total: 1,
+    pages: 1
+  })
+
+  const [foldermetaData, setFolderMetaData] = useState({
     page: 1,
     per_page: 1,
     total: 1,
@@ -82,6 +91,42 @@ export default function FileManager(project) {
     }
   }
 
+  const openFolder = async(folderId, page, per_page) => {
+    setOpeningFolder(true)
+    try {
+      const response = await request.get(`${FILES_SCOPE_URL}&&folder_id=${folderId}
+        &&page=${page}&&per_page=${per_page}&&project_id=${project.project.id}`);
+      if(response.status === 200 || response.status === 201){
+        const {folders, files} = response.data;
+          SetFolderFiles(files);
+          let map = new Map();
+          if(folders?.length > 0){
+            const mappedFolder = folders.map((f)=>{
+              return {...f, file_name: f.name};
+            })
+            
+            map.set('FOLDER_FILE', mappedFolder)
+            const fo = map.get('FOLDER_FILE');
+            SetFolderFiles((d)=>{
+              return [...d, ...fo];
+            });
+          }
+      }
+    } catch (error) {
+      setOpeningFolder(false)
+      const {error_message} = error.response.data;
+      toast.error(error_message);
+    }finally{
+      setOpeningFolder(false);
+    }
+  }
+
+  const handleFolderOpen = (folder) => {
+    if(folder.file_type === 'documents')return;
+    setisFolderOpened(true)
+    openFolder(folder.id, metaData.page, metaData.per_page);
+  }
+
   const handleSubmit = (e) => {
     e.preventDefault();
     const isValid = folderValue.name.length !== 0;
@@ -96,25 +141,47 @@ export default function FileManager(project) {
   },[])
 
   const handleNextPage = (page) => {
-    setMetaData((p)=>{
-      return {...p, page: p};
-    })
-    fetchFileWorkspace(page, metaData.per_page);
+    if(openingFolder){
+      setFolderMetaData((p)=>{
+        return {...p, page: p};
+      })
+      fetchFileWorkspace(page, metaData.per_page);
+    }else{
+      setMetaData((p)=>{
+        return {...p, page: p};
+      })
+      fetchFileWorkspace(page, metaData.per_page);
+    }
   }
 
   const handlePreviousPage = (page) => {
-    setMetaData((p)=>{
-      return {...p, page: p};
-    })
-    fetchFileWorkspace(page, metaData.per_page);
+    if(openingFolder){
+      setFolderMetaData((p)=>{
+        return {...p, page: p};
+      })
+      // fetchFileWorkspace(page, metaData.per_page);
+    }else{
+      setMetaData((p)=>{
+        return {...p, page: p};
+      })
+      fetchFileWorkspace(page, metaData.per_page);
+    }
   }
 
   const handlePageSize = (size) => {
-    const updateMetaData = {
-      ...metaData, per_page: size
+    if(openingFolder){
+      const updateMetaData = {
+        ...foldermetaData, per_page: size
+      }
+      setFolderMetaData(updateMetaData);
+      // openFolder(updateMetaData.page, updateMetaData.per_page);
+    }else{
+      const updateMetaData = {
+        ...metaData, per_page: size
+      }
+      setMetaData(updateMetaData);
+      fetchFileWorkspace(updateMetaData.page, updateMetaData.per_page);
     }
-    setMetaData(updateMetaData);
-    fetchFileWorkspace(updateMetaData.page, updateMetaData.per_page);
   }
 
   useEffect(() => {
@@ -194,21 +261,21 @@ export default function FileManager(project) {
     return icons[type] || <File {...iconProps} />;
   };
 
-  const renderRootFolders = () => {
-    if(fetchingFiles){
-      return <div><p className="text-xs text-gray-500">Fetching Files Record...</p> </div> 
+  const renderRootFolders = (fileToOpen, isFetching, key) => {
+    if(isFetching){
+      return <div><p className="text-xs text-gray-500">{`${key === 'FILE' ? 'Fetching Files Record...' : 'Opening folder...'}`}</p> </div> 
     }else{
-      if(files.length === 0 ){
-        return <div className='flex justify-center'><p className="text-xs text-gray-500">Document is Empty...</p></div>
+      if(fileToOpen.length === 0  ){
+        return <div className='flex justify-center'><p className="text-xs text-gray-500">{`${key === 'FILE' ? 'Document is Empty...' : 'No File to display...'}`}</p></div>
       }
       if(filesFiltered.length === 0  && searchString.length !== 0 ){
         return <div className='flex justify-center'><p className="text-xs text-gray-500">Search Document "{searchString}" cannot be find found..</p></div>
       }
      return <div className={viewMode === 'grid' ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4' : 'space-y-3'}>
-      {(filesFiltered.length === 0 ? files : filesFiltered).map((folder) => (
+      {(filesFiltered.length === 0 ? fileToOpen : filesFiltered).map((folder) => (
         <div
           key={folder.id}
-          onClick={() => { setActiveTab('root'); }}
+          onClick={() => handleFolderOpen(folder)}
           className={`bg-white rounded-lg border border-gray-200 cursor-pointer hover:shadow-lg hover:border-blue-300 transition ${
             viewMode === 'grid' 
               ? 'p-5 flex flex-col items-center text-center' 
@@ -230,7 +297,7 @@ export default function FileManager(project) {
             </>
           ) : (
             <>
-              <div className="p-2 bg-blue-50 rounded-lg flex-shrink-0">
+              <div className="p-2 bg-blue-50 rounded-lg flex-shrink-0" >
                 {folder.file_type === 'documents' && <File size={32} className='text-blue-600' />}
                 {folder.file_type !== 'documents' && <Folder size={32} className='text-blue-600' />}
               </div>
@@ -249,112 +316,120 @@ export default function FileManager(project) {
 
   return (
     <div className="w-full h-full bg-[#F9FAFB] p-4 sm:p-6">
-    <div className="w-full">
-  {/* White background container wrapping tabs, controls, and content */}
-  <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
-    {/* Controls */}
-    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-5 border-b border-gray-200">
-      <div className="w-full sm:max-w-xs">
-        <div className="relative flex flex-row justify-center items-center gap-3">
-          <div>
-            <ArrowLeft size={24}/>
-          </div>
-          <input
-            type="text"
-            placeholder="Search documents"
-            onChange={handleFileFilter}
-            className="w-full pl-3 pr-4 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-          />
-          <div className='flex flex-row bg-black rounded-lg border-2 border-[#E5E7EB] gap-0'>
-            <button
-              onClick={() => setViewMode('list')}
-              className={`p-2 transition cursor-pointer ${
-                viewMode === 'list'
-                  ? 'bg-blue-100 text-blue-600'
-                  : 'bg-gray-200 text-gray-600 hover:bg-gray-300'
-              }`}
-            >
-              <List size={18} />
-            </button>
-            <button
-              onClick={() => setViewMode('grid')}
-              className={`p-2 transition cursor-pointer ${
-                viewMode === 'grid'
-                  ? 'bg-blue-100 text-blue-600'
-                  : 'bg-gray-200 text-gray-600 hover:bg-gray-300'
-              }`}
-            >
-              <Grid3X3 size={18} />
-            </button>
-          </div>
-        </div>
-      </div>
-      <div className="flex items-ceter gap-2">
-        <div className="flex items-center gap-2" onClick={()=> setIsModlOpen(true)}>
-          <button className="flex items-center gap-2 px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition text-sm ml-2">
-            <Plus size={18} />
-            { 'New File' }
-          </button>
-        </div>
-
-        <div className="flex items-center gap-2" onClick={()=> setFolderModal(true)}>
-          <button className="flex items-center gap-2 px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition text-sm ml-2">
-            <Plus size={18} />
-            { 'New Folder' }
-          </button>
-        </div>
-      </div>
-    </div>
-
-   <Modal open={isModalOpen} onClose={closeModal} type={'m'} modalTitle={'File Upload'}>
-            <div className='px-4'>
-                <form ref={formRef} onSubmit={handleFileUpload}>
-                    <div className='flex flex-col gap-1'>
-                        <label htmlFor="scope" className='font-semibold'>Scope</label>
-                        <input type="text" className='border border-gray-400 p-2 rounded-xl disabled:cursor-not-allowed'
-                            placeholder='Document scope...' defaultValue={formValue.scope} disabled={true} />
-                    </div>
-                    <input type="file" multiple accept='.doc, .docx, .pdf, .csv' onChange={(e)=> {
-                        const selectedFiles = Array.from(e.target.files);
-                        const fileNames = selectedFiles.map(file => file.name);
-                        const fileObjects = selectedFiles.map(file => file);
-                        setFormValue((prev)=>{
-                            return {...prev, file: [fileNames, fileObjects]
-                        }
-                        })
-                    }} />
-                    <div className='flex justify-center items-center bg-blue-600 py-4 mt-[20px] border border-transparent text-white rounded-xl cusor-pointer'>
-                         <button disabled={loading} className='w-full d-block cursor-pointer' type='submit'>{ loading ? 'Uploading Document...' :  "Upload Document"}</button>
-                    </div>
-                </form>
+      <div className="w-full">
+        {/* White background container wrapping tabs, controls, and content */}
+        <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
+          {/* Controls */}
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-5 border-b border-gray-200">
+            <div className="w-full sm:max-w-xs">
+              <div className="relative flex flex-row justify-center items-center gap-3">
+                <div>
+                  <ArrowLeft size={24}/>
+                </div>
+                <input
+                  type="text"
+                  placeholder="Search documents"
+                  onChange={handleFileFilter}
+                  className="w-full pl-3 pr-4 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                />
+                <div className='flex flex-row bg-black rounded-lg border-2 border-[#E5E7EB] gap-0'>
+                  <button
+                    onClick={() => setViewMode('list')}
+                    className={`p-2 transition cursor-pointer ${
+                      viewMode === 'list'
+                        ? 'bg-blue-100 text-blue-600'
+                        : 'bg-gray-200 text-gray-600 hover:bg-gray-300'
+                    }`}
+                  >
+                    <List size={18} />
+                  </button>
+                  <button
+                    onClick={() => setViewMode('grid')}
+                    className={`p-2 transition cursor-pointer ${
+                      viewMode === 'grid'
+                        ? 'bg-blue-100 text-blue-600'
+                        : 'bg-gray-200 text-gray-600 hover:bg-gray-300'
+                    }`}
+                  >
+                    <Grid3X3 size={18} />
+                  </button>
+                </div>
+              </div>
             </div>
-   </Modal>
-   <Modal open={folderModal} onClose={closeFolderModal} 
-    modalTitle={'Folder Upload'} modalFooterBtn={`${loading ? 'Uploading Folder' : 'Upload Folder'}`} 
-    handleAction={handleSubmit} type={'m'} disableFooterBtn={loading} >
-    <div className='w-full px-2 py-4'>
-      <div className='flex flex-col gap-2'>
-        <label htmlFor="scope">
-          Scope
-        </label>
-        <input type="text" className='border border-gray-300 p-2 rounded-lg disabled:cursor-not-allowed '  defaultValue={folderValue.scope} disabled={true} />
+            <div className="flex items-ceter gap-2">
+              <div className="flex items-center gap-2" onClick={()=> setIsModlOpen(true)}>
+                <button className="flex items-center gap-2 px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition text-sm ml-2">
+                  <Plus size={18} />
+                  { 'New File' }
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2" onClick={()=> setFolderModal(true)}>
+                <button className="flex items-center gap-2 px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition text-sm ml-2">
+                  <Plus size={18} />
+                  { 'New Folder' }
+                </button>
+              </div>
+            </div>
+          </div>
+
+        <Modal open={isModalOpen} onClose={closeModal} type={'m'} modalTitle={'File Upload'}>
+                  <div className='px-4'>
+                      <form ref={formRef} onSubmit={handleFileUpload}>
+                          <div className='flex flex-col gap-1'>
+                              <label htmlFor="scope" className='font-semibold'>Scope</label>
+                              <input type="text" className='border border-gray-400 p-2 rounded-xl disabled:cursor-not-allowed'
+                                  placeholder='Document scope...' defaultValue={formValue.scope} disabled={true} />
+                          </div>
+                          <input type="file" multiple accept='.doc, .docx, .pdf, .csv' onChange={(e)=> {
+                              const selectedFiles = Array.from(e.target.files);
+                              const fileNames = selectedFiles.map(file => file.name);
+                              const fileObjects = selectedFiles.map(file => file);
+                              setFormValue((prev)=>{
+                                  return {...prev, file: [fileNames, fileObjects]
+                              }
+                              })
+                          }} />
+                          <div className='flex justify-center items-center bg-blue-600 py-4 mt-[20px] border border-transparent text-white rounded-xl cusor-pointer'>
+                              <button disabled={loading} className='w-full d-block cursor-pointer' type='submit'>{ loading ? 'Uploading Document...' :  "Upload Document"}</button>
+                          </div>
+                      </form>
+                  </div>
+        </Modal>
+        <Modal open={folderModal} onClose={closeFolderModal} 
+          modalTitle={'Folder Upload'} modalFooterBtn={`${loading ? 'Uploading Folder' : 'Upload Folder'}`} 
+          handleAction={handleSubmit} type={'m'} disableFooterBtn={loading} >
+          <div className='w-full px-2 py-4'>
+            <div className='flex flex-col gap-2'>
+              <label htmlFor="scope">
+                Scope
+              </label>
+              <input type="text" className='border border-gray-300 p-2 rounded-lg disabled:cursor-not-allowed '  defaultValue={folderValue.scope} disabled={true} />
+            </div>
+            <div className='flex flex-col gap-2 mt-3'>
+              <label htmlFor="scope">
+                Folder Name
+              </label>
+              <input type="text" placeholder='Set a name for your folder' className='border border-gray-300 p-2 rounded-lg' onChange={setFolderName} />
+            </div>
+          </div>
+        </Modal>
+        
+          {/* Content */}
+          <div className="p-5 h-[450px] overflow-auto">
+            {(folderOpened) && <button className='cursor-pointer text-sm text-gray-500 font-semibold' onClick={()=>{ 
+              setisFolderOpened(false);
+              SetFolderFiles([]);
+              fetchFileWorkspace(1,10)}}>Back to root Folder</button> }
+            {(files && !folderOpened ) && renderRootFolders(files, fetchingFiles, 'FILE')}
+            {(folderFiles && folderOpened) && renderRootFolders(folderFiles, openingFolder, 'FOLDER')}
+          </div>
+          <Pagination totalPages={metaData.total}
+          perPage={metaData.per_page} currentPage={metaData.page} 
+          onNext={handleNextPage} onPrevious={handlePreviousPage} 
+          onPageSizeChange={handlePageSize} />
+        </div>
       </div>
-      <div className='flex flex-col gap-2 mt-3'>
-        <label htmlFor="scope">
-          Folder Name
-        </label>
-        <input type="text" placeholder='Set a name for your folder' className='border border-gray-300 p-2 rounded-lg' onChange={setFolderName} />
-      </div>
-    </div>
-   </Modal>
-   
-    {/* Content */}
-    <div className="p-5 h-[450px] overflow-auto">
-     {renderRootFolders()}
-    </div>
-    <Pagination totalPages={metaData.total} perPage={metaData.per_page} currentPage={metaData.page} onNext={handleNextPage} onPrevious={handlePreviousPage} onPageSizeChange={handlePageSize} />
   </div>
-</div>
-    </div>
   );
 }
