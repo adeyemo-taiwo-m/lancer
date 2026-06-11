@@ -141,7 +141,12 @@ export default function FileManager(project) {
       toast.error('Folder Name must be Added to create a folder');
       return;
     } 
-    postData(FOLDER_URL, folderValue);
+    if(folderId === 0){
+      postData(FOLDER_URL, folderValue);
+    }else{
+      folderValue['parent_id'] = folderId;
+      postData(FOLDER_URL, folderValue);
+    }
   }
 
   useEffect(()=>{
@@ -177,7 +182,7 @@ export default function FileManager(project) {
   }
 
   const handlePageSize = (size) => {
-    if(openingFolder){
+    if(folderId !== 0){
       const updateMetaData = {
         ...foldermetaData, per_page: size
       }
@@ -194,29 +199,23 @@ export default function FileManager(project) {
 
   useEffect(() => {
       if (success) {
+        formRef?.current?.reset();
+        setIsModlOpen(false);
+        setFolderModal(false);
+        setFormValue({
+          scope: 'project',
+          project_id: project?.project?.id,
+          attachment_type: 'project_doc',
+          file: []
+        });
         if(!openingFolder && folderId === 0){
-          formRef?.current?.reset();
-          setIsModlOpen(false);
-          setFolderModal(false);
           fetchFileWorkspace(1, 10);
-          setFormValue({
-            scope: 'project',
-            project_id: project?.project?.id,
-            attachment_type: 'project_doc',
-            file: []
-          });
           setFolderValue({
             scope: 'project',
             project_id: project?.project?.id,
             name: ''
           })
         }else{
-          setFormValue({
-            scope: 'project',
-            project_id: project?.project?.id,
-            attachment_type: 'project_doc',
-            file: []
-          });
           openFolder(folderId, 1, 10);
         }
       }
@@ -294,7 +293,7 @@ export default function FileManager(project) {
         return <div className='flex justify-center'><p className="text-xs text-gray-500">{`${key === 'FILE' ? 'Document is Empty...' : 'No File to display...'}`}</p></div>
       }
       if(filesFiltered.length === 0  && searchString.length !== 0 ){
-        return <div className='flex justify-center'><p className="text-xs text-gray-500">Search Document "{searchString}" cannot be find found..</p></div>
+        return <div className='flex justify-center'><p className="text-xs text-gray-500">Search Document "{searchString}" cannot be found..</p></div>
       }
      return <div className={viewMode === 'grid' ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4' : 'space-y-3'}>
       {(filesFiltered.length === 0 ? fileToOpen : filesFiltered).map((folder) => (
