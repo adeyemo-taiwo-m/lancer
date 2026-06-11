@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect} from 'react';
-import { Grid3X3, List, Plus, Folder, FileText, File, Image, Package, ArrowLeft } from 'lucide-react';
+import { Grid3X3, List, Plus, Folder, FileText, File, Image, Package } from 'lucide-react';
 import Modal from '../../../utils/modal/modal';
 import usePost from '../../../hooks/services/usePost';
 import useAxiosPrivate from '../../../Components/axios/useAxiosPrivate';
@@ -11,7 +11,8 @@ import Pagination from '../../../utils/components/pagination';
 const FILE_UPLOAD = 'files/upload';
 const FILE_URL = 'files?scope=project';
 const FOLDER_URL = 'folders';
-const FILES_SCOPE_URL = 'files?scope=project'
+const FILES_SCOPE_URL = 'files?scope=project';
+const FOLDER_FILE_UPLOAD = 'files/upload';
 export default function FileManager(project) {
   const [viewMode, setViewMode] = useState('list');
   const [isModalOpen, setIsModlOpen] = useState(false);
@@ -25,6 +26,7 @@ export default function FileManager(project) {
   const [openingFolder, setOpeningFolder] = useState(false);
   const [folderOpened, setisFolderOpened] = useState(false);
   const [filesFiltered, setFilesFiltered] = useState([]);
+  const [folderId, setFolderId] = useState(0);
   const request = useAxiosPrivate();
   const [formValue, setFormValue] = useState({
       scope: 'project',
@@ -80,8 +82,9 @@ export default function FileManager(project) {
           }
           setFetchingFiles(false)
           setMetaData((prev)=>{
-          return{...prev, page:response.data.page, pages: response.data.pages, per_page: response.data.per_page, total: response.data.total}
-        });
+            const {page, pages, per_page, total} = response.data;
+            return{...prev, page: page, pages: pages, per_page: per_page, total: total}
+          });
       }  
       
     } catch (error) {
@@ -111,6 +114,10 @@ export default function FileManager(project) {
               return [...d, ...fo];
             });
           }
+          setFolderMetaData((prev)=>{
+            const {page, pages, per_page, total} = response.data;
+            return{...prev, page:page, pages: pages, per_page: per_page, total: total}
+          });
       }
     } catch (error) {
       setOpeningFolder(false)
@@ -136,16 +143,17 @@ export default function FileManager(project) {
     } 
     postData(FOLDER_URL, folderValue);
   }
+
   useEffect(()=>{
-      fetchFileWorkspace(1, 10);
+    fetchFileWorkspace(1, 10);
   },[])
 
   const handleNextPage = (page) => {
-    if(openingFolder){
+    if(folderId !== 0){
       setFolderMetaData((p)=>{
         return {...p, page: p};
       })
-      fetchFileWorkspace(page, metaData.per_page);
+      openFolder(folderId,  page , foldermetaData.per_page);
     }else{
       setMetaData((p)=>{
         return {...p, page: p};
@@ -155,11 +163,11 @@ export default function FileManager(project) {
   }
 
   const handlePreviousPage = (page) => {
-    if(openingFolder){
+    if(folderId !== 0){
       setFolderMetaData((p)=>{
         return {...p, page: p};
       })
-      // fetchFileWorkspace(page, metaData.per_page);
+      openFolder(folderId , page, foldermetaData.per_page);
     }else{
       setMetaData((p)=>{
         return {...p, page: p};
@@ -174,7 +182,7 @@ export default function FileManager(project) {
         ...foldermetaData, per_page: size
       }
       setFolderMetaData(updateMetaData);
-      // openFolder(updateMetaData.page, updateMetaData.per_page);
+      openFolder(folderId, updateMetaData.page, updateMetaData.per_page);
     }else{
       const updateMetaData = {
         ...metaData, per_page: size
@@ -186,6 +194,7 @@ export default function FileManager(project) {
 
   useEffect(() => {
       if (success) {
+        if(!openingFolder && folderId === 0){
           formRef?.current?.reset();
           setIsModlOpen(false);
           setFolderModal(false);
@@ -201,6 +210,15 @@ export default function FileManager(project) {
             project_id: project?.project?.id,
             name: ''
           })
+        }else{
+          setFormValue({
+            scope: 'project',
+            project_id: project?.project?.id,
+            attachment_type: 'project_doc',
+            file: []
+          });
+          openFolder(folderId, 1, 10);
+        }
       }
   }, [success]);
 
@@ -243,9 +261,16 @@ export default function FileManager(project) {
             } else {
               // Standard text inputs (like 'scope')
               formData.append(key, value);
+              if(folderId !== 0){
+                formData.append("folder_id", folderId);
+              }
             }
           }
-          postData(FILE_UPLOAD, formData);
+          if(!openingFolder && folderId !== 0){
+            postData(FILE_UPLOAD, formData);
+          }else{
+            postData(FOLDER_FILE_UPLOAD, formData);
+          }
         }
     }
 
@@ -275,7 +300,10 @@ export default function FileManager(project) {
       {(filesFiltered.length === 0 ? fileToOpen : filesFiltered).map((folder) => (
         <div
           key={folder.id}
-          onClick={() => handleFolderOpen(folder)}
+          onClick={() => {
+            setFolderId(folder.id);
+            handleFolderOpen(folder);
+          }}
           className={`bg-white rounded-lg border border-gray-200 cursor-pointer hover:shadow-lg hover:border-blue-300 transition ${
             viewMode === 'grid' 
               ? 'p-5 flex flex-col items-center text-center' 
@@ -292,7 +320,7 @@ export default function FileManager(project) {
               </div>
               <div>
                 <h3 className="font-semibold text-gray-900 mb-2 text-sm">{ folder.file_type === 'documents' ? truncatedFile(folder.file_name) : folder.name}</h3>
-                <p className="text-xs text-gray-500"> Updated {transformDateToDDMMYY(folder.date_created ?? folder.timestamp ?  folder.timestamp :  Date.now())}</p>
+                <p className="text-xs text-gray-500"> Updated {transformDateToDDMMYY(folder.date_created ? folder.date_created : folder.timestamp ?  folder.timestamp :  Date.now())}</p>
               </div>
             </>
           ) : (
@@ -303,7 +331,7 @@ export default function FileManager(project) {
               </div>
               <div className="flex-1 min-w-0">
                 <h3 className="font-semibold text-gray-900 text-sm truncate">{folder.file_type === 'documents' ? truncatedFile(folder.file_name) : folder.name}</h3>
-                <p className="text-xs text-gray-500">Updated {transformDateToDDMMYY(folder.date_created ?? folder.timestamp ?  folder.timestamp :  Date.now())}</p>
+                <p className="text-xs text-gray-500">Updated {transformDateToDDMMYY(folder.date_created ? folder.date_created : folder.timestamp ?  folder.timestamp :  Date.now())}</p>
               </div>
             </>
           )}
@@ -323,9 +351,6 @@ export default function FileManager(project) {
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-5 border-b border-gray-200">
             <div className="w-full sm:max-w-xs">
               <div className="relative flex flex-row justify-center items-center gap-3">
-                <div>
-                  <ArrowLeft size={24}/>
-                </div>
                 <input
                   type="text"
                   placeholder="Search documents"
@@ -417,15 +442,17 @@ export default function FileManager(project) {
         
           {/* Content */}
           <div className="p-5 h-[450px] overflow-auto">
-            {(folderOpened) && <button className='cursor-pointer text-sm text-gray-500 font-semibold' onClick={()=>{ 
+            {(folderOpened) && <button className='cursor-pointer text-sm text-gray-500 font-semibold mb-3' onClick={()=>{ 
               setisFolderOpened(false);
               SetFolderFiles([]);
+              setFolderId(0);
               fetchFileWorkspace(1,10)}}>Back to root Folder</button> }
             {(files && !folderOpened ) && renderRootFolders(files, fetchingFiles, 'FILE')}
             {(folderFiles && folderOpened) && renderRootFolders(folderFiles, openingFolder, 'FOLDER')}
           </div>
-          <Pagination totalPages={metaData.total}
-          perPage={metaData.per_page} currentPage={metaData.page} 
+          <Pagination totalPages={((folderId !== 0) ? (foldermetaData.total) : (metaData.total))}
+          perPage={((folderId !== 0) ? (foldermetaData.per_page) : (metaData.per_page))} 
+          currentPage={((folderId !== 0) ? (foldermetaData.page) : (metaData.page))} 
           onNext={handleNextPage} onPrevious={handlePreviousPage} 
           onPageSizeChange={handlePageSize} />
         </div>
