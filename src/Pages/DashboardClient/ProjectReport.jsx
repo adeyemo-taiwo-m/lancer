@@ -398,7 +398,7 @@ const DynamicDashboard = () => {
                                       <Trash2 size={20}></Trash2>
                                     </div>
                                     <div><File className='text-blue-500' size={50}></File></div>
-                                    {/* <div>{truncatedFile(selectedFile[0].name)}</div> */}
+                                    <div>{truncatedFile(selectedFile[0].name)}</div>
                                   </div> }
                               </div>
                             </div>}
