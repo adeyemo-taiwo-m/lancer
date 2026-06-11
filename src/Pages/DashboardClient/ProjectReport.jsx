@@ -1,13 +1,19 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import axios from 'axios';
-import { Calendar, DollarSign, Bot, ArrowRight, Briefcase, CheckCircle, Sparkles, X, Mail, Bell } from 'lucide-react';
+import { Calendar, DollarSign, Bot, ArrowRight, Briefcase, CheckCircle, Sparkles, X, Mail, Bell, File, Trash2, CloudUploadIcon } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { isSocketConnected, socket } from '../../Components/socket';
 import AISidebarChat from '../../Sections/Client Side/Client Assistant/SideAsssistant';
 import useAxiosGetRequest from '../../hooks/services/useAxiosGetRequest';
 import useProfile from '../../hooks/useProfile';
 import { ASSISTANT_ID, PROJECTMANAGER_ID } from '../../utils/chat/chatConstant';
+import usePost from '../../hooks/services/usePost';
+import Modal from '../../utils/modal/modal';
+import { toast } from 'react-toastify';
+import { truncatedFile } from '../../utils/fileTruncate';
 
+// divic18682@preparmy.com
+const INVITE_URL = 'employees/invite';
 const DynamicDashboard = () => {
   const [notifications, setNotifications] = useState([]);
   const [highRiskProjects, setHighRiskProjects] = useState([]);
@@ -19,8 +25,20 @@ const DynamicDashboard = () => {
   const [aiAssistanceList, setAiAssistantList] = useState([{ id: 1, agentName: 'Client Assistant', agentType: ASSISTANT_ID }]);
   const [isAssistantOpen, setisAiAssistantOpen] = useState(false);
   const [assistantType, setAssistantType] = useState({ id: 1, agentName: 'Client Assistant', agentType: ASSISTANT_ID });
+  const [inviteTeam, setInviteTeam] = useState(false);
+  const [multipleInvite, setMultipleInvite] = useState(false);
+  const [selectedFile, setSelectedFile] = useState([]);
+  const formRef = useRef(null);
+  const fileInputRef = useRef(null);
+  const [inviteTeamMember, setInviteTeamMember] = useState({
+    email: '',
+    firstname: '',
+    lastname: '',
+    role: ''
+  })
 
   const navigate = useNavigate();
+  const {postData, loading, success} = usePost();
 
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [showFAB, setShowFAB] = useState(true);
@@ -174,6 +192,55 @@ const DynamicDashboard = () => {
     navigate(`projects/${id}`);
   };
 
+  const handleInvite = (e) => {
+    e.preventDefault();
+    if(multipleInvite){
+      if(selectedFile.length === 0){
+        toast.error('A csv file must be uploaded.')
+      }else{
+        postData(INVITE_URL, {'file': selectedFile[0]})
+      }
+    }else{
+      const email = inviteTeamMember['email']
+      const firstname = inviteTeamMember['firstname']
+      const lastname = inviteTeamMember['lastname']
+      const role = inviteTeamMember['role']
+      if(!email || !firstname || !lastname || !role){
+        toast.error('All fields must be filled.')
+        return;
+      }else{
+        postData(INVITE_URL, inviteTeamMember);
+      }
+    }
+  }
+
+  const handleCloseInvite = (open)=> {
+    setInviteTeam(p => p != open);
+  }
+
+  const pickFile = (e)=>{
+    e.preventDefault();
+    const file = e.target.files[0];
+    if (!file){
+      return;
+    }
+    setSelectedFile((f)=>{
+      return [...f, file];
+    })
+  }
+
+  const handleDeleteFile = (file) => {
+    const indexOf = selectedFile.indexOf(file);
+    selectedFile.splice(indexOf, 1);
+  }
+
+  useEffect(()=>{
+    if(success){
+      setInviteTeam(false);
+      formRef.current.reset();
+    }
+  }, [success])
+
   useEffect(() => {
     projects(projectsData?.projects);
     const agentStacks = new Map();
@@ -181,6 +248,7 @@ const DynamicDashboard = () => {
       const agent = { id: index, agentName: `Project Manger ${index + 1}`, agentType: project?.agent_stack[0] };
       agentStacks.set(index, agent);
     });
+
     setAiAssistantList((prevList) => {
       const agents    = [...agentStacks.values()];
       const newAgents = agents.filter(
@@ -264,12 +332,83 @@ const DynamicDashboard = () => {
                   <p style={{ color: 'inherit' }} className="text-sm">Here's what's happening with your project today.</p>
                 </div>
                 <div className="flex gap-3 flex-shrink-0">
-                  <button className="px-6 py-3 bg-[#2255D7] text-white rounded-lg font-medium hover:bg-gray-800 transition-colors whitespace-nowrap">
+                  <button className="px-6 py-3 bg-[#2255D7] text-white rounded-lg font-medium hover:bg-blue-600 transition-colors whitespace-nowrap cursor-pointer">
                     New Project
                   </button>
-                  <button className="px-6 py-3 bg-gray-900 text-white rounded-lg font-medium hover:bg-gray-800 transition-colors whitespace-nowrap">
+                  <button className="px-6 py-3 bg-gray-900 text-white rounded-lg font-medium hover:bg-gray-800 transition-colors whitespace-nowrap cursor-pointer" onClick={()=> setInviteTeam(true)}>
                     Invite Team
                   </button>
+                  <Modal open={inviteTeam} onClose={handleCloseInvite} modalTitle={'Invite Team Member'}  >
+                    <form className='w-full' ref={formRef} onSubmit={handleInvite} >
+                        <div className='flex flex-col gap-2 mt-5'>
+                          <div className="flex gap-2 items-center justify-center flex-wrap">
+                            <div className='flex flex-col gap-1'>
+                              <label htmlFor="email">Email</label>
+                              <input type="email" id='email' name='email' className='border border-gray-300 p-2 rounded-lg' onChange={(e)=>{
+                                setInviteTeamMember((p)=>{
+                                  return {...p, email: e.target.value}
+                                })
+                              }} />
+                            </div>
+                            <div className='flex flex-col gap-1'>
+                              <label htmlFor="firstnme">FirstName</label>
+                              <input type="text" id='firstname' name='firstname' className='border border-gray-300 p-2 rounded-lg' onChange={(e)=>{
+                                setInviteTeamMember((p)=>{
+                                  return {...p, firstname: e.target.value}
+                                })
+                              }} />
+                            </div>
+                          </div>
+                          <div className="flex gap-2 items-center justify-center flex-wrap">
+                            <div className='flex flex-col gap-1'>
+                              <label htmlFor="lastname">LastName</label>
+                              <input type="text" id='lastname' name='lastname' className='border border-gray-300 p-2 rounded-lg' onChange={(e)=>{
+                                setInviteTeamMember((p)=>{
+                                  return {...p, lastname: e.target.value}
+                                })
+                              }} />
+                            </div>
+                            <div className='flex flex-col gap-1'>
+                              <label htmlFor="role">Role</label>
+                              <input type="text" id='role' name='role' className='border border-gray-300 p-2 rounded-lg' onChange={(e)=>{
+                                setInviteTeamMember((p)=>{
+                                  return {...p, role: e.target.value}
+                                })
+                              }} />
+                            </div>
+                          </div>
+                          <div>
+                            <div className='flex items-center gap-2 px-2'>
+                              Invite Multiple Member: <div className={` ${multipleInvite ? 'bg-blue-400' : 'bg-transparent'} w-[50px] h-[25px] border border-gray-300 rounded-xl relative flex items-center cursor-pointer transition-color duration-300`} onClick={()=> setMultipleInvite((prev)=> prev =! prev)}>
+                                <span className={`${multipleInvite ? 'right-0' : 'left-0'} absolute w-[20px] h-[20px] bg-white rounded-full flex border border-gray-400 px-2 transition-position duration-200`}></span>
+                              </div>
+                                <p className='text-red-700 w-[300px] text-xs font-bold'>Note : If Multiple member is toggled you do not need to fill the first form just upload a csv file only with EMAIL, FISTNAME, LASTNAME AND ROLE. </p>
+                            </div>
+                            { multipleInvite && <div className='w-full max-w-[400px] m-auto rounded-xl border border-dashed h-[200px] p-4 mt-3'>
+                              <div className='flex flex-col items-center justify-center h-[23vh] relative'>
+                                 { selectedFile.length === 0 &&  <div className='flex flex-col items-center justify-center gap-2'>
+                                  <div className='flex items-center justify-center border border-gray-300 rounded-full w-[50px] h-[50px]'>
+                                    <CloudUploadIcon className='text-blue-500' size={20}></CloudUploadIcon>
+                                  </div>
+                                    <p className='text-sm text-gray-500 font-bold cursor-pointer' onClick={()=> fileInputRef.current?.click()} >Select File</p>
+                                    <input ref={fileInputRef} type="file" className='hidden' accept='.csv' onChange={pickFile} />
+                                  </div>}
+                                  {selectedFile.length > 0 && <div className=' group flex flex-col items-center justify-center '>
+                                    <div className='absolute inset-0 bg-red-300 rounded-xl items-center transition-color duration-300 justify-center cursor-pointer hidden group-hover:flex' onClick={ ()=> handleDeleteFile(selectedFile[0])}>
+                                      <Trash2 size={20}></Trash2>
+                                    </div>
+                                    <div><File className='text-blue-500' size={50}></File></div>
+                                    <div>{truncatedFile(selectedFile[0].name)}</div>
+                                  </div> }
+                              </div>
+                            </div>}
+                          </div>
+                          <div className='flex items-center justify-center max-w-[400px] m-auto w-full'>
+                            <button className='w-full cursor-pointer bg-blue-500 px-2 py-4 rounded-lg border border-transparent text-white' type='submit'>{`${loading ? 'Sending Invite' : 'Send Invite'}`}</button>
+                          </div>
+                        </div>
+                    </form>
+                  </Modal>
                 </div>
               </div>
 
