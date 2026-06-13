@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import axios from 'axios';
-import { Calendar, DollarSign, Bot, ArrowRight, Briefcase, CheckCircle, Sparkles, X, Mail, Bell, File, Trash2, CloudUploadIcon } from 'lucide-react';
+import { Calendar, DollarSign, Bot, ArrowRight, Briefcase, CheckCircle, Sparkles, X, Mail, Bell} from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { isSocketConnected, socket } from '../../Components/socket';
+import { socket } from '../../Components/socket';
 import AISidebarChat from '../../Sections/Client Side/Client Assistant/SideAsssistant';
 import useAxiosGetRequest from '../../hooks/services/useAxiosGetRequest';
 import useProfile from '../../hooks/useProfile';
@@ -10,7 +10,8 @@ import { ASSISTANT_ID, PROJECTMANAGER_ID } from '../../utils/chat/chatConstant';
 import usePost from '../../hooks/services/usePost';
 import Modal from '../../utils/modal/modal';
 import { toast } from 'react-toastify';
-import { truncatedFile } from '../../utils/fileTruncate';
+import FileDropZone from '../../utils/file/FileDropZone';
+import useZone from '../../utils/file/useZone';
 
 // divic18682@preparmy.com
 const INVITE_URL = 'employees/invite';
@@ -27,9 +28,8 @@ const DynamicDashboard = () => {
   const [assistantType, setAssistantType] = useState({ id: 1, agentName: 'Client Assistant', agentType: ASSISTANT_ID });
   const [inviteTeam, setInviteTeam] = useState(false);
   const [multipleInvite, setMultipleInvite] = useState(false);
-  const [selectedFile, setSelectedFile] = useState([]);
   const formRef = useRef(null);
-  const fileInputRef = useRef(null);
+  const {file, handleSetFile} = useZone();
   const [inviteTeamMember, setInviteTeamMember] = useState({
     email: '',
     firstname: '',
@@ -195,10 +195,10 @@ const DynamicDashboard = () => {
   const handleInvite = (e) => {
     e.preventDefault();
     if(multipleInvite){
-      if(selectedFile.length === 0){
+      if(file.length === 0){
         toast.error('A csv file must be uploaded.')
       }else{
-        postData(INVITE_URL, {'file': selectedFile[0]})
+        postData(INVITE_URL, {'file': file[0]})
       }
     }else{
       const email = inviteTeamMember['email']
@@ -216,22 +216,6 @@ const DynamicDashboard = () => {
 
   const handleCloseInvite = (open)=> {
     setInviteTeam(p => p != open);
-  }
-
-  const pickFile = (e)=>{
-    e.preventDefault();
-    const file = e.target.files[0];
-    if (!file){
-      return;
-    }
-    setSelectedFile((f)=>{
-      return [...f, file];
-    })
-  }
-
-  const handleDeleteFile = (file) => {
-    const indexOf = selectedFile.indexOf(file);
-    selectedFile.splice(indexOf, 1);
   }
 
   useEffect(()=>{
@@ -384,24 +368,7 @@ const DynamicDashboard = () => {
                               </div>
                                 <p className='text-red-700 w-[300px] text-xs font-bold'>Note : If Multiple member is toggled you do not need to fill the first form just upload a csv file only with EMAIL, FISTNAME, LASTNAME AND ROLE. </p>
                             </div>
-                            { multipleInvite && <div className='w-full max-w-[400px] m-auto rounded-xl border border-dashed h-[200px] p-4 mt-3'>
-                              <div className='flex flex-col items-center justify-center h-[23vh] relative'>
-                                 { selectedFile.length === 0 &&  <div className='flex flex-col items-center justify-center gap-2'>
-                                  <div className='flex items-center justify-center border border-gray-300 rounded-full w-[50px] h-[50px]'>
-                                    <CloudUploadIcon className='text-blue-500' size={20}></CloudUploadIcon>
-                                  </div>
-                                    <p className='text-sm text-gray-500 font-bold cursor-pointer' onClick={()=> fileInputRef.current?.click()} >Select File</p>
-                                    <input ref={fileInputRef} type="file" className='hidden' accept='.csv' onChange={pickFile} />
-                                  </div>}
-                                  {selectedFile.length > 0 && <div className=' group flex flex-col items-center justify-center '>
-                                    <div className='absolute inset-0 bg-red-300 rounded-xl items-center transition-color duration-300 justify-center cursor-pointer hidden group-hover:flex' onClick={ ()=> handleDeleteFile(selectedFile[0])}>
-                                      <Trash2 size={20}></Trash2>
-                                    </div>
-                                    <div><File className='text-blue-500' size={50}></File></div>
-                                    <div>{truncatedFile(selectedFile[0].name)}</div>
-                                  </div> }
-                              </div>
-                            </div>}
+                            { multipleInvite && <FileDropZone accept={'.csv'} onFileChange={handleSetFile}/> }
                           </div>
                           <div className='flex items-center justify-center max-w-[400px] m-auto w-full'>
                             <button className='w-full cursor-pointer bg-blue-500 px-2 py-4 rounded-lg border border-transparent text-white' type='submit'>{`${loading ? 'Sending Invite' : 'Send Invite'}`}</button>
