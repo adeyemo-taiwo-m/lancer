@@ -2,7 +2,11 @@
 
 const useGetAuth = () => {
     const getAuth = ()=>{
-      return JSON.parse(localStorage.getItem('AUTHDATA') ?? {});
+      const authToken = localStorage.getItem('AUTHDATA');
+      if(authToken){
+        return JSON.parse(authToken)
+      }
+      return {};
     }
   return getAuth;
 }
