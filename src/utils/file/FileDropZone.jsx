@@ -10,7 +10,7 @@ const FileDropZone = ({accept, onFileChange}) => {
 
   const [selectedFile, setSelectedFile] = useState([]);
   const [dragActive, setDragActive] = useState(false);
-  // const fileInputRef = useRef(null);
+  const fileInputRef = useRef(null);
 
   const pickFile = (e) => {
     e.preventDefault();
