@@ -6,7 +6,8 @@ const FileDropZone = ({accept, onFileChange}) => {
   //Note that  accept must be passed to pass a file type and the 
   // onFileChange is a function that call handleSetFile in useZone() 
   // hook to set the file that is passed from this class
-  
+  //for useage check projectReport.jsx
+
   const [selectedFile, setSelectedFile] = useState([]);
   const [dragActive, setDragActive] = useState(false);
   const fileInputRef = useRef(null);
