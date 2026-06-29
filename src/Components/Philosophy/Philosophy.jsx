@@ -35,12 +35,12 @@ const Philosophy = () => {
   ];
 
   return (
-    <div className={`w-full bg-[#E5E3DD80] third-font py-6 sm:py-2 md:py-10 lg:py-8 flex flex-col justify-center items-center px-4 sm:px-6 md:px-8`}>      
-      <div className="flex flex-col gap-4">
+    <div className={`bg-[#E5E3DD80] third-font py-6 sm:py-2 md:py-10 lg:py-8 flex flex-col justify-center items-center px-4 sm:px-6 md:px-8 overflow-hidden w-full `}>      
+      <div className="flex flex-col gap-4 w-full">
         <p className='text-center text-sm mb-[10px]'>Built for digital enterprises leads and team</p>
-        <div className='flex gap-[20px] justify-center items-center'>
+        <div className='flex gap-[20px] overflow-x-scroll w-full md:justify-center items-center md:overflow-hidden'>
           {logos.map((l, index)=> {
-            return <div key={index} className='flex flex-col gap-2 items-center text-sm'>
+            return <div key={index} className='flex flex-col gap-2 items-center text-sm flex-shrink-0'>
               <img className='w-[50px] h-[50px]' src={l.src} alt={l.alt} />
               <span className='text-xs'>{l.context}</span>
             </div>
@@ -49,6 +49,7 @@ const Philosophy = () => {
       </div>
       
     </div>
+
   );
 };
  
