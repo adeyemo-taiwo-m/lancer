@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import { useRef } from 'react';
 import { Helmet } from 'react-helmet-async';
 import Navbar from '../Navbar/Navbar';
 import Hero from '../Hero/Hero';
@@ -8,9 +8,9 @@ import Benefits from '../Benefits/Benefits';
 import Information from '../Information/information';
 import Footer from '../Footer/Footer';
 import FAQs from '../FAQs/FAQs';
-import Onboarding from '../Onboarding/onboarding';
 import Team from '../Team/team';
 import Marketing from '../Marketing/Marketing';
+import Research from '../Research/Research';
 
 
 const LandHome = () => {
@@ -47,7 +47,7 @@ const LandHome = () => {
         </div>
         <Unique />
         <Benefits />
-        {/* <Onboarding /> */}
+        <Research />
         <Team />
         <Marketing/>
         <FAQs />
