@@ -1,149 +1,55 @@
-import React from 'react';
-import { ArrowRight, Brain, Rocket, Layers, MousePointer2 } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { ArrowRight} from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import code from '../../assets/Images/PNG/code-sample.png';
+import bg from '../../assets/Images/background.jpg';
+
+const projectContextList = ['Projects','Campaign', 'Product'];
 
 const Hero = ({ onExplore }) => {
 
+  const [index, setIndex] = useState(0);
+  const [mouseMove, setMouseMove] = useState(false);
+
   const navigate = useNavigate()
+  let timer;
+
+  useEffect(()=>{
+    //function run every 6 seconds
+    timer = setInterval(() => {
+      setIndex(prev => (prev + 1) % projectContextList.length);
+    }, 6000);
+    return ()=>{
+      clearTimeout(timer);
+    }
+  }, [projectContextList.length])
 
   return (
     <div
-      className='hero-container third-font w-full min-h-[70vh] sm:min-h-[75vh] lg:min-h-[80vh] flex flex-col lg:flex-row justify-center items-center z-1 pt-16 sm:pt-20 md:pt-24 lg:pt-32 px-4 sm:px-6 md:px-8 lg:px-20 pb-8 sm:pb-12 md:pb-16 lg:pb-16 bg-white relative overflow-hidden'
+    // style={{backgroundImage: `url(${bg})`}}
+      className={`hero-container third-font w-full min-h-[70vh] sm:min-h-[75vh] lg:min-h-[80vh] flex flex-col lg:flex-row justify-center items-center z-1 pt-16 sm:pt-20 md:pt-24 lg:pt-32 px-4 sm:px-6 md:px-8 lg:px-20 pb-8 sm:pb-12 md:pb-16 lg:pb-16 bg-white relative overflow-hidden bg-no-repeat bg-cover bg-size-[auto_100px]`}
     >
-
-      {/* Decorative Floating Name Tags */}
-      {/* Peter - Top Left */}
-      <div
-        className='hidden lg:block absolute animate-float'
-        style={{
-          top: '35%',
-          left: 'clamp(16em, 8vw, 10rem)'
-        }}
-      >
-        <div className='relative'>
-          <div className='bg-[#A4B4CB] text-white px-5 py-2.5 rounded-br-xl rounded-bl-xl rounded-tr-xl rounded-tl-0 shadow-lg font-medium text-base'>
-            Peter
-          </div>
-          <svg className='absolute -top-4 -right-6 w-6 h-6 transform rotate-90' viewBox="0 0 24 24" fill="#A4B4CB">
-            <path d="M3 3l7.07 16.97 2.51-7.39 7.39-2.51L3 3z" />
-          </svg>
-        </div>
+      <div className="flex flex-col items-center justify-center gap-4">
+        <h1
+         className='text-center text-6xl font-semibold animation-text duration-600 '
+         >Plan, Staff, And Deliver <br /> Every 
+         <span className='animate-pulse bg-gradient-to-r from-blue-600 to-blue-600 bg-clip-text text-transparent'> {projectContextList[index]}</span> <br /> In One Workspace.</h1>
+         <p className='text-sm text-center'>One workspace for every step. Research, plan, coordinate, and staff your 
+           <br /> campaigns from brief to delivery — without the usual fiction.</p>
+           <button 
+            onMouseOver={()=> setMouseMove(true)}
+            onMouseLeave={()=> setMouseMove(false)}
+            className='flex items-center gap-2 cursor-pointer
+            text-white bg-blue-500 p-4 
+            rounded-lg border border-transparent'
+            >Join the waitlist <ArrowRight 
+            className={`${ mouseMove ? 'translate-x-[5px]' : 'translate-x-0'} animation-translate duration-200`} size={15}/> </button>
+            <div>
+              <img className='object-cover w-full cursor-not-allowed animation-scale duration-200 scale-[90%] hover:scale-[95%]' src={code} alt="Ai-code" />
+            </div>
       </div>
-
-      {/* Kelvin - Top Right */}
-      <div
-        className='hidden lg:block absolute animate-float-delayed'
-        style={{
-          top: '35%',
-          right: 'clamp(16rem, 8vw, 10rem)'
-        }}
-      >
-        <div className='relative'>
-          <div className='bg-[#1E293B] text-white px-5 py-2.5 rounded-tr-xl rounded-br-xl rounded-bl-xl shadow-lg font-medium text-base'>
-            Kevino
-          </div>
-
-        </div>
-      </div>
-
-      {/* Shirley - Bottom Right */}
-      <div
-        className='hidden lg:block absolute animate-float'
-        style={{
-          bottom: '25%',
-          right: 'clamp(16rem, 8vw, 10rem)'
-        }}
-      >
-        <div className='relative'>
-          <div className='bg-[#2563EB] text-white px-5 py-2.5 rounded-tr-xl rounded-br-xl rounded-bl-xl shadow-lg font-medium text-base'>
-            Shirley
-          </div>
-          <svg className='absolute -top-4 -left-6 w-6 h-6 text-[#64748B] transform rotate-0' viewBox="0 0 24 24" fill="#2563EB">
-            <path d="M3 3l7.07 16.97 2.51-7.39 7.39-2.51L3 3z" />
-          </svg>
-        </div>
-      </div>
-
-      {/* Content Section */}
-      <div className='w-full lg:w-1/2 z-50 relative flex justify-center lg:justify-center'>
-        <div className='flex flex-col justify-center items-center lg:items-center text-center lg:text-center px-4 sm:px-6 md:px-8 lg:px-10 max-w-2xl'>
-          <h1
-            className='text-2xl sm:text-3xl md:text-4xl lg:text-4xl xl:text-5xl 2xl:text-6xl font-semibold mb-4 sm:mb-5 md:mb-6 leading-tight'
-          >
-            <span className='text-[#131635]'>Build Your Team</span> <br />
-            <span className='text-[#2563EB]'>Get Things Done</span>
-          </h1>
-
-          <p
-            className='text-[#000000] text-center font-light text-sm sm:text-base md:text-lg lg:text-lg xl:text-xl leading-relaxed mb-6 sm:mb-7 md:mb-8 max-w-lg lg:max-w-none'
-          >
-            Lancer helps with the operational heavy lifting through project initiation, Hiring, and overall workflow management.
-          </p>
-
-          <div
-            className='w-full flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center lg:justify-center items-stretch sm:items-center'
-          >
-            <a
-              href='https://forms.gle/BPQ4XXApoRNbRBXR7'
-              target="_blank" // Opens in new tab
-              rel="noopener noreferrer"
-              className='py-3 px-6 sm:py-3 sm:px-6 md:py-3.5 md:px-7 lg:py-4 lg:px-8 bg-linear-to-r from-[#2563EB] to-[#2563EB] text-white font-semibold rounded-lg shadow-xl hover:bg-[#1447e6] transition-all duration-300 ease-in-out transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-[#2563eb] focus:ring-opacity-50 text-sm sm:text-base md:text-base lg:text-base flex items-center justify-center gap-2 w-full sm:w-auto'
-            >
-              Join Waitlist
-            </a>
-          </div>
-        </div>
-      </div>
-
-      <style jsx="true">{`
-        @keyframes float {
-          0%, 100% {
-            transform: translateY(0px);
-          }
-          50% {
-            transform: translateY(-20px);
-          }
-        }
-
-        @keyframes float-delayed {
-          0%, 100% {
-            transform: translateY(0px);
-          }
-          50% {
-            transform: translateY(-15px);
-          }
-        }
-
-        .animate-float {
-          animation: float 3s ease-in-out infinite;
-        }
-
-        .animate-float-delayed {
-          animation: float-delayed 3.5s ease-in-out infinite;
-          animation-delay: 0.5s;
-        }
-
-        .hero-container {
-          background-image: 
-            linear-gradient(to right, rgba(232, 232, 232, 0.3) 1px, transparent 1px),
-            linear-gradient(to bottom, rgba(0, 0, 0, 0.03) 1px, transparent 1px);
-          background-size: 120px 120px;
-        }
-
-        @media (max-width: 640px) {
-          .hero-container {
-            background-size: 80px 80px;
-          }
-        }
-
-        @media (min-width: 641px) and (max-width: 1023px) {
-          .hero-container {
-            background-size: 100px 100px;
-          }
-        }
-      `}</style>
     </div>
-  );
+  );  
 };
 
 export default Hero;

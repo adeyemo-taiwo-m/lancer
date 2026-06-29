@@ -89,93 +89,16 @@ const Navbar = () => {
             </button>
           </div>
 
-          {/* Navigation Options (Center) - Hidden on mobile, shown on large screens */}
-          <div className='hidden lg:flex flex-grow justify-center'>
-            <ul className={`flex flex-row gap-10 items-center font-semibold text-[16px] transition-colors duration-300 ${
-              isScrolled ? 'text-gray-800' : 'text-[#000000]'
-            }`}>
-              <li 
-              
-              className='hover:text-[#1447e6] cursor-pointer transition-colors duration-200
-              '> <a 
-                href='https://forms.gle/BPQ4XXApoRNbRBXR7'
-                target="_blank" // Opens in new tab
-                rel="noopener noreferrer"
-              >Join Waitlist</a></li>
-              <li className='hover:text-[#1447e6] cursor-pointer transition-colors duration-200'>Contact Us</li>
-              <li className='hover:text-[#1447e6] cursor-pointer transition-colors duration-200'>FAQs</li>
-            </ul>
-          </div>
-
           {/* Call to Action (Right) - Hidden on mobile, shown on large screens */}
-          <div className='flex flex-row gap-2'>
-            <div className='hidden lg:flex justify-end items-center'>
-              <Link to='/signup'>
-                <button className={`py-2 px-6 rounded-md transition-all duration-300 ease-in-out transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-[#2563eb] focus:ring-opacity-50 ${
-                  isScrolled 
-                    ? 'text-[#2255D7]' 
-                    : 'text-[#2255D7] border border-white/30'
-                }`}>
-                  Sign Up
-                </button>
-              </Link>
-            </div>
-            <div className='hidden lg:flex justify-end items-center'>
+          <div className='flex flex-row gap-2 w-full'>
+            <div className='hidden lg:flex justify-end items-center w-full'>
               <Link to='/login'>
-                <button className='py-2 px-6 bg-[#2255D7] rounded-md text-[16px] font-medium text-white hover:bg-[#1447e6] transition-colors duration-300'>
-                  Sign in
+                <button className='py-2 px-6 bg-[#2255D7] rounded-md text-[16px] font-medium text-white hover:bg-[#1447e6] transition-colors duration-300 cursor-pointer'>
+                  Join the waitlist
                 </button>
               </Link>
             </div>
           </div>
-
-          {/* Mobile Menu - Dropdown */}
-          {isMenuOpen && (
-            <div className='lg:hidden absolute top-full left-0 w-full bg-white shadow-lg border-t border-gray-200 z-50'>
-              <div className='flex flex-col p-4'>
-                <ul className='flex flex-col gap-4 text-gray-800 font-semibold text-lg'>
-                  <li>
-                    <button 
-                      onClick={closeMenu}
-                      className='hover:text-[#1447e6] cursor-pointer py-2 w-full text-left transition-colors duration-200'
-                    >
-                      Join Waitlist
-                    </button>
-                  </li>
-                  <li>
-                    <button 
-                      onClick={closeMenu}
-                      className='hover:text-[#1447e6] cursor-pointer py-2 w-full text-left transition-colors duration-200'
-                    >
-                      Contact Us
-                    </button>
-                  </li>
-                  <li>
-                    <button 
-                      onClick={closeMenu}
-                      className='hover:text-[#1447e6] cursor-pointer py-2 w-full text-left transition-colors duration-200'
-                    >
-                      FAQs
-                    </button>
-                  </li>
-                </ul>
-
-                {/* Mobile CTA */}
-                <div className='mt-6 pt-4 border-t border-gray-200'>
-                  <Link to='/signup' onClick={closeMenu} className='block w-full mb-3'>
-                    <button className='py-3 px-6 rounded-md text-[#2255D7] border border-[#2255D7] w-full transition-colors duration-200 text-base font-semibold'>
-                      Sign Up
-                    </button>
-                  </Link>
-                  <Link to='/login' onClick={closeMenu} className='block w-full'>
-                    <button className='py-3 px-6 bg-[#2255D7] rounded-md text-white hover:bg-[#1447e6] w-full transition-colors duration-200 text-base font-semibold'>
-                      Sign in
-                    </button>
-                  </Link>
-                </div>
-              </div>
-            </div>
-          )}
         </nav>
       </div>
     </>
