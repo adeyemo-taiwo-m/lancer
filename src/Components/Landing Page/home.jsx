@@ -48,7 +48,7 @@ const LandHome = () => {
         <Unique />
         <Benefits />
         <Research />
-        <Team />
+        {/* <Team /> */}
         <Marketing/>
         <FAQs />
         <Information />
