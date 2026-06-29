@@ -31,10 +31,10 @@ const Hero = ({ onExplore }) => {
     >
       <div className="flex flex-col items-center justify-center gap-4">
         <h1
-         className='text-center text-6xl font-semibold animation-text duration-600 '
+         className='text-center text-4xl md:text-6xl font-semibold animation-text duration-600 '
          >Plan, Staff, And Deliver <br /> Every 
          <span className='animate-pulse bg-gradient-to-r from-blue-600 to-blue-600 bg-clip-text text-transparent'> {projectContextList[index]}</span> <br /> In One Workspace.</h1>
-         <p className='text-sm text-center'>One workspace for every step. Research, plan, coordinate, and staff your 
+         <p className='text-xl md:text-sm text-center'>One workspace for every step. Research, plan, coordinate, and staff your 
            <br /> campaigns from brief to delivery — without the usual fiction.</p>
            <button 
             onMouseOver={()=> setMouseMove(true)}

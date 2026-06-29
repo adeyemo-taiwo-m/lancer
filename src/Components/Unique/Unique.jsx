@@ -1,5 +1,4 @@
-import React from 'react';
-import { motion } from 'framer-motion';
+
 import Document from '../../assets/Images/PNG/document.png';
 import Check from '../../assets/Images/PNG/check.png';
 import People from '../../assets/Images/PNG/people.png';
@@ -13,9 +12,8 @@ const marketingPlan = [
 ]
 const Unique = () => {
   return (
-    <main className="bg-transparent
-     h-auto lg:h-auto items-center justify-center flex flex-col pt-6 sm:pt-9 px-4 max-w-[1050px] m-auto pb-[20px]">
-      <div className="flex gap-4 items-center justify-between w-full">
+    <main className="bg-transparent items-center justify-center flex flex-col pt-6 px-4 max-w-[1580px] m-auto pb-[20px]">
+      <div className="flex gap-4 items-center justify-between w-full flex-wrap md:flex-nowrap">
         <div className='flex flex-col gap-2 items-start justify-start w-full'>
           <h4 className='font-bold text-4xl'>
             Marketing campaigns <br /> are built by teams, <br /> not individuals

@@ -48,11 +48,11 @@ const LancerBanner = () => {
    
 
     return (
-        <div className="relative flex flex-col bg-white min-h-screen items-center w-full py-8 sm:py-10 md:py-12 lg:py-12 px-4 sm:px-6 md:px-8 third-font overflow-hidden">
+        <div className="relative flex flex-col bg-white items-center w-full py-8 sm:py-10 md:py-12 lg:py-12 px-4 sm:px-6 md:px-8 third-font overflow-hidden">
             <h4 className="font-bold text-2xl">
                 See what changes with us.
             </h4>
-            <div className="border border-transparent rounded-xl overflow-hidden flex mt-[20px] ">
+            <div className="border border-transparent rounded-xl overflow-hidden flex mt-[20px] flex-wrap justify-center">
                 <div className="bg-[#FEF2F24D] text-red-400 border-r border-r-gray-200 p-4">
                     <div className="flex gap-4 justify-start items-center font-bold">
                         <span className="w-[30px] h-[30px] flex items-center justify-center rounded-full bg-[#FEE2E2]">
