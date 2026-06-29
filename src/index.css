@@ -24,7 +24,6 @@
  --dashboard-text: #1F2937;
  --sub-text: #374151;
  
- 
 
  /* -Card colors and Icons- */
 
@@ -96,6 +95,7 @@ body {
     .bg-progress {
       background-color: var(--color-one);
     }
+
 
   /*text-colors*/
 
