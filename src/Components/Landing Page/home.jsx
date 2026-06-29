@@ -49,7 +49,7 @@ const LandHome = () => {
         <Benefits />
         <Onboarding />
         <Team />
-        <Marketing/>
+        {/* <Marketing/> */}
         <FAQs />
         <Information />
         <Footer />
