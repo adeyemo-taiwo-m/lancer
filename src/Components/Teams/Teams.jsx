@@ -12,7 +12,7 @@ const templates = [
     {src: recruit, title: 'Recurrent process management', context: 'Built for campaigns that run on cycles. Set up your process once, and Lancer helps you execute it better every time.'},
     {src: research, title: 'Intelligent research synthesis', context: 'Your Client Assistant pulls market data, analyses competitors, and generates structured reports, so insight becomes action, not a backlog.'},
 ]
-const Team = () => {
+const Teams = () => {
   return (
     <div className="bg-white w-full flex-col flex p-6">
         <div className='w-full max-w-[1580px] m-auto '>
@@ -37,4 +37,4 @@ const Team = () => {
   )
 }
 
-export default Team
+export default Teams

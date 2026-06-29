@@ -8,9 +8,9 @@ import Benefits from '../Benefits/Benefits';
 import Information from '../Information/information';
 import Footer from '../Footer/Footer';
 import FAQs from '../FAQs/FAQs';
-import Team from '../Team/team';
 import Marketing from '../Marketing/Marketing';
 import Research from '../Research/Research';
+import Teams from '../Teams/Teams';
 
 
 const LandHome = () => {
@@ -48,8 +48,8 @@ const LandHome = () => {
         <Unique />
         <Benefits />
         <Research />
-        <Team />
         <Marketing/>
+        <Teams />
         <FAQs />
         <Information />
         <Footer />
