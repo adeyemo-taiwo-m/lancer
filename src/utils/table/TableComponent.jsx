@@ -15,7 +15,7 @@ const TableComponent = ({ tableHeadList, tableBodyList, taskId, taskInfo }) => {
                 <thead className="bg-gray-50 border-b border-gray-200">
                     <tr>
                         {tableHeadList?.map((tableHead, index) => {
-                            return <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 tracking-wider" key={index}>{tableHead?.columnLabel}</th>
+                            return <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 tracking-wider text-nowrap" key={index}>{tableHead?.columnLabel}</th>
                         })}
                     </tr>
                 </thead>
