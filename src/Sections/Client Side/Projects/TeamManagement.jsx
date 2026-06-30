@@ -1,21 +1,138 @@
-import React, { useState, useEffect } from 'react';
-import { MessageSquare, Trash2, UserPlus, Mail } from 'lucide-react';
+import  { useState, useEffect } from 'react';
+import { MessageSquare, Trash2, UserPlus } from 'lucide-react';
+import Modal from '../../../utils/modal/modal';
+import useAxiosPrivate from '../../../Components/axios/useAxiosPrivate';
+import TableComponent from '../../../utils/table/TableComponent';
+import Pagination from '../../../utils/components/pagination';
+import usePost from '../../../hooks/services/usePost';
+import { toast } from 'react-toastify';
+import { data } from 'react-router-dom';
 
+const EMPLOYEE_URL = 'employees/view';
+const ADD_EMPLOYEE_URL = 'projects';
 const TeamManagementDashboard = ({ project = null }) => {
   const [teamMembers, setTeamMembers] = useState([]);
   const [potentialHires, setPotentialHires] = useState([]);
   const [projectData, setProjectData] = useState(null);
   const [error, setError] = useState(null);
+  const [employeeModal, setEmployeeModal] = useState(false);
+  const [employeeRecords, setEmployeeRecords] = useState([]);
+  const [loadingEmployees, setLoadingEmployees] = useState(false);
+  const [isLoading, setisLoading] = useState(false);
+  const [jobProp, setJobProp] = useState(0);
+  const [assignedJobs, setAssignedJobs] = useState([{title: '--select project--', id: 0, value: ''}]);
+  const [metaData, setMetaData] = useState({
+    total: 0,
+    page: 1,
+    per_page: 1,
+  })
+  const request = useAxiosPrivate();
+  const {postData, loading, error: postError, success, data} = usePost();
 
   useEffect(() => {
     if (project) {
       setProjectData(project);
       setError(null);
       processProjectData(project);
+
     } else {
       setError('No project data provided');
     }
   }, [project]);
+
+  useEffect(()=>{
+    getEmployees();
+  }, [employeeModal])
+
+  useEffect(()=>{
+    if(success){
+      toast.success(data.message);
+      setEmployeeModal(false);
+      setAssignedJobs([{title: '--select project--', id: 0, value: ''}])
+    }
+  }, [success])
+
+  const getAvailableJobs = ()=>{
+      const mappedJobs = project.jobs?.map((j)=>{
+        return {title: j.job_title, id: j.id, value: j.id};
+      })
+    
+      setAssignedJobs((prevData)=>{
+        return [...prevData, ...mappedJobs]
+      });
+      
+  }
+  const getActiveUser =(isActive) =>{
+    if(isActive === false) return 'InActive';
+    return 'Active';
+  }
+
+  const handleAddMember = (member) =>{
+    if(Number(jobProp) === 0){
+      toast.error('User needs to be added to project');
+      return;
+    }
+    const payload = {employee_id: member.user_id, project_id: project.id, job_id: Number(jobProp)};
+    postData(`${ADD_EMPLOYEE_URL}/${project.id}/employees`, payload);
+  }
+
+  const handleChange = (e)=>{
+    e.preventDefault();
+    const value = e?.target?.value;
+    setJobProp(value)
+  }
+
+  const columns = [
+    {columnLabel: 'Name', render: (row)=><span className='text-sm'> {`${row.firstname} ${row.lastname} `} </span> , id: 1},
+    {columnLabel: 'Role', render: (row)=> <span className='text-sm'> {row.employee_role} </span> , id: 2},
+    {columnLabel: 'Email', render: (row)=> <span className='text-sm'> {row.email} </span> , id: 3},
+    {columnLabel: 'Active User', render: (row)=> <span className={`${getActiveUser(row.is_active) === 'InActive' ? 'text-red-500' : 'text-green-500'} text-sm`}> 
+      {getActiveUser(row.is_active)} 
+    </span> , id: 4},
+    {columnLabel: 'Add to', render: (row)=> {
+      return <select onChange={handleChange} className='border border-gray-300 p-2 rounded-lg'>
+        {[...new Set(assignedJobs)].map((a, index)=>{
+          return <option key={index} 
+          name={a.title} id={a.id} 
+          value={a.value}>{a.title}</option>
+        })}
+      </select>
+    }, id: 5},
+    {columnLabel: '', render: (row)=> <span className='text-sm hover:font-semibold cursor-pointer' onClick={()=>handleAddMember(row)} > Add </span> , id: 6},
+
+  ]
+
+
+  const handlePagination= (page) =>{
+    // setMetaData((prevData)=>{
+    //   return {...prevData, page}
+    // })
+  }
+
+  const handlePageSize = (per_page)=>{
+    // setMetaData((prevData)=>{
+    //   return {...prevData, per_page}
+    // })
+  }
+
+
+  const getEmployees = async()=>{
+    setLoadingEmployees(true);
+    const response = await request.get(EMPLOYEE_URL);
+    try {
+      if(response.status === 200 || response.status === 201){
+        const {total, per_page, page, employees} = response.data
+        setEmployeeRecords(employees);
+        setMetaData((prev)=>{
+          return{...prev, per_page, page, total}
+        });
+      }
+    } catch (error) {
+      
+    } finally{
+      setLoadingEmployees(false);
+    }
+  }
 
   const processProjectData = (data) => {
     if (!data || !data.jobs) return;
@@ -54,6 +171,11 @@ const TeamManagementDashboard = ({ project = null }) => {
     return `${first}${last}`;
   };
 
+  const handleEmployeeCloseModal = (open)=>{
+    setEmployeeModal((p)=> p !== open);
+    setAssignedJobs([{title: '--select job--', id: 0, value: ''}]);
+  }
+
   const getSkillTags = (skill) => {
     const skillMap = {
       'graphics designer': ['Content Strategy', 'SEO', 'Social Media'],
@@ -66,22 +188,22 @@ const TeamManagementDashboard = ({ project = null }) => {
   };
 
   const handleAddToTeam = (hire) => {
-    console.log('Adding to team:', hire);
+ 
     // Add your logic here
   };
 
   const handleInvite = (hire) => {
-    console.log('Inviting:', hire);
+   
     // Add your logic here
   };
 
   const handleMessage = (member) => {
-    console.log('Message:', member);
+   
     // Add your logic here
   };
 
   const handleDelete = (member) => {
-    console.log('Delete:', member);
+   
     // Add your logic here
   };
 
@@ -104,9 +226,12 @@ const TeamManagementDashboard = ({ project = null }) => {
           <div>
           
           </div>
-          <button className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 text-white text-sm font-semibold rounded-lg hover:bg-blue-700 transition-colors">
+          <button className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 text-white text-sm font-semibold rounded-lg hover:bg-blue-700 transition-colors" onClick={()=>{
+            setEmployeeModal(true);
+            getAvailableJobs();
+            } } >
             <UserPlus size={18} />
-            Add Team Member
+            Add Employee
           </button>
         </div>
 
@@ -146,7 +271,7 @@ const TeamManagementDashboard = ({ project = null }) => {
                         </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
-                        <p className="text-sm text-gray-700">{member.skill}</p>
+                        <p className="text-sm text-gray-700">{member.skill ?? '-- '}</p>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <p className="text-sm text-gray-600">{member.email}</p>
@@ -260,6 +385,19 @@ const TeamManagementDashboard = ({ project = null }) => {
         </div>
       </div>
       </div>
+      <Modal open={employeeModal} onClose={handleEmployeeCloseModal} modalTitle={'Add Employee'} 
+        modalSubTitle={<span className='text-sm opacity-60'>Employee are added to workspace and can be assigned <br /> project immediately</span>} >
+            <div className='relative w-full h-[stretch] '>
+            { loading && <div className='absolute inset-0 flex justify-center items-center z-1 animate-pulse bg-transparent backdrop-blur-md'>Loading...</div>}
+            <div>
+
+              {loadingEmployees && <div className="text-center text-sm">Fetching View Employees Records...</div>}
+              {employeeRecords && <TableComponent tableBodyList={employeeRecords} tableHeadList={columns} />}
+              {employeeRecords && <Pagination totalPages={metaData.total} perPage={metaData.per_page} currentPage={metaData.page} 
+                onNext={handlePagination} onPrevious={handlePagination} onPageSizeChange={handlePageSize}/>}
+            </div>
+          </div>
+      </Modal>
     </div>
   );
 };
