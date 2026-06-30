@@ -24,9 +24,9 @@ const TableComponent = ({ tableHeadList, tableBodyList, taskId, taskInfo }) => {
                         <td colSpan="6" className="px-6 py-12 text-center text-gray-500">No tasks found</td>
                     </tr>}
 
-                    {tableBodyList?.map((cells) => {
+                    {tableBodyList?.map((cells, index) => {
                         const taskMetaData = taskInfo?.find(t => t?.id === cells.id);
-                        return <React.Fragment key={cells.id}>
+                        return <React.Fragment key={index}>
                             <tr className="hover:bg-gray-50 transition-colors">
                                 {tableHeadList.map((cell) => (
                                     <td key={cell.id} className="px-4 py-3 ">
