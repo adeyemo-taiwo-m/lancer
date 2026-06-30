@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import axios from 'axios';
-import { Calendar, DollarSign, Bot, ArrowRight, Briefcase, CheckCircle, Sparkles, X, Mail, Bell} from 'lucide-react';
+import { Calendar, DollarSign, Bot, ArrowRight, Briefcase, CheckCircle, Sparkles, X, Mail, Bell, Smartphone} from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { socket } from '../../Components/socket';
 import AISidebarChat from '../../Sections/Client Side/Client Assistant/SideAsssistant';
@@ -12,9 +12,13 @@ import Modal from '../../utils/modal/modal';
 import { toast } from 'react-toastify';
 import FileDropZone from '../../utils/file/FileDropZone';
 import useZone from '../../utils/file/useZone';
+import useAxiosPrivate from '../../Components/axios/useAxiosPrivate';
+import TableComponent from '../../utils/table/TableComponent';
+import Pagination from '../../utils/components/pagination';
 
 // divic18682@preparmy.com
 const INVITE_URL = 'employees/invite';
+const EMPLOYEE_URL = 'employees/view';
 const DynamicDashboard = () => {
   const [notifications, setNotifications] = useState([]);
   const [highRiskProjects, setHighRiskProjects] = useState([]);
@@ -27,7 +31,10 @@ const DynamicDashboard = () => {
   const [isAssistantOpen, setisAiAssistantOpen] = useState(false);
   const [assistantType, setAssistantType] = useState({ id: 1, agentName: 'Client Assistant', agentType: ASSISTANT_ID });
   const [inviteTeam, setInviteTeam] = useState(false);
+  const [viewEmployee, setViewEmployee] = useState(false);
   const [multipleInvite, setMultipleInvite] = useState(false);
+  const [loadingEmployees, setLoadingEmployees] = useState(false);
+  const [employeeRecords, setEmployeeRecords] = useState([]);
   const formRef = useRef(null);
   const {file, handleSetFile} = useZone();
   const [inviteTeamMember, setInviteTeamMember] = useState({
@@ -37,6 +44,12 @@ const DynamicDashboard = () => {
     role: ''
   })
 
+  const [metaData, setMetaData] = useState({
+    total: 0,
+    page: 1,
+    per_page: 1,
+  })
+
   const navigate = useNavigate();
   const {postData, loading, success} = usePost();
 
@@ -44,6 +57,7 @@ const DynamicDashboard = () => {
   const [showFAB, setShowFAB] = useState(true);
   const [fabTimeout, setFabTimeout] = useState(null);
   const { profileData } = useProfile();
+  const request = useAxiosPrivate();
   const { responseData: projectsData, isLoading } = useAxiosGetRequest('projects');
 
   // --- NOTIFICATION HELPERS ---
@@ -218,12 +232,66 @@ const DynamicDashboard = () => {
     setInviteTeam(p => p != open);
   }
 
+  const closeViewEmployeeModal = (open)=>{
+    setViewEmployee(e => e !== open);
+  }
+  // this function must accept parameter for pagination
+  const getEmployees = async()=>{
+    setLoadingEmployees(true);
+    const response = await request.get(EMPLOYEE_URL);
+    try {
+      if(response.status === 200 || response.status === 201){
+        const {total, per_page, page, employees} = response.data
+        setEmployeeRecords(employees);
+        const meta = {page, per_page, total};
+        setMetaData((prev)=>{
+          return{...prev, meta}
+        });
+      }
+    } catch (error) {
+      
+    } finally{
+      setLoadingEmployees(false);
+    }
+  }
+
+  const getActiveUser =(isActive) =>{
+    if(isActive === false) return 'InActive';
+    return 'Active';
+  }
+
+  const columns = [
+    {columnLabel: 'Name', render: (row)=><span className='text-sm'> {`${row.firstname} ${row.lastname} `} </span> , id: 1},
+    {columnLabel: 'Role', render: (row)=> <span className='text-sm'> {row.employee_role} </span> , id: 2},
+    {columnLabel: 'Email', render: (row)=> <span className='text-sm'> {row.email} </span> , id: 3},
+    {columnLabel: 'Active User', render: (row)=> <span className={`${getActiveUser(row.is_active) === 'InActive' ? 'text-red-500' : 'text-green-500'} text-sm`}> 
+      {getActiveUser(row.is_active)} 
+    </span> , id: 4},
+
+  ]
+
+  const handlePagination= (page) =>{
+    // setMetaData((prevData)=>{
+    //   return {...prevData, page}
+    // })
+  }
+
+  const handlePageSize = (per_page)=>{
+    // setMetaData((prevData)=>{
+    //   return {...prevData, per_page}
+    // })
+  }
+
   useEffect(()=>{
     if(success){
       setInviteTeam(false);
       formRef.current.reset();
     }
   }, [success])
+
+  useEffect(()=>{
+    getEmployees();
+  }, [viewEmployee])
 
   useEffect(() => {
     projects(projectsData?.projects);
@@ -316,13 +384,13 @@ const DynamicDashboard = () => {
                   <p style={{ color: 'inherit' }} className="text-sm">Here's what's happening with your project today.</p>
                 </div>
                 <div className="flex gap-3 flex-shrink-0">
-                  <button className="px-6 py-3 bg-[#2255D7] text-white rounded-lg font-medium hover:bg-blue-600 transition-colors whitespace-nowrap cursor-pointer">
-                    New Project
+                  <button className="px-6 py-3 bg-[#2255D7] text-white rounded-lg font-medium hover:bg-blue-600 transition-colors whitespace-nowrap cursor-pointer" onClick={()=> setViewEmployee(true)}>
+                    View Employee
                   </button>
                   <button className="px-6 py-3 bg-gray-900 text-white rounded-lg font-medium hover:bg-gray-800 transition-colors whitespace-nowrap cursor-pointer" onClick={()=> setInviteTeam(true)}>
-                    Invite Team
+                    Onboard Employee 
                   </button>
-                  <Modal open={inviteTeam} onClose={handleCloseInvite} modalTitle={'Invite Team Member'}  >
+                  <Modal open={inviteTeam} onClose={handleCloseInvite} modalTitle={'Onboard Employee'}  >
                     <form className='w-full' ref={formRef} onSubmit={handleInvite} >
                         <div className='flex flex-col gap-2 mt-5'>
                           <div className="flex gap-2 items-center justify-center flex-wrap">
@@ -363,7 +431,7 @@ const DynamicDashboard = () => {
                           </div>
                           <div>
                             <div className='flex items-center gap-2 px-2'>
-                              Invite Multiple Member: <div className={` ${multipleInvite ? 'bg-blue-400' : 'bg-transparent'} w-[50px] h-[25px] border border-gray-300 rounded-xl relative flex items-center cursor-pointer transition-color duration-300`} onClick={()=> setMultipleInvite((prev)=> prev =! prev)}>
+                              Onboard Multiple Employee: <div className={` ${multipleInvite ? 'bg-blue-400' : 'bg-transparent'} w-[50px] h-[25px] border border-gray-300 rounded-xl relative flex items-center cursor-pointer transition-color duration-300`} onClick={()=> setMultipleInvite((prev)=> prev =! prev)}>
                                 <span className={`${multipleInvite ? 'right-0' : 'left-0'} absolute w-[20px] h-[20px] bg-white rounded-full flex border border-gray-400 px-2 transition-position duration-200`}></span>
                               </div>
                                 <p className='text-red-700 w-[300px] text-xs font-bold'>Note : If Multiple member is toggled you do not need to fill the first form just upload a csv file only with EMAIL, FISTNAME, LASTNAME AND ROLE. </p>
@@ -375,6 +443,12 @@ const DynamicDashboard = () => {
                           </div>
                         </div>
                     </form>
+                  </Modal>
+                  <Modal open={viewEmployee} onClose={closeViewEmployeeModal} modalTitle={'Employees Records'} >
+                        {loadingEmployees && <div className="text-center text-sm">Fetching View Employees Records...</div>}
+                        {employeeRecords && <TableComponent tableBodyList={employeeRecords} tableHeadList={columns} />}
+                        {employeeRecords && <Pagination totalPages={metaData.total} perPage={metaData.per_page} currentPage={metaData.page} 
+                          onNext={handlePagination} onPrevious={handlePagination} onPageSizeChange={handlePageSize}/>}
                   </Modal>
                 </div>
               </div>
