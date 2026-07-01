@@ -20,8 +20,8 @@ const Navbar = () => {
     const handleScroll = () => {
       // Change this value to match your hero section height
       // Typically around 80vh or adjust based on your design
-      const heroHeight = window.innerHeight * 0.8; 
-      
+      const heroHeight = window.innerHeight * 0.8;
+
       if (window.scrollY > heroHeight) {
         setIsScrolled(true);
       } else {
@@ -30,7 +30,7 @@ const Navbar = () => {
     };
 
     window.addEventListener('scroll', handleScroll);
-    
+
     // Check initial scroll position
     handleScroll();
 
@@ -61,12 +61,11 @@ const Navbar = () => {
   return (
     <>
       {/* Main Navbar */}
-      <div 
-        className={`w-full py-4 md:py-4 lg:py-6 px-3 md:px-6 lg:px-8 top-0 left-0 z-40 third-font fixed transition-all duration-300 shadow-sm ${
-          isScrolled 
-            ? 'bg-white shadow-md' 
+      <div
+        className={`w-full py-4 md:py-4 lg:py-6 px-3 md:px-6 lg:px-8 top-0 left-0 z-40 third-font fixed transition-all duration-300 shadow-sm ${isScrolled
+            ? 'bg-white shadow-md'
             : 'bg-transparent'
-        }`}
+          }`}
       >
         <nav className='flex flex-row justify-between h-full items-center relative '>
           {/* Logo (Left) */}
@@ -76,14 +75,13 @@ const Navbar = () => {
 
           {/* Mobile Menu Button - Only visible on small screens */}
           <div className='lg:hidden ml-auto'>
-            <button 
-              onClick={toggleMenu} 
-              className={`p-2 focus:outline-none transition-colors duration-300 ${
-                isScrolled ? 'text-gray-800' : 'text-[#151B25]'
-              }`}
+            <button
+              onClick={toggleMenu}
+              className={`p-2 focus:outline-none transition-colors duration-300 ${isScrolled ? 'text-gray-800' : 'text-[#151B25]'
+                }`}
             >
-              {isMenuOpen ? 
-                <X className="h-6 w-6" /> : 
+              {isMenuOpen ?
+                <X className="h-6 w-6" /> :
                 <Menu className="h-6 w-6" />
               }
             </button>
@@ -92,7 +90,7 @@ const Navbar = () => {
           {/* Call to Action (Right) - Hidden on mobile, shown on large screens */}
           <div className='flex flex-row gap-2 w-full'>
             <div className='hidden lg:flex justify-end items-center w-full'>
-              <Link to='/login'>
+              <Link to='#waitlistForm'>
                 <button className='py-2 px-6 bg-[#2255D7] rounded-md text-[16px] font-medium text-white hover:bg-[#1447e6] transition-colors duration-300 cursor-pointer'>
                   Join the waitlist
                 </button>

@@ -11,6 +11,8 @@ import FAQs from '../FAQs/FAQs';
 import Marketing from '../Marketing/Marketing';
 import Research from '../Research/Research';
 import Teams from '../Teams/Teams';
+import Testimonial from '../Testimonial/Testimonial';
+import WaitlistForm from '../WaitlistForm/WaitlistForm';
 
 
 const LandHome = () => {
@@ -48,8 +50,10 @@ const LandHome = () => {
         <Unique />
         <Benefits />
         <Research />
-        <Marketing/>
+        <Marketing />
         <Teams />
+        <Testimonial />
+        <WaitlistForm />
         <FAQs />
         <Information />
         <Footer />
