@@ -1,19 +1,11 @@
-import React, { useState, useEffect } from 'react';
-import { Menu, X } from 'lucide-react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import Logo from '../../assets/Images/SVG/Flogo2.svg';
 
 const Navbar = () => {
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
 
-  const toggleMenu = () => {
-    setIsMenuOpen(!isMenuOpen);
-  };
-
-  const closeMenu = () => {
-    setIsMenuOpen(false);
-  };
+ 
 
   // Handle scroll to change navbar background
   useEffect(() => {
@@ -39,24 +31,7 @@ const Navbar = () => {
     };
   }, []);
 
-  // Close menu when clicking outside or on escape key
-  useEffect(() => {
-    const handleEscape = (e) => {
-      if (e.key === 'Escape') {
-        setIsMenuOpen(false);
-      }
-    };
-
-    if (isMenuOpen) {
-      document.addEventListener('keydown', handleEscape);
-      document.body.style.overflow = 'hidden';
-    }
-
-    return () => {
-      document.removeEventListener('keydown', handleEscape);
-      document.body.style.overflow = 'unset';
-    };
-  }, [isMenuOpen]);
+  
 
   return (
     <>
@@ -71,20 +46,6 @@ const Navbar = () => {
           {/* Logo (Left) */}
           <div className='absolute text-cta flex flex-row items-center justify-center'>
             <img src={Logo} className='h-28 md:h-35' alt="" />
-          </div>
-
-          {/* Mobile Menu Button - Only visible on small screens */}
-          <div className='lg:hidden ml-auto'>
-            <button
-              onClick={toggleMenu}
-              className={`p-2 focus:outline-none transition-colors duration-300 ${isScrolled ? 'text-gray-800' : 'text-[#151B25]'
-                }`}
-            >
-              {isMenuOpen ?
-                <X className="h-6 w-6" /> :
-                <Menu className="h-6 w-6" />
-              }
-            </button>
           </div>
 
           {/* Call to Action (Right) - Hidden on mobile, shown on large screens */}
