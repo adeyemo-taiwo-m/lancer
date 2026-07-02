@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 const Testimonial = () => {
     const [testimonialIndex, setTestimonialIndex] = useState(0);
     const testimonials = [
-        { id: 1, rating: 5, quote: "The brief was written, the project was structured, and the freelancer was vetted, all before I had my second coffee.", name: "Joshua Folorunsho", role: "Oxgital Co-founder", avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80" },
+        { id: 1, rating: 5, quote: "The brief was written, the project was structured, and the freelancer was vetted, all before I had my second coffee.", name: "Daniel Johnson", role: "Topstack Co-founder", avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80" },
         { id: 2, rating: 5, quote: "This was exactly what the project structured, and the freelancer did an amazing job delivering the milestone early.", name: "Ola Jacobs", role: "Customer", avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&auto=format&fit=crop&q=80" },
         { id: 3, rating: 5, quote: "Sourcing dependable specialized engineers used to take us weeks. With Lancer, we had an onboarding match finalized in under 48 hours.", name: "Sarah Jenkins", role: "VP of Product at StackSync", avatar: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150&auto=format&fit=crop&q=80" },
         { id: 4, rating: 5, quote: "The vetting layer is incredibly robust. The quality of candidate submissions we see now has essentially automated our top-of-funnel screening.", name: "Marcus Chen", role: "Operations Lead", avatar: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80" },
