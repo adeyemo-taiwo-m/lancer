@@ -50,12 +50,12 @@ const LandHome = () => {
         <Unique />
         <Benefits />
         <Research />
-        <Marketing />
         <Teams />
+        <Marketing />
         <Testimonial />
         <WaitlistForm />
         <FAQs />
-        <Information />
+        {/* <Information /> */}
         <Footer />
       </div>
     </div>

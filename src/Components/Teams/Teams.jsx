@@ -18,7 +18,7 @@ const templates = [
 
 const Teams = () => {
     return (
-        <section section className="w-full py-20 bg-white px-4 sm:px-6 lg:px-8" >
+        <section className="w-full py-20 bg-white px-4 sm:px-6 lg:px-8" >
             <div className="max-w-6xl mx-auto">
                 <div className="text-left max-w-2xl mb-12">
                     <h3 className="font-extrabold text-3xl text-slate-900">Built for the whole team</h3>
