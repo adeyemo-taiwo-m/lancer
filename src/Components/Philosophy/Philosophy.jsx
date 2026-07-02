@@ -35,7 +35,7 @@ const Philosophy = () => {
   ];
 
   return (
-    <section section className="w-full py-10 border-y border-slate-200/60 bg-[#F4F2EC]/40 px-4 sm:px-6 lg:px-8" >
+    <section className="w-full py-10 border-y border-slate-200/60 bg-[#F4F2EC]/40 px-4 sm:px-6 lg:px-8" >
       <div className="max-w-6xl mx-auto flex flex-col gap-6 text-center">
         <h3 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
           Built for digital enterprise leads and teams

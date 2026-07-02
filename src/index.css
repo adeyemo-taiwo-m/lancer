@@ -161,3 +161,20 @@ body {
   }
 }
 
+@keyframes linearFlow{
+  from{
+    transform: translateX(0);
+  }
+  to{
+    transform: translateX(-50%);
+  }
+}
+
+.flow{
+  animation: linearFlow 20s linear infinite;
+}
+
+.flow:hover{
+  animation-play-state: paused;
+}
+

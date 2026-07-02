@@ -18,7 +18,7 @@ const Research = () => {
   return (
     <div className="flex flex-col gap-4 w-full relative p-6 bg-[#F9FAFB]">
         <div className='max-w-[1580px] m-auto w-full'>
-            <div>
+            <div className='mb-[30px]'>
                 <h4 className="font-bold text-4xl text-center">Every part of the process <br /> connected as you know.</h4>
             </div>
                 {onboaardingArray.map((o, index)=>{

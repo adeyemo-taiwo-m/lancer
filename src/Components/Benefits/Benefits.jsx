@@ -25,23 +25,23 @@ const LancerBanner = () => {
 
     const withLancer = [
         {
-            description: "Campaigns stall at handoff between strategy and execution",
+            description: "You start Monday with a structured brief, assigned tasks, and clear milestones",
         },
         {
-            description: "You hire a freelancer and end up managing them across three apps",
+            description: "Freelancers are vetted, onboarded, and coordinated inside your workspace",
         },
         {
-            description: "Your best brief sits in someone's inbox while the deadline closes in",
+            description: "Blockers are identified before they become problems",
            
         },
         {
-            description: "You spend Friday chasing status updates instead of improving work"
+            description: "Your AI team flags blockers before they become problems"
         },
         {
-            description: "Status updates require a meeting or chase message"
+            description: "SEvery stakeholder sees real-time progress — no update meeting needed"
         },
         {
-            description: "The post-mortem reveals what everyone already knew — the process broke down"
+            description: "Each campaign makes the next one faster — your process compounds"
         }
     ];
 
