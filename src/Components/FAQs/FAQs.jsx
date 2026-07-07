@@ -1,92 +1,141 @@
-import React, { useState } from 'react'
-import { ChevronRight } from 'lucide-react'
+import React, { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { ChevronRight } from "lucide-react";
+
+const containerVariants = {
+  hidden: {},
+  visible: {
+    transition: {
+      staggerChildren: 0.12,
+    },
+  },
+};
+
+const itemVariants = {
+  hidden: {
+    opacity: 0,
+    y: 30,
+    scale: 0.98,
+  },
+  visible: {
+    opacity: 1,
+    y: 0,
+    scale: 1,
+    transition: {
+      duration: 0.5,
+      ease: "easeOut",
+    },
+  },
+};
 
 const FAQs = () => {
-  const [openItems, setOpenItems] = useState({})
+  const [openItems, setOpenItems] = useState({});
 
   const faqContents = [
     {
       id: 1,
-      topContent: 'How does the hiring work?',
-      fullContent: 'Lancer is an AI-powered business lifecycle platform that helps you build teams, manage workflows, and get projects done efficiently that business love and boost team productivity.'
+      topContent: "Who is Lancer for?",
+      fullContent:
+        "Lancer is built for Freelancers, SMEs, and Enterprises. For Freelancers: Turn every independent request to hire into an AI-powered project. You can also get discovered and hired through Lancer's built-in freelance marketplace. For Businesses: Research faster, manage projects, hire skilled freelancers, track team productivity, and collaborate with AI-powered Workspace Assistant and Project Manager agents, all in one platform.",
     },
     {
       id: 2,
-      topContent: 'Is my data secure?',
-      fullContent: 'For Clients: Lancer helps you setup a project, build a team and manage the project until completion with AI Project Assistant, Client Assistant and Job Assistant.\n\nFor Freelancers: Lancer provides freelancers with clients in need of specific skills, helping freelancers get hired on our platform.'
+      topContent: "How does the Internal Hiring work?",
+      fullContent:
+        "Enterprises can hire skilled freelancers directly on Lancer to scale their teams for labor-intensive projects. AI Project Manager Agents help set up the hiring process, automatically inviting qualified freelancers to interviews conducted by dedicated AI Interviewer Agents.",
     },
     {
       id: 3,
-      topContent: 'Will there be a free tier?',
-      fullContent: 'We are the only platform that handles the full project or business lifecycle from client initial idea, to hiring a team (either in-house or freelancers from our pool) and managing their project to completion.'
+      topContent: "How is Lancer different from Asana, ClickUp, or Notion?Will there be a free tier?",
+      fullContent:
+        "Lancer is a full business process management platform covering Research,  Hiring and Process/Project Management (setup, execution & delivery) in one system, across any industry and at any Business Scale. Lancer also provides on-platform AI agents to assist with every aforementioned stage in the Business Process lifecycle.",
     },
     {
       id: 4,
-      topContent: 'How is Lancer different from Asana, ClickUp, or Notion?',
-      fullContent: 'We are currently in the Minimum Viable Product Development stage, building core features based on user feedback and market needs.'
-    },
-    {
-      id: 5,
-      topContent: 'When can I start using it?',
-      fullContent: 'We are currently in the Minimum Viable Product Development stage, building core features based on user feedback and market needs.'
-    },
-  ]
+      topContent: "When can I start using it?",
+      fullContent:
+        "Lancer is currently open for waitlist and beta signups, with MVP launch coming soon.",
+    }
+  ];
 
   const toggleItem = (id) => {
-    setOpenItems(prev => ({
+    setOpenItems((prev) => ({
       ...prev,
-      [id]: !prev[id]
-    }))
-  }
+      [id]: !prev[id],
+    }));
+  };
 
   return (
-    <div className='w-full bg-[#FFFFFF] flex flex-col items-center justify-start py-8 sm:py-12 md:py-14 lg:py-16 min-h-[80vh] px-4 sm:px-6 md:px-8'>
-      {/* Header Section */}
-      <div className='flex flex-col justify-center text-center items-center gap-2 sm:gap-3 mb-8 sm:mb-10 md:mb-12 px-4'>
-        <h2 className='font-semibold text-2xl sm:text-3xl md:text-3xl lg:text-3xl text-[#151B25]'>
+    <motion.section
+      initial="hidden"
+      whileInView="visible"
+      viewport={{ once: true, amount: 0.2 }}
+      variants={containerVariants}
+      className="w-full bg-white flex flex-col items-center px-4 sm:px-6 md:px-8"
+    >
+      {/* Heading */}
+      <motion.div
+        variants={itemVariants}
+        className="flex flex-col items-center text-center mb-12"
+      >
+        <h2 className="font-semibold text-3xl text-[#151B25]">
           Common Questions
         </h2>
-      </div>
+      </motion.div>
 
-      {/* FAQ Cards - Dropdown Display */}
-      <div className='w-full max-w-4xl flex flex-col gap-4 mb-6 sm:gap-5 md:gap-6'>
+      {/* FAQ List */}
+      <motion.div
+        variants={containerVariants}
+        className="w-full max-w-4xl flex flex-col gap-5 mb-8"
+      >
         {faqContents.map((faq) => (
-          <div
+          <motion.div
             key={faq.id}
-            className='bg-[#F9FAFB] border-2 border-[#E5E7EB] rounded-lg py-2 overflow-hidden'
+            variants={itemVariants}
+            whileHover={{ y: -2 }}
+            className="bg-[#F9FAFB] border-2 border-[#E5E7EB] rounded-lg overflow-hidden"
           >
             <button
               onClick={() => toggleItem(faq.id)}
-              className='w-full p-5 sm:p-6 md:p-7 lg:p-8 flex items-center justify-between text-left hover:bg-gray-50 transition-colors'
+              className="w-full p-5 flex items-center cursor-pointer justify-between text-left hover:bg-gray-50 transition-colors"
             >
-              <h3 className='text-[#111827] font-semibold text-lg sm:text-xl md:text-xl pr-4'>
+              <h3 className="text-[#111827] font-semibold text-lg sm:text-xl pr-4">
                 {faq.topContent}
               </h3>
-              <ChevronRight
-                className={`flex-shrink-0 w-5 h-5 sm:w-6 sm:h-6 text-[#4B5563] transition-transform duration-300 ${
-                  openItems[faq.id] ? 'rotate-270' : ''
-                }`}
-              />
-            </button>
-            
-            <div
-              className={`transition-all duration-300 ease-in-out ${
-                openItems[faq.id] 
-                  ? 'max-h-96 opacity-100' 
-                  : 'max-h-0 opacity-0'
-              } overflow-hidden`}
-            >
-              <div className='px-5 sm:px-6 md:px-7 lg:px-8 pb-5 sm:pb-6 md:pb-7 lg:pb-8 pt-0'>
-                <p className='text-[#4B5563] text-sm sm:text-base md:text-base leading-relaxed whitespace-pre-line'>
-                  {faq.fullContent}
-                </p>
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
 
-export default FAQs
+              <motion.div
+                animate={{ rotate: openItems[faq.id] ? 90 : 0 }}
+                transition={{ duration: 0.25 }}
+              >
+                <ChevronRight className="w-5 h-5 text-[#4B5563]" />
+              </motion.div>
+            </button>
+
+            <AnimatePresence>
+              {openItems[faq.id] && (
+                <motion.div
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: "auto", opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  transition={{
+                    duration: 0.3,
+                    ease: "easeInOut",
+                  }}
+                  className="overflow-hidden"
+                >
+                  <div className="px-6 pb-6">
+                    <p className="text-[#4B5563] text-sm sm:text-base leading-relaxed whitespace-pre-line">
+                      {faq.fullContent}
+                    </p>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </motion.div>
+        ))}
+      </motion.div>
+    </motion.section>
+  );
+};
+
+export default FAQs;

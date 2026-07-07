@@ -1,46 +1,14 @@
-import { useState, useEffect } from 'react';
+
 import { Link } from 'react-router-dom';
 import Logo from '../../assets/Images/SVG/Flogo2.svg';
 
 const Navbar = () => {
-  const [isScrolled, setIsScrolled] = useState(false);
-
- 
-
-  // Handle scroll to change navbar background
-  useEffect(() => {
-    const handleScroll = () => {
-      // Change this value to match your hero section height
-      // Typically around 80vh or adjust based on your design
-      const heroHeight = window.innerHeight * 0.8;
-
-      if (window.scrollY > heroHeight) {
-        setIsScrolled(true);
-      } else {
-        setIsScrolled(false);
-      }
-    };
-
-    window.addEventListener('scroll', handleScroll);
-
-    // Check initial scroll position
-    handleScroll();
-
-    return () => {
-      window.removeEventListener('scroll', handleScroll);
-    };
-  }, []);
-
-  
 
   return (
     <>
       {/* Main Navbar */}
       <div
-        className={`w-full py-4 md:py-4 lg:py-6 px-3 md:px-6 lg:px-8 top-0 left-0 z-40 third-font fixed transition-all duration-300 shadow-sm ${isScrolled
-            ? 'bg-white shadow-md'
-            : 'bg-transparent'
-          }`}
+        className={`w-full h-[100px] px-4 top-0 left-0 z-40 third-font sticky transition-all duration-300 shadow-sm bg-white shadow-md`}
       >
         <nav className='flex flex-row justify-between h-full items-center relative '>
           {/* Logo (Left) */}

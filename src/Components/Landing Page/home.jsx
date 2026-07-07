@@ -18,9 +18,7 @@ import WaitlistForm from '../WaitlistForm/WaitlistForm';
 const LandHome = () => {
   const philosophyRef = useRef(null);
 
-  const scrollToPhilosophy = () => {
-    philosophyRef.current?.scrollIntoView({ behavior: 'smooth' });
-  };
+
 
   return (
     <div className="relative min-h-[80vh] z-0 w-full bg-light">
@@ -43,7 +41,7 @@ const LandHome = () => {
 
       <div className="min-h-full">
         <Navbar />
-        <Hero onExplore={scrollToPhilosophy} />
+        <Hero  />
         <div ref={philosophyRef}>
           <Philosophy />
         </div>
