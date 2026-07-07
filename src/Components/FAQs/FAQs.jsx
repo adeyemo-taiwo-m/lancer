@@ -34,34 +34,28 @@ const FAQs = () => {
   const faqContents = [
     {
       id: 1,
-      topContent: "How does the hiring work?",
+      topContent: "Who is Lancer for?",
       fullContent:
-        "Lancer is an AI-powered business lifecycle platform that helps you build teams, manage workflows, and get projects done efficiently while boosting team productivity.",
+        "Lancer is built for Freelancers, SMEs, and Enterprises. For Freelancers: Turn every independent request to hire into an AI-powered project. You can also get discovered and hired through Lancer's built-in freelance marketplace. For Businesses: Research faster, manage projects, hire skilled freelancers, track team productivity, and collaborate with AI-powered Workspace Assistant and Project Manager agents, all in one platform.",
     },
     {
       id: 2,
-      topContent: "Is my data secure?",
+      topContent: "How does the Internal Hiring work?",
       fullContent:
-        "For Clients: Lancer helps you set up a project, build a team and manage the project until completion.\n\nFor Freelancers: Lancer connects freelancers with clients looking for specific skills.",
+        "Enterprises can hire skilled freelancers directly on Lancer to scale their teams for labor-intensive projects. AI Project Manager Agents help set up the hiring process, automatically inviting qualified freelancers to interviews conducted by dedicated AI Interviewer Agents.",
     },
     {
       id: 3,
-      topContent: "Will there be a free tier?",
+      topContent: "How is Lancer different from Asana, ClickUp, or Notion?Will there be a free tier?",
       fullContent:
-        "We are the only platform that manages the full project lifecycle—from idea to hiring and project delivery.",
+        "Lancer is a full business process management platform covering Research,  Hiring and Process/Project Management (setup, execution & delivery) in one system, across any industry and at any Business Scale. Lancer also provides on-platform AI agents to assist with every aforementioned stage in the Business Process lifecycle.",
     },
     {
       id: 4,
-      topContent: "How is Lancer different from Asana, ClickUp, or Notion?",
-      fullContent:
-        "We are currently in the Minimum Viable Product stage, building features based on customer feedback.",
-    },
-    {
-      id: 5,
       topContent: "When can I start using it?",
       fullContent:
-        "We're launching soon. Join the waitlist to receive early access.",
-    },
+        "Lancer is currently open for waitlist and beta signups, with MVP launch coming soon.",
+    }
   ];
 
   const toggleItem = (id) => {
@@ -103,7 +97,7 @@ const FAQs = () => {
           >
             <button
               onClick={() => toggleItem(faq.id)}
-              className="w-full p-5 flex items-center justify-between text-left hover:bg-gray-50 transition-colors"
+              className="w-full p-5 flex items-center cursor-pointer justify-between text-left hover:bg-gray-50 transition-colors"
             >
               <h3 className="text-[#111827] font-semibold text-lg sm:text-xl pr-4">
                 {faq.topContent}
