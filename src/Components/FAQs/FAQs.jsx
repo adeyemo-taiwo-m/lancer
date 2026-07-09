@@ -46,7 +46,8 @@ const FAQs = () => {
     },
     {
       id: 3,
-      topContent: "How is Lancer different from Asana, ClickUp, or Notion?Will there be a free tier?",
+      topContent:
+        "How is Lancer different from Asana, ClickUp, or Notion?Will there be a free tier?",
       fullContent:
         "Lancer is a full business process management platform covering Research,  Hiring and Process/Project Management (setup, execution & delivery) in one system, across any industry and at any Business Scale. Lancer also provides on-platform AI agents to assist with every aforementioned stage in the Business Process lifecycle.",
     },
@@ -55,7 +56,7 @@ const FAQs = () => {
       topContent: "When can I start using it?",
       fullContent:
         "Lancer is currently open for waitlist and beta signups, with MVP launch coming soon.",
-    }
+    },
   ];
 
   const toggleItem = (id) => {
@@ -78,7 +79,7 @@ const FAQs = () => {
         variants={itemVariants}
         className="flex flex-col items-center text-center mb-12"
       >
-        <h2 className="font-semibold text-3xl text-[#151B25]">
+        <h2 className="font-semibold !mt-12 text-3xl text-[#151B25]">
           Common Questions
         </h2>
       </motion.div>
