@@ -46,8 +46,7 @@ const FAQs = () => {
     },
     {
       id: 3,
-      topContent:
-        "How is Lancer different from Asana, ClickUp, or Notion?Will there be a free tier?",
+      topContent: "How is Lancer different from Asana, ClickUp, or Notion?",
       fullContent:
         "Lancer is a full business process management platform covering Research,  Hiring and Process/Project Management (setup, execution & delivery) in one system, across any industry and at any Business Scale. Lancer also provides on-platform AI agents to assist with every aforementioned stage in the Business Process lifecycle.",
     },
