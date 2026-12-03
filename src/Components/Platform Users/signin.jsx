@@ -1,12 +1,9 @@
 import { useState, useEffect } from 'react';
 import { Mail, Lock, AlertCircle, User } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import useAuthService from '../auth'
-import SignupImage from '../../assets/Images/493b666c2098471b92173f16e306301b4206aacd.gif'
+import SignupImage from '../../assets/Images/493b666c2098471b92173f16e306301b4206aacd.gif';
 import { axiosInstance } from '../axios/axios';
 import useAuth from '../../utils/useAuth';
-
-
 
 const Signin = () => {
   const [formData, setFormData] = useState({
@@ -20,9 +17,9 @@ const Signin = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const redirectUrl = location.state?.from || '/';
+  const redirectUrl = location.state?.from;
   // Carousel state and data
-  const [currentSlide, setCurrentSlide] = useState(0);
+  const currentSlide = 0;
   const setAuth = useAuth();
 
   const carouselSlides = [
@@ -31,27 +28,49 @@ const Signin = () => {
       title: "Join Lancer - Streamline Your Business Today!",
       description: "Sign up to use our AI-powered tools and agent to grow your business and people grow theirs. Get started today!"
     }
-
   ];
 
-  // Auto-swipe effect
+  const emailPattern = /\S+@\S+\.\S+/;
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    setFormData({
-      ...formData,
+    setFormData((prev) => ({
+      ...prev,
       [name]: value
-    });
-    validate();
+    }));
+
+    if (apiError) {
+      setApiError('');
+    }
+
+    if (name === 'email') {
+      setErrors((prev) => ({
+        ...prev,
+        email: value && !emailPattern.test(value) ? 'Email is invalid' : ''
+      }));
+    } else if (errors[name]) {
+      setErrors((prev) => ({
+        ...prev,
+        [name]: ''
+      }));
+    }
   };
 
   const validate = () => {
-    const emailPattern = /\S+@\S+\.\S+/;
-    if (!emailPattern.test(formData.email)) {
-      setErrors({email: 'Email is invalid'})
-    }else{
-      setErrors({email: ''});
+    const newErrors = {};
+
+    if (!formData.email.trim()) {
+      newErrors.email = 'Email is required';
+    } else if (!emailPattern.test(formData.email)) {
+      newErrors.email = 'Email is invalid';
     }
+
+    if (!formData.password) {
+      newErrors.password = 'Password is required';
+    }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
   };
 
   // ---------------------------------------------------------
@@ -59,31 +78,36 @@ const Signin = () => {
   // ---------------------------------------------------------
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setApiError('');
+
+    if (!validate()) {
+      return;
+    }
+
     setIsLoading(true);
-    for(let key in formData){
-      if(formData[key].length === 0){
-        setIsLoading(false);
-        return;
+    try {
+      const response = await axiosInstance.post('login', formData);
+      if (response.status === 200) {
+        const { role } = response.data || {};
+        const primaryRole = Array.isArray(role) ? role[0] : role;
+        setAuth(response.data);
+        const defaultDashboard =
+          primaryRole === 'freelancer'
+            ? '/freelancer-dashboard'
+            : '/client-dashboard';
+        navigate(redirectUrl || defaultDashboard, { replace: true });
       }
-      try {
-        const response = await axiosInstance.post('login', formData);
-        if(response.status === 200){
-          const {role} = response.data;
-          setAuth(response.data)
-          if(role[0] === 'freelancer'){
-            navigate('/freelancer-dashboard', { replace: true });
-          }else{
-            navigate('/client-dashboard', { replace: true });
-          }
-        }
-      } catch (error) {
-        console.log(error)
-        const {message} = error.response.data;
+    } catch (error) {
+      console.error(error);
+      if (error.message === 'Network Error') {
+        setApiError('Check your internet connection');
+      } else {
+        const message =
+          error.response?.data?.message || 'Login failed. Please try again.';
         setApiError(message);
-      } finally {
-        setIsLoading(false);
-        setFormData({email: '', password: ''})
       }
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -125,6 +149,7 @@ const Signin = () => {
               <strong className="font-bold">Error!</strong>
               <span className="block sm:inline"> {apiError}</span>
               <button
+                type="button"
                 onClick={() => setApiError('')}
                 className="absolute top-0 bottom-0 right-0 px-3 sm:px-4 py-2 sm:py-3"
                 aria-label="Close error message"
@@ -228,6 +253,7 @@ const Signin = () => {
           {/* Google Sign In Button */}
           <div className="mt-4 sm:mt-6">
             <button
+              type="button"
               onClick={handleGoogleSignIn}
               className="w-full flex justify-center items-center py-2 px-4 border border-gray-300 rounded-md shadow-sm bg-white text-xs sm:text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
               disabled={isLoading}
