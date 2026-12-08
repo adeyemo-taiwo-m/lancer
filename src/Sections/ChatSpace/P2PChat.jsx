@@ -1,6 +1,11 @@
 // hooks/useP2PChat.js
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { API_URL , socket} from '../../Components/socket';
+import {
+  createClientMessageId,
+  mergeHistoryWithPendingMessages,
+  mergeIncomingMessage
+} from '../../utils/chat/messageIdentity';
 
 const useP2PChat = (recipientId) => {
     
@@ -47,10 +52,14 @@ const useP2PChat = (recipientId) => {
         
         // Handle successful response - expecting message_history
         if (data.message_history && Array.isArray(data.message_history)) {
-          setMessages(data.message_history);
+          setMessages(currentMessages =>
+            mergeHistoryWithPendingMessages(data.message_history, currentMessages)
+          );
         } else {
           // If no message history or empty array, start with empty messages
-          setMessages([]);
+          setMessages(currentMessages =>
+            mergeHistoryWithPendingMessages([], currentMessages)
+          );
         }
         hasFetchedHistory.current = true;
       } else {
@@ -68,38 +77,28 @@ const useP2PChat = (recipientId) => {
 
   // Handle incoming messages from socket
   const handleNewMessage = useCallback((messageData) => {
-    const { message_content, sender_tag, own_id, recipient_id } = messageData;
+    const { message_content, sender_tag, own_id, sender_id, recipient_id } = messageData;
     const currentUserId = getCurrentUserId();
+    const messageSenderId = own_id ?? sender_id;
     
     // Only add message if it's relevant to current chat
     // Check if message is either from recipient to us, or from us to recipient
     if (
-     (own_id === recipientId && recipient_id === currentUserId) ||
-     (own_id === currentUserId && recipient_id === recipientId)
+     (String(messageSenderId) === String(recipientId) && String(recipient_id) === String(currentUserId)) ||
+     (String(messageSenderId) === String(currentUserId) && String(recipient_id) === String(recipientId))
     ) {
       const newMessage = {
-        id: Date.now() + Math.random(), // Generate unique ID
+        id: messageData.id || Date.now() + Math.random(), // Generate unique ID
         message_content,
         sender_tag,
-        own_id,
+        own_id: messageSenderId,
         recipient_id,
         timestamp: new Date().toISOString(),
-        isOwn: own_id === currentUserId
+        isOwn: String(messageSenderId) === String(currentUserId),
+        client_message_id: messageData.client_message_id
       };
 
-      setMessages(prev => {
-        // Avoid duplicates by checking if message already exists
-        const exists = prev.some(msg => 
-          msg.message_content === message_content && 
-          msg.sender_tag === sender_tag && 
-          Math.abs(new Date(msg.timestamp) - new Date(newMessage.timestamp)) < 1000
-        );
-        
-        if (!exists) {
-          return [...prev, newMessage];
-        }
-        return prev;
-      });
+      setMessages(prev => mergeIncomingMessage(prev, newMessage));
     }
   }, [recipientId, getCurrentUserId]);
 
@@ -132,17 +131,12 @@ const useP2PChat = (recipientId) => {
       const messageData = {
         message_content: messageContent.trim(),
         own_id: currentUserId, // Integer format as required
-        recipient_id: recipientId // Integer for human-to-human chat
+        recipient_id: recipientId, // Integer for human-to-human chat
+        client_message_id: createClientMessageId()
       };
 
       // Emit message to server
       socket.emit('send_message', messageData);
-      // After socket.emit('send_message', messageData);
-setTimeout(() => {
-  setMessages(prev => prev.map(msg => 
-    msg.isPending ? { ...msg, isPending: false } : msg
-  ));
-}, 500); // Clear all pending after 500ms
 
       // Add message to local state immediately for instant feedback
       const localMessage = {
@@ -153,7 +147,8 @@ setTimeout(() => {
         recipient_id: recipientId,
         timestamp: new Date().toISOString(),
         isOwn: true,
-        isPending: true // Mark as pending until confirmed by server
+        isPending: true, // Mark as pending until confirmed by server
+        client_message_id: messageData.client_message_id
       };
 
       setMessages(prev => [...prev, localMessage]);

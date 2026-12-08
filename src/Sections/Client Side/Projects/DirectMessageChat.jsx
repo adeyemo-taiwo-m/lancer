@@ -10,6 +10,11 @@ import { useDispatch } from 'react-redux';
 import { onMessageSend } from '../../../store/slices/messengerSlice';
 import FilePicker from '../../../utils/components/filePicker';
 import { PickerContext } from '../../../utils/contexts/pickerContext';
+import {
+  createClientMessageId,
+  mergeHistoryWithPendingMessages,
+  mergeIncomingMessage
+} from '../../../utils/chat/messageIdentity';
 
 
 const P2PChatComponent = ({
@@ -48,15 +53,19 @@ const P2PChatComponent = ({
   useEffect(() => {
 
     //filter the message history should incase there is no fileData or message content 
-    const filterData = responseData?.message_history?.filter((msg_his) => (msg_his?.message_content !== null || msg_his?.file_data !== null));
-    setMessages(filterData);
+    const filterData = responseData?.message_history?.filter((msg_his) => (msg_his?.message_content !== null || msg_his?.file_data !== null)) || [];
+    setMessages(currentMessages =>
+      mergeHistoryWithPendingMessages(filterData, currentMessages)
+    );
   }, [responseData?.message_history])
 
   useEffect(() => {
     const socketInstance = initializeSocket();
+    if (!socketInstance) return;
+
     setSocketIo(socketInstance);
     const handleNewMessage = (message) => {
-      setMessages(prev => [...prev, message]);
+      setMessages(prev => mergeIncomingMessage(prev, message));
     }
     const handleStatusUpdate = (update) => {
       setMessages(oldUpdate => {
@@ -88,7 +97,10 @@ const P2PChatComponent = ({
       own_id: parseInt(ownId),
       recipient_id: chatType === "human" ? parseInt(recipientId) : recipientId,
       type: 'human',
-      file_packet: selectedFile ? file : []
+      file_packet: selectedFile ? file : [],
+      client_message_id: createClientMessageId(),
+      timestamp: new Date().toISOString(),
+      isPending: true
     };
 
     setMessages((prevM) => {

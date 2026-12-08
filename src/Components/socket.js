@@ -18,8 +18,12 @@ const getAuth = useGetAuth();
 // FIXED: Function to create socket instance (called only once)
 const createSocket = () => {
   const {access_jwt, user_id} = getAuth();
-  if(access_jwt && user_id){
-    newConnection = io(API_URL, {
+  if(!access_jwt || !user_id){
+    console.error('Cannot initialize chat socket without authentication data');
+    return null;
+  }
+
+  newConnection = io(API_URL, {
     autoConnect: false,
     path: "/socket.io/",
     transports: ['websocket', 'polling'],
@@ -34,12 +38,8 @@ const createSocket = () => {
       user_id: user_id
     }
   });
-  }
 
-
-  setupBaseHandlers();
-  
-  
+  setupBaseHandlers(newConnection);
   return newConnection.connect();
 };
 
@@ -57,58 +57,41 @@ const getUserData = () => {
 
 
 // FIXED: Setup base handlers with proper room joining
-const setupBaseHandlers = () => {
-  if (!socket) return;
+const setupBaseHandlers = (socketInstance) => {
+  if (!socketInstance) return;
 
-  socket.removeAllListeners('connect');
-  socket.removeAllListeners('disconnect');
-  socket.removeAllListeners('connect_error');
-  socket.removeAllListeners('reconnect');
-  socket.removeAllListeners('joined');
-  socket.removeAllListeners('join_error');
-  socket.removeAllListeners('reconnecting');
+  socketInstance.removeAllListeners('connect');
+  socketInstance.removeAllListeners('disconnect');
+  socketInstance.removeAllListeners('connect_error');
+  socketInstance.removeAllListeners('joined');
+  socketInstance.removeAllListeners('join_error');
+  socketInstance.removeAllListeners('reconnecting');
 
-  socket.on('disconnect', (reason) => {
+  socketInstance.on('connect', () => {
+    isConnected = true;
+    isConnecting = false;
+  });
+
+  socketInstance.on('disconnect', (reason) => {
     // console.log('❌ Disconnected from server:', reason);
     isConnected = false;
     userJoined = false;
     isConnecting = false;
   });
 
-  socket.on('connect_error', (error) => {
+  socketInstance.on('connect_error', (error) => {
     console.error('❌ Connection error:', error);
     isConnected = false;
     isConnecting = false;
     connectionPromise = null;
   });
 
-    socket.on('reconnecting', () => {
+    socketInstance.on('reconnecting', () => {
         // console.log('🔌 Reconnection attempt started...');
         isConnecting = true; // Crucial: Set this flag
         isConnected = false;
         userJoined = false;
     });
-
-
-socket.on('reconnect', () => {
-    // console.log('🔄 Reconnected to server');
-    isConnected = true;
-    isConnecting = false; // Connection is successful
-    userJoined = false; // Must rejoin room
-    if(isConnected){
-      joinUserRoom()
-    }
-});
-  socket.on('join_error', (error) => {
-    console.error('❌ Error joining room:', error);
-    userJoined = false;
-    
-    // Retry once after 1 second
-    setTimeout(() => {
-      // console.log('🔄 Retrying room join...');
-      joinUserRoom();
-    }, 1000);
-  });
 };
 
 // FIXED: Initialize socket connection with better promise handling
@@ -250,6 +233,10 @@ export const disconnectSocket = () => {
 export const isSocketConnected = () => socket?.connected && isConnected;
 export const isSocketConnecting = () => isConnecting;
 export const hasJoinedRoom = () => userJoined;
+
+export const setRoomJoined = (joined) => {
+  userJoined = Boolean(joined);
+};
 
 // Get socket instance (for event listeners in components)
 // export const getSocket = () => {

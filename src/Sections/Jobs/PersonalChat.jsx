@@ -12,6 +12,10 @@ import { useDispatch } from 'react-redux';
 import { onMessageSend } from '../../store/slices/messengerSlice';
 import useGetAuth from '../../utils/useGetAuth';
 import FilePicker from '../../utils/components/filePicker';
+import {
+  createClientMessageId,
+  mergeIncomingMessage
+} from '../../utils/chat/messageIdentity';
 
 
 const P2PChatComponent = ({ 
@@ -88,6 +92,8 @@ const P2PChatComponent = ({
   // FIXED: No need to join P2P rooms - users are already in their own rooms
   useEffect(() => {
    const socket = initializeSocket();
+   if (!socket) return;
+
    setSocketInitialized(socket);
 
     const handleNewMessage = (messageData) => {
@@ -110,13 +116,10 @@ const P2PChatComponent = ({
       
       if (isForThisChat) {
         setGroupChat(false);
-        setMessages(prev =>{ 
-          return [...prev, messageData]});
+        setMessages(prev => mergeIncomingMessage(prev, messageData));
       } else if(incomingGroupMessaage || outgoingGroupmessage) {
         setGroupChat(true);
-        setMessages(prev => {
-          return [...prev, messageData];
-        });
+        setMessages(prev => mergeIncomingMessage(prev, messageData));
       }else{
          console.warn('🚫 Message not for this chat, ignoring');
          return;
@@ -198,8 +201,12 @@ const P2PChatComponent = ({
       own_id: chatType === 'human' ? parseInt(ownId) : user_id, 
       recipient_id: chatType === "human" ? parseInt(recipientId) : recipientId,
       type: 'human',
-      file_packet: selectedFile ? file : []
+      file_packet: selectedFile ? file : [],
+      client_message_id: createClientMessageId(),
+      timestamp: new Date().toISOString(),
+      isPending: true
     };
+    setMessages(prev => [...prev, messageData]);
     dispatch(onMessageSend(messageData));
     onFileReset();
     setNewMessage('');

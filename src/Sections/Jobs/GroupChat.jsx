@@ -5,11 +5,15 @@ import useChatJoined from '../../hooks/useChatJoined';
 import { useDispatch } from 'react-redux';
 import { onMessageSend } from '../../store/slices/messengerSlice';
 import useAxiosGetRequest from '../../hooks/services/useAxiosGetRequest';
+import {
+  createClientMessageId,
+  mergeIncomingMessage
+} from '../../utils/chat/messageIdentity';
 
 const GroupChat = ({ userId, projectId, clientId, className = '' }) => {
   const [messages, setMessages] = useState([]);
   const [messageInput, setMessageInput] = useState('');
-  const [isConnected, setIsConnected] = useState(socket.connected);
+  const [isConnected, setIsConnected] = useState(false);
   const [projectData, setProjectData] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isClient, setIsClient] = useState(false);
@@ -263,8 +267,11 @@ const GroupChat = ({ userId, projectId, clientId, className = '' }) => {
   
   useEffect(() => {
    const socket = initializeSocket();
+    if (!socket) return;
+
+    setIsConnected(socket.connected);
     const handleNewMessage = (data) => {
-      setMessages(prevMessage => [...prevMessage, data])
+      setMessages(prevMessages => mergeIncomingMessage(prevMessages, data));
     };
 
     const handleNotification = (data) => {
@@ -302,8 +309,13 @@ const GroupChat = ({ userId, projectId, clientId, className = '' }) => {
       message_content: messageInput.trim(),
       own_id: parseInt(userId),
       recipient_id: recipientId,
+      sender_id: parseInt(userId),
+      client_message_id: createClientMessageId(),
+      timestamp: new Date().toISOString(),
+      isPending: true
     }
 
+    setMessages(prev => [...prev, message]);
     disptach(onMessageSend(message));
     setMessageInput('');
   };

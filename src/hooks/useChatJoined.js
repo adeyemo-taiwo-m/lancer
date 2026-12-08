@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { initializeSocket } from "../Components/socket"
+import { initializeSocket, setRoomJoined } from "../Components/socket"
 
 const useChatJoined = (userId) => {
     const[userJoined,setUserJoined] = useState(false);
@@ -10,9 +10,16 @@ const useChatJoined = (userId) => {
 useEffect(()=>{
     //AlawAy use the socket instance like this to create a single instace of the socket and to aviod socket leakage.
     const onSocketConnetion = initializeSocket();
+    if (!onSocketConnetion) {
+        setUserJoined(false);
+        setRoomJoined(false);
+        return;
+    }
+
     const joinUserRoom = ()=>{
         if(onSocketConnetion.connected && userId){
             setUserJoined(true);
+            setRoomJoined(true);
             const roomData = {
                 room_name: String(userId),
                 user: parseInt(userId)
@@ -24,14 +31,21 @@ useEffect(()=>{
             return;
         }
     }
+
+    const handleDisconnect = () => {
+        setUserJoined(false);
+        setRoomJoined(false);
+    };
     
     joinUserRoom();
     onSocketConnetion.on('connect', joinUserRoom);
     onSocketConnetion.on('reconnect', joinUserRoom);
+    onSocketConnetion.on('disconnect', handleDisconnect);
     
     return ()=>{
         onSocketConnetion.off('connect', joinUserRoom);
         onSocketConnetion.off('reconnect', joinUserRoom)
+        onSocketConnetion.off('disconnect', handleDisconnect);
     }
 }, [userId])
   return {userJoined};

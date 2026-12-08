@@ -8,6 +8,10 @@ import { useDispatch } from 'react-redux';
 import { onMessageSend } from '../../../store/slices/messengerSlice';
 import FilePicker from '../../../utils/components/filePicker';
 import { PickerContext } from '../../../utils/contexts/pickerContext';
+import {
+  createClientMessageId,
+  mergeIncomingMessage
+} from '../../../utils/chat/messageIdentity';
 
 const GroupChat = ({ userId, projectId, clientId, className = '', picker }) => {
   const [messages, setMessages] = useState([]);
@@ -145,9 +149,10 @@ const GroupChat = ({ userId, projectId, clientId, className = '', picker }) => {
 
   useEffect(() => {
     const socket = initializeSocket();
+    if (!socket) return;
+
     const handleNewMessage = (data) => {
-      setMessages(prev => {
-        return [...prev, data]});
+      setMessages(prev => mergeIncomingMessage(prev, data));
     };
   
 
@@ -193,9 +198,15 @@ const GroupChat = ({ userId, projectId, clientId, className = '', picker }) => {
       own_id: userId,
       recipient_id: recipientId,
       type: 'human',
-      file_packet: selectedFile ? file : []
+      file_packet: selectedFile ? file : [],
+      sender_id: userId,
+      sender_name: 'You',
+      client_message_id: createClientMessageId(),
+      timestamp: new Date().toISOString(),
+      isPending: true
     }
-    
+
+    setMessages(prev => [...prev, message]);
     dispatch(onMessageSend(message));
     onFileReset();
     setMessageInput('');

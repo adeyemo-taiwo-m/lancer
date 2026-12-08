@@ -12,49 +12,20 @@ const messengerSlice = createSlice({
     name: 'messenger',
     initialState,
     reducers: {
-        onMessageSend: (state, action)=>{
-            const {message_content, own_id, recipient_id, type} = action.payload;
-            state = action.payload;
-            state.recipient_id = typeof recipient_id === 'string' ? recipient_id : +recipient_id;
-            if(message_content === '' || !own_id || !recipient_id ){
+        onMessageSend: (_, action)=>{
+            const {message_content, own_id, recipient_id, type, file_packet, client_message_id, timestamp} = action.payload;
+            const normalizedRecipientId = typeof recipient_id === 'string' ? recipient_id : +recipient_id;
+            if(message_content === '' || !own_id || !normalizedRecipientId ){
                 return;
             }else{
-                state = action.payload;
-                const {message_content, own_id, recipient_id, type, file_packet} = state;
-                let message ;
-                if(file_packet?.length !== 0){
-                    file_packet.forEach(p=>{
-                        if(p !== undefined){
-                            message = {
-                                message_content,
-                                own_id,
-                                recipient_id,
-                                file_packet: file_packet 
-                            }
-                        }else{
-                            message = {
-                                message_content,
-                                own_id,
-                                recipient_id
-                            }
-                        }
-                    })
-                }else{
-                   if(file_packet?.length === 0){
-                        message = {
-                            message_content,
-                            own_id,
-                            recipient_id
-                        }
-                   }else{
-                        message = {
-                            message_content,
-                            own_id,
-                            recipient_id,
-                            file_packet: file_packet 
-                        }  
-                   }
-                }
+                const message = {
+                    message_content,
+                    own_id,
+                    recipient_id: normalizedRecipientId,
+                    ...(file_packet?.length ? {file_packet} : {}),
+                    ...(client_message_id ? {client_message_id} : {}),
+                    ...(timestamp ? {timestamp} : {})
+                };
                
                 if(type === 'ai'){
                     socket.emit('send_agent_message', message);
