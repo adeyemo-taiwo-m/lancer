@@ -5,6 +5,13 @@ import useProfile from '../../../hooks/useProfile';
 import { useNavigate } from 'react-router-dom';
 import { axiosPrivateInstance } from '../../../Components/axios/axios';
 import TableComponent from '../../../utils/table/TableComponent';
+import {
+  computeRelativeActivity,
+  computeTaskCompletion,
+  formatShortDate,
+  resolveSchedule,
+  useLiveServerClock,
+} from '../../../utils/analytics/metrics';
 
 
 const statusMap = {
@@ -58,14 +65,14 @@ const getTimeAgo = (dateString) => {
 
 
 
-const ActivityCard = ({ title, age, type, date }) => {
+const ActivityCard = ({ title, date, nowMs }) => {
   return <div className="activity-card  p-4 border gap-4 border-[#E5E7EB] my-4 flex items-center bg-white rounded-lg">
     <span className="bullet">
       <Circle fill='#000' size={12} />
     </span>
     <div className="info">
       <h1 className="activity-text font-semibold line-clamp-2 text-[14px]">{title}</h1>
-      <p className="activity-time font-light text-[12px] text-gray-500">{getTimeAgo(date)}</p>
+      <p className="activity-time font-light text-[12px] text-gray-500">{computeRelativeActivity(date, nowMs ?? Date.now())}</p>
     </div>
   </div>
 }
@@ -113,6 +120,7 @@ const DashboardView = () => {
   const { responseData: notificationResponse } = useAxiosGetRequest("notifications")
 
   const { profileData } = useProfile();
+  const nowMs = useLiveServerClock();
 
   useEffect(() => {
     setJobs(jobResponse?.jobs);
@@ -188,33 +196,16 @@ const DashboardView = () => {
     },
   ];
 
-  const formatDate = (dateString) => {
-    if (!dateString) return 'N/A';
-    const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric'
-    });
-  };
-
-
+  const formatDate = (dateString) => formatShortDate(dateString, true) || 'Unavailable';
 
   const calculateProgress = (job) => {
-    if (!job.tasks || job.tasks.length === 0) return 0;
-    const completed = job.tasks.filter(t => t.status === 'complete').length;
-    return Math.round((completed / job.tasks.length) * 100);
+    const { percent } = computeTaskCompletion(job?.analytics, job?.tasks);
+    return percent; // null => Unavailable (PRD 14.2 & 14.7)
   };
 
-  const calculateDueDate = (initDate, duration) => {
-    if (!initDate || !duration) return 'N/A';
-    const initialDate = new Date(initDate);
-    initialDate.setDate(initialDate.getDate() + duration);
-    return initialDate.toLocaleDateString('en-US', {
-      month: 'numeric',
-      day: 'numeric',
-      year: 'numeric'
-    });
+  const calculateDueDate = (job) => {
+    const schedule = resolveSchedule(job);
+    return formatShortDate(schedule?.due_at, true) || 'Unavailable';
   };
 
   const allProjects = () => {

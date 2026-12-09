@@ -13,6 +13,7 @@ Before proposing plans, writing code, or modifying UI/state/API logic, you **MUS
 3. **[docs/DESIGN.md](./docs/DESIGN.md)** — Verified typography, CSS color tokens, layout shells, component primitives, and PRD-mandated UI presentation rules.
 4. **[docs/SKILL.md](./docs/SKILL.md)** — Step-by-step frontend engineering workflow, domain checklists, legacy pitfalls to avoid, and verification standards.
 5. **[docs/IMPLEMENTATION_PLAN.md](./docs/IMPLEMENTATION_PLAN.md)** — Ordered implementation roadmap and trackable checklist (Analytics pages, Password method, Chapter 14 Metrics audit, and remaining simple fixes).
+6. **[docs/METRICS_FORMULAS.md](./docs/METRICS_FORMULAS.md)** — PM-ready specification of every edge-computed and backend-precomputed metric formula implemented in `src/utils/analytics/metrics.js`.
 
 ---
 

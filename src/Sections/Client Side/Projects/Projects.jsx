@@ -1,16 +1,10 @@
-import  { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
   ArrowLeft,
-  Calendar,
-  DollarSign,
-  Users,
   CheckCircle,
   Clock,
-  TrendingUp,
   FileText,
   MessageSquare,
-  Settings,
-  MoreVertical
 } from 'lucide-react';
 
 import TeamManagementDashboard from './TeamManagement';
@@ -20,86 +14,71 @@ import FileManager from './DocumentsManagement';
 import ProjectSettings from './Settings';
 import MessagesComponent from './MessagesComponent';
 import useAxiosGetRequest from '../../../hooks/services/useAxiosGetRequest';
-import { useDispatch, useSelector } from 'react-redux';
-import { getEstimatedDate } from '../../../store/slices/dateformatterSlice';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import {
+  computeObjectiveTimeBar,
+  computeRelativeActivity,
+  computeTaskCompletion,
+  deduplicateMembers,
+  formatCurrency,
+  formatPercent,
+  formatShortDate,
+  isFiniteNumber,
+  resolveSchedule,
+  useLiveServerClock,
+} from '../../../utils/analytics/metrics';
 
 const FullProjectDashboard = () => {
   const [activeTab, setActiveTab] = useState('overview');
-  const [projectData, setProjectData] = useState([]);
-  const [teamMember, setTeamMember] = useState([]);
-  const [messagesUnread, setMessagesUnread] = useState(0)
-  // NEW: Notification State
+  const [projectData, setProjectData] = useState(null);
+  const [messagesUnread, setMessagesUnread] = useState(0);
   const { id: routeId } = useParams();
   const id = routeId || sessionStorage.getItem('PROJECT_ID');
-  const {responseData, isLoading} = useAxiosGetRequest(`projects/${id}`);
-  const dispatch = useDispatch();
-  const {
-    estimatedDate,
-    completedCount, 
-    totalCount, 
-    budgets,
-    progress,
-    jobEstimatedDate,
-    teams
-  } = useSelector((state)=> state.formatter);
+  const { responseData, isLoading } = useAxiosGetRequest(id ? `projects/${id}` : null);
   const navigate = useNavigate();
-  const recipientId =  `group_chat_${id}_${5}`;
-   const [searchParams, setSearchParams] = useSearchParams({
+  const recipientId = `group_chat_${id}_${5}`;
+  const [searchParams] = useSearchParams({
     chat_type: 'group',
     recipient_id: `${recipientId}`,
-    own_id: null
+    own_id: null,
   });
-  const {responseData: groupMessgeResponse} = useAxiosGetRequest(`chat?${searchParams.toString()}`);
+  const { responseData: groupMessgeResponse } = useAxiosGetRequest(`chat?${searchParams.toString()}`);
 
-  const estimatedDateGetter = useCallback(()=>{
-    let initializtionDate;
-    let duration;
-    let analytics;
-    let budget;
+  const projectSchedule = useMemo(() => resolveSchedule(projectData), [projectData]);
+  const nowMs = useLiveServerClock(
+    projectSchedule?.server_now || projectData?.analytics?.computed_at
+  );
+  const projectTimeBar = useMemo(
+    () => computeObjectiveTimeBar(projectSchedule, nowMs),
+    [projectSchedule, nowMs]
+  );
+  const taskCompletion = useMemo(
+    () => computeTaskCompletion(projectData?.analytics, projectData?.tasks),
+    [projectData?.analytics, projectData?.tasks]
+  );
+  const teamMember = useMemo(
+    () => deduplicateMembers(projectData?.teams || projectData?.jobs),
+    [projectData?.teams, projectData?.jobs]
+  );
+  const distinctMemberCount = isFiniteNumber(projectData?.analytics?.team_size)
+    ? projectData.analytics.team_size
+    : teamMember.length;
 
-    if(responseData?.project){
-      initializtionDate = responseData?.project?.init_date;
-      duration = responseData?.project?.duration;
-      analytics = responseData?.project?.analytics
-      budget = responseData?.project?.budget
+  useEffect(() => {
+    if (responseData?.project) {
+      setProjectData(responseData.project);
+    }
+  }, [responseData?.project]);
 
-      const projectStat = { 
-        estimatedDate: initializtionDate,
-        projectDuration: duration,
-        analytics: analytics,
-        budgets: budget
+  useEffect(() => {
+    let unreadMessages = 0;
+    groupMessgeResponse?.message_history?.forEach((messageRead) => {
+      if (!messageRead?.is_read) {
+        unreadMessages += 1;
       }
-      setProjectData(responseData?.project);
-      responseData.project?.jobs?.forEach(job=>{
-        setTeamMember(job?.employed_worker_info)
-      })
-      dispatch(getEstimatedDate(projectStat));
-
-      let unreadMessages = 0;
-      groupMessgeResponse?.message_history?.forEach(messageRead =>{
-        if(!messageRead?.is_read){
-          unreadMessages++
-        }
-        return;
-      })
-      setMessagesUnread(unreadMessages);
-    } 
-
-  }, [responseData?.project])
-
-  const getJobStat = useCallback((job)=>{
-    const timer = setTimeout(() => {
-      dispatch(getEstimatedDate({jobEstimatedDate: job.init_date, jobDuration: job.duration}));
-    }, 1000);
-    return ()=> clearTimeout(timer)
-  }, [jobEstimatedDate])
-
-  useEffect(()=>{
-  
-    estimatedDateGetter();
- 
-  }, [ responseData?.project ])
+    });
+    setMessagesUnread(unreadMessages);
+  }, [groupMessgeResponse?.message_history]);
 
 
 
@@ -135,18 +114,28 @@ const FullProjectDashboard = () => {
             <div className="flex justify-between items-center">
               <p className="text-sm font-medium text-gray-700">Start Date:</p>
               <p className="text-sm text-gray-900">
-                {new Date(projectData.init_date).toLocaleDateString('en-US', {
-                  month: 'short',
-                  day: 'numeric',
-                  year: 'numeric'
-                })}
+                {formatShortDate(projectSchedule?.start_at, true) || 'Unavailable'}
               </p>
             </div>
             <div className="flex justify-between items-center">
               <p className="text-sm font-medium text-gray-700">Due Date:</p>
               <p className="text-sm text-gray-900">
-                {estimatedDate}
+                {formatShortDate(projectSchedule?.due_at, true) || 'Unavailable'}
               </p>
+            </div>
+            <div className="pt-1">
+              <div className="flex justify-between text-xs mb-1">
+                <span className="text-gray-500">Time Used</span>
+                <span className={`font-semibold ${projectTimeBar.isOverrun ? 'text-red-600' : 'text-gray-700'}`}>
+                  {formatPercent(projectTimeBar.percent)}
+                </span>
+              </div>
+              <div className="w-full bg-gray-200 rounded-full h-1.5 overflow-hidden">
+                <div
+                  className={`${projectTimeBar.isOverrun ? 'bg-red-500' : 'bg-blue-600'} h-1.5 rounded-full transition-all duration-500`}
+                  style={{ width: `${projectTimeBar.trackWidth}%` }}
+                />
+              </div>
             </div>
           </div>  
         </div>
@@ -155,15 +144,19 @@ const FullProjectDashboard = () => {
           <div className="flex items-center justify-between mb-2">
             <p className="text-sm font-medium text-gray-500">Tasks</p>
             <span className="inline-block px-3 py-1 bg-[#DBEAFE] text-[#2255D7] text-xs font-medium rounded-full">
-              This Month
+              {formatPercent(taskCompletion.percent)}
             </span>
           </div>
-          <p className="text-3xl font-bold text-gray-900 mt-4">{completedCount}/{totalCount}</p>
+          <p className="text-3xl font-bold text-gray-900 mt-4">{taskCompletion.completed}/{taskCompletion.total}</p>
           <p className="text-sm text-gray-500 mt-2">Tasks Completed</p>
-          <div className="w-full bg-gray-200 rounded-full h-2 mt-4">
+          <div className="w-full bg-gray-200 rounded-full h-2 mt-4 overflow-hidden">
             <div
               className="bg-blue-600 h-2 rounded-full transition-all duration-500"
-              style={{ width: `${progress}%` }}
+              style={{
+                width: isFiniteNumber(taskCompletion.percent)
+                  ? `${Math.min(Math.max(taskCompletion.percent, 0), 100)}%`
+                  : '0%',
+              }}
             />
           </div>
         </div>
@@ -175,7 +168,7 @@ const FullProjectDashboard = () => {
               Active
             </span>
           </div>
-          <p className="text-3xl font-bold text-gray-900 mt-4">{teams}</p>
+          <p className="text-3xl font-bold text-gray-900 mt-4">{distinctMemberCount}</p>
           <div className='flex justify-between items-center'>
             
             <p className="text-sm text-gray-500 mt-2">Team Members</p>
@@ -226,8 +219,8 @@ const FullProjectDashboard = () => {
                 </tr>
               </thead>
               <tbody>
-                {projectData.jobs?.filter(job => job.status === 'active').slice(0, 3).map((job, index) => {
-                  getJobStat(job);
+                {projectData?.jobs?.filter(job => job.status === 'active').slice(0, 3).map((job) => {
+                  const jobSchedule = resolveSchedule(job);
                   return <tr key={job.id} className="border-b border-gray-100 last:border-b-0">
                     <td className="py-4 px-4">
                       <p className="text-sm font-medium text-gray-900">{job.job_title}</p>
@@ -239,7 +232,7 @@ const FullProjectDashboard = () => {
                     </td>
                     <td className="py-4 px-4">
                       <p className="text-sm text-gray-600">
-                        {jobEstimatedDate}
+                        {formatShortDate(jobSchedule?.due_at, true) || 'Unavailable'}
                       </p>
                     </td>
                     <td className="py-4 px-4">
@@ -261,9 +254,12 @@ const FullProjectDashboard = () => {
         <div className="bg-white rounded-2xl shadow-sm p-6">
           <h3 style={{'marginBottom': '23px'}} className="text-lg font-semibold text-gray-900">Activity Feed</h3>
           <div className="space-y-6 mt-2">
-            {projectData.jobs?.filter(job => job.status === 'active').slice(0, 3).map((job, index) => {
-              const timeAgo = index === 0 ? '1 hour ago' : index === 1 ? '3 hours ago' : '6 hours ago';
-              const activityType = job.employed_worker_info?.length > 0 ? 'completed' : 'updated';
+            {projectData?.jobs?.filter(job => job.status === 'active').slice(0, 3).map((job) => {
+              const timeAgo = computeRelativeActivity(
+                job?.last_activity_at || job?.updated_at || job?.init_date,
+                nowMs
+              );
+              const activityType = job.status === 'completed' ? 'completed' : 'updated';
               const worker = job.employed_worker_info?.[0] || job.potential_hire_info?.[0];
               
               return (
@@ -326,7 +322,7 @@ const FullProjectDashboard = () => {
         </div>
         <div className="flex justify-end mb-6">
         <button className="p-6 bg-[#2255D7] text-white text-sm font-semibold rounded-lg hover:bg-blue-700 transition-colors">
-          Custom Offer: ${budgets}
+          Allocated Budget: {formatCurrency(projectData?.budget)}
         </button>
         </div>
         </div>

@@ -31,6 +31,16 @@ import { useNavigate } from 'react-router-dom';
 import useAxiosGetRequest from '../../../hooks/services/useAxiosGetRequest';
 import { removeFileTransferHandlers } from '../../../Components/socket';
 import FullProjectDashboard from './Projects';
+import {
+  computeRelativeActivity,
+  computeTaskCompletion,
+  deduplicateMembers,
+  formatCurrency,
+  formatShortDate,
+  normalizeHealthState,
+  resolveSchedule,
+  useLiveServerClock,
+} from '../../../utils/analytics/metrics';
 
 // --- MODIFIED: EmptyProjectsState now accepts and uses onBack ---
 
@@ -100,138 +110,9 @@ const ProjectDashboard = () => {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const {responseData, isLoading} = useAxiosGetRequest('projects');
   const navigate = useNavigate();
+  const nowMs = useLiveServerClock(responseData?.server_now);
 
   const toggleChat = () => setIsChatOpen(prev => !prev);
-
-  const calculateTaskCompletion = (project) => {
-    if (project.tasks && Array.isArray(project.tasks) && project.tasks.length > 0) {
-      const total = project.tasks.length;
-      const completed = project.tasks.filter(task => 
-        task.status === 'completed' || task.is_completed === true || task.completed === true
-      ).length;
-      return { completed, total };
-    }
-    return { completed: 0, total: 0 };
-  }
-
-  const dueDate = useMemo(()=>{
-    const dueDateArray = [];
-    let estimatedDate ;
-      responseData?.projects?.forEach(prop =>{
-        const date = new Date(prop?.init_date).toLocaleDateString().split('/');
-        let month = +date[0];
-        let day = +date[1];
-        let year = +date[2];
-        month += prop.duration;
-        if(month > 12){
-          year += Math.floor((month - 1)/12);
-          month = ((month - 1)% 12) + 1;
-        }
-        const formattedDate = new Date(year, month - 1, day);
-        estimatedDate = formattedDate;
-        dueDateArray.push(estimatedDate);
-      });
-      return dueDateArray;
-  }, [responseData])
-
-
- 
-  const fetchProjectRecords = useCallback(()=>{
-    setProjectsData(responseData?.projects)
-  }, [responseData])
-
-
-  useEffect(()=>{
-    fetchProjectRecords();
-  }, [])
-
-  // Calculate due date (init_date + duration in months)
-  const calculateDueDate = (initDate, durationMonths) => {
-    const date = new Date(initDate);
-    date.setMonth(date.getMonth() + durationMonths);
-    return date;
-  };
-
-  // Process projects data with task completion from API
-  const processProjectsData =  (projects) => {
-    const processedProjects = [];
-    for (const projectObj of projects) {
-      const projectKey = Object.keys(projectObj)[0];
-      const project = projectObj[projectKey];
-
-      const taskCompletion = calculateTaskCompletion(project);
-      const totalTasks = taskCompletion.total;
-      const completedTasks = taskCompletion.completed;
-
-      let budget = 0;
-      if (project.jobs) {
-        project.jobs.forEach(job => {
-          if (job.employed_worker_info && job.employed_worker_info.length > 0) {
-            budget += job.employed_worker_info.length * 500 * job.duration;
-          } else {
-            const avgExpertise = job.potential_hire_info?.reduce((sum, hire) => 
-              sum + (hire.expertise_score || 5), 0) / (job.potential_hire_info?.length || 1);
-            const estimatedRate = avgExpertise * 50;
-            budget += estimatedRate * job.duration;
-          }
-        });
-      }
-
-      const teamMembers = [];
-      project.jobs?.forEach(job => {
-        job.employed_worker_info?.forEach(worker => {
-          if (!teamMembers.find(m => m.id === worker.id)) {
-            teamMembers.push(worker);
-          }
-        });
-      });
-
-      const dueDate = calculateDueDate(project.init_date, project.duration || 3);
-      const daysUntilDue = Math.ceil((dueDate - new Date()) / (1000 * 60 * 60 * 24));
-      const completionRate = totalTasks > 0 ? (completedTasks / totalTasks) : 0;
-      const isAtRisk = daysUntilDue < 30 && completionRate < 0.5 && project.status === 'ongoing';
-      const lastActivity = getLastActivity(project);
-      const icon = getProjectIcon(project.project_title);
-      const companyName = getCompanyName(project.project_title);
-
-      processedProjects.push({
-        id: project.id,
-        title: project.project_title,
-        description: generateDescription(project),
-        status: project.status === 'ongoing' ? 'in_progress' : project.status,
-        isAtRisk: isAtRisk,
-        budget: Math.round(budget),
-        tasks: { completed: completedTasks, total: totalTasks },
-        dueDate: dueDate,
-        teamMembers: teamMembers,
-        lastActivity: lastActivity,
-        icon: icon,
-        companyName: companyName,
-        rawProject: project
-      });
-    }
-
-    return processedProjects;
-  };
-
-  const getProjectIcon = (title) => {
-    const lowerTitle = title.toLowerCase();
-    if (lowerTitle.includes('restaurant') || lowerTitle.includes('food')) return 'utensils';
-    if (lowerTitle.includes('software') || lowerTitle.includes('code') || lowerTitle.includes('dev')) return 'code';
-    if (lowerTitle.includes('marketing') || lowerTitle.includes('brand')) return 'trending';
-    if (lowerTitle.includes('ecommerce') || lowerTitle.includes('shop') || lowerTitle.includes('operations')) return 'shopping';
-    if (lowerTitle.includes('launch') || lowerTitle.includes('startup')) return 'rocket';
-    if (lowerTitle.includes('financial') || lowerTitle.includes('analysis')) return 'trending';
-    return 'briefcase';
-  };
-
-  const getCompanyName = (title) => {
-    const titleWords = title.split(' ');
-    if (titleWords.length > 2) {
-      return `${titleWords[0]} ${titleWords[1]}`;
-    }
-    return title;
-  };
 
   const onSelectProject = (projectObj)=>{
     const id = projectObj.id;
@@ -239,23 +120,37 @@ const ProjectDashboard = () => {
     navigate(`/client-dashboard/projects/${id}`)
   }
 
-  const generateDescription = (project) => {
-    const jobTitles = project.jobs?.slice(0, 2).map(j => j.title).join(', ') || 'Various tasks';
-    return `End-to-end management including ${jobTitles.toLowerCase()}, strategic planning, and delivery optimization.`;
-  };
+  // Normalize projects strictly from backend data & PRD Ch. 14 helpers (no fabricated budget or client-side risk rules)
+  const normalizedProjects = useMemo(() => {
+    const rawList = Array.isArray(responseData?.projects) ? responseData.projects : [];
+    return rawList.map((project) => {
+      const taskStats = computeTaskCompletion(project?.analytics, project?.tasks);
+      const schedule = resolveSchedule(project);
+      const teamMembers = deduplicateMembers(project?.teams || project?.jobs);
+      const healthKey = normalizeHealthState(
+        project?.analytics?.health_state ?? project?.health_state
+      );
+      const lastActivityTs =
+        project?.last_activity_at || project?.analytics?.last_activity_at || null;
+      return {
+        ...project,
+        title: project?.project_title || project?.title || 'Untitled Project',
+        companyName: project?.workspace_name || project?.companyName || '',
+        teamMembers,
+        taskStats,
+        schedule,
+        dueDateLabel: formatShortDate(schedule?.due_at, true) || 'Unavailable',
+        dueDateShort: formatShortDate(schedule?.due_at, false) || 'Unavailable',
+        healthKey,
+        isAtRisk: healthKey === 'at-risk' || healthKey === 'overdue',
+        lastActivityLabel: computeRelativeActivity(lastActivityTs, nowMs),
+      };
+    });
+  }, [responseData?.projects, nowMs]);
 
-  const getLastActivity = (project) => {
-    const now = new Date();
-    const initDate = new Date(project.init_date);
-    const diffTime = Math.abs(now - initDate);
-    const diffHours = Math.ceil(diffTime / (1000 * 60 * 60));
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-    const diffWeeks = Math.ceil(diffTime / (1000 * 60 * 60 * 24 * 7));
-
-    if (diffHours < 24) return `${diffHours} hour${diffHours !== 1 ? 's' : ''} ago`;
-    if (diffDays < 7) return `${diffDays} day${diffDays !== 1 ? 's' : ''} ago`;
-    return `${diffWeeks} week${diffWeeks !== 1 ? 's' : ''} ago`;
-  };
+  useEffect(() => {
+    setProjectsData(normalizedProjects);
+  }, [normalizedProjects]);
 
   const handleChatAction = (action) => {
     if (action === 'start') {
@@ -275,25 +170,32 @@ const ProjectDashboard = () => {
   };
 
   useEffect(() => {
-    let filtered = responseData?.projects;
+    let filtered = normalizedProjects;
     if (activeTab === 'in_progress') {
-      filtered = filtered.filter(p => p.status === 'in_progress');
+      filtered = filtered.filter((p) => {
+        const s = String(p.status || '').toLowerCase();
+        return s === 'in_progress' || s === 'in-progress' || s === 'ongoing' || s === 'active';
+      });
     } else if (activeTab === 'completed') {
-      filtered = filtered.filter(p => p.status === 'completed');
+      filtered = filtered.filter((p) => {
+        const s = String(p.status || '').toLowerCase();
+        return s === 'completed' || s === 'achieved' || p.healthKey === 'completed';
+      });
     } else if (activeTab === 'at_risk') {
-      filtered = filtered.filter(p => p.isAtRisk);
+      filtered = filtered.filter((p) => p.isAtRisk);
     }
 
     if (searchQuery) {
-      filtered = filtered.filter(p => 
-        p.project_title.toLowerCase().includes(searchQuery?.toLowerCase()) ||
-        p.companyName.toLowerCase().includes(searchQuery?.toLowerCase())
+      const q = searchQuery.toLowerCase();
+      filtered = filtered.filter(
+        (p) =>
+          (p.project_title || '').toLowerCase().includes(q) ||
+          (p.companyName || '').toLowerCase().includes(q)
       );
     }
 
-
     setFilteredProjects(filtered);
-  }, [activeTab, searchQuery, responseData]);
+  }, [activeTab, searchQuery, normalizedProjects]);
 
 
 
@@ -419,56 +321,49 @@ const ProjectDashboard = () => {
             <div className="flex items-center justify-between mb-3 sm:mb-4 lg:mb-6 gap-2">
               <div className="flex items-center gap-1.5 sm:gap-2 flex-1 min-w-0">
                 <div className="flex -space-x-1.5 sm:-space-x-2 flex-shrink-0">
-                  {project?.jobs?.slice(0, 3).map((member, idx) => (
+                  {project?.teamMembers?.slice(0, 3).map((member, idx) => (
                     <div
-                      key={idx}
+                      key={member?.id || idx}
                       className="w-6 h-6 sm:w-7 sm:h-7 lg:w-8 lg:h-8 rounded-full bg-gradient-to-br from-blue-400 to-purple-500 border-2 border-white flex items-center justify-center text-white text-[9px] sm:text-[10px] lg:text-xs font-medium"
-                      title={`${member.employed_worker_info[idx]?.firstname} ${member.employed_worker_info[idx]?.lastname}`}
+                      title={`${member?.firstname || ''} ${member?.lastname || ''}`.trim()}
                     >
-                      {member.employed_worker_info[idx]?.firstname?.[0]?.toUpperCase()}
-                      {member.employed_worker_info[idx]?.lastname?.[0]?.toUpperCase()}
+                      {member?.firstname?.[0]?.toUpperCase()}
+                      {member?.lastname?.[0]?.toUpperCase()}
                     </div>
                   ))}
-                  {/* {projectProp?.teamMembers?.length > 3 && (
+                  {project?.teamMembers?.length > 3 && (
                     <div className="w-6 h-6 sm:w-7 sm:h-7 lg:w-8 lg:h-8 rounded-full bg-gray-200 border-2 border-white flex items-center justify-center text-gray-600 text-[9px] sm:text-[10px] lg:text-xs font-medium">
-                      +{projectProp.teamMembers.length - 3}
+                      +{project.teamMembers.length - 3}
                     </div>
                   )}
-                  {projectprop?.teamMembers?.length === 0 && (
-                    <div className="w-6 h-6 sm:w-7 sm:h-7 lg:w-8 lg:h-8 rounded-full bg-gray-100 border-2 border-white flex items-center justify-center text-gray-400 text-[9px] sm:text-[10px] lg:text-xs">
-                      --
-                    </div>
-                  )} */}
                 </div>
                 <span className="text-[10px] sm:text-xs text-gray-600 truncate">
-                   {project.jobs[index].employed_worker_info?.length === 1 ? 'member' : 'members'}
+                  {project?.teamMembers?.length || 0}{' '}
+                  {project?.teamMembers?.length === 1 ? 'member' : 'members'}
                 </span>
               </div>
               <span className="text-[10px] sm:text-xs text-gray-500 whitespace-nowrap flex-shrink-0">
-                {project.lastActivity}
+                {project.lastActivityLabel}
               </span>
             </div>
 
             <div className="grid grid-cols-3 gap-2 sm:gap-3 lg:gap-4 mb-3 sm:mb-4 lg:mb-6">
               <div className="border border-gray-200 bg-white rounded-md sm:rounded-lg p-2 sm:p-2.5 lg:p-3 text-center min-w-0">
-                <p className="text-[10px] sm:text-xs text-gray-500 mb-0.5 sm:mb-1 truncate">Budget</p>
+                <p className="text-[10px] sm:text-xs text-gray-500 mb-0.5 sm:mb-1 truncate">Allocated Budget</p>
                 <p className="font-semibold text-gray-900 text-[10px] sm:text-xs lg:text-sm break-words leading-tight">
-                  ${project?.budget?.toLocaleString()}
+                  {formatCurrency(project?.budget)}
                 </p>
               </div>
               <div className="border border-gray-200 rounded-md sm:rounded-lg bg-white p-2 sm:p-2.5 lg:p-3 text-center min-w-0">
                 <p className="text-[10px] sm:text-xs text-gray-500 mb-0.5 sm:mb-1 truncate">Tasks</p>
                 <p className="font-semibold text-gray-900 text-[10px] sm:text-xs lg:text-sm leading-tight">
-                  {formatTaskNumber(project?.tasks?.completed)}/{formatTaskNumber(project?.tasks?.total)}
+                  {formatTaskNumber(project?.taskStats?.completed)}/{formatTaskNumber(project?.taskStats?.total)}
                 </p>
               </div>
               <div className="border border-gray-200 bg-white rounded-md sm:rounded-lg p-2 sm:p-2.5 lg:p-3 text-center min-w-0">
                 <p className="text-[10px] sm:text-xs text-gray-500 mb-0.5 sm:mb-1 truncate">Due</p>
                 <p className="font-semibold text-gray-900 text-[10px] sm:text-xs lg:text-sm leading-tight break-words">
-                  {dueDate[index]?.toLocaleDateString('en-US', { 
-                    month: 'short', 
-                    day: 'numeric'
-                  })}
+                  {project.dueDateShort}
                 </p>
               </div>
             </div>
@@ -520,18 +415,14 @@ const ProjectDashboard = () => {
                   <p className="text-sm text-gray-600">{project?.companyName}</p>
                 </td>
                 <td className="px-6 py-4">
-                  <p className="text-sm font-medium text-gray-900">${project?.budget?.toLocaleString()}</p>
+                  <p className="text-sm font-medium text-gray-900">{formatCurrency(project?.budget)}</p>
                 </td>
                 <td className="px-6 py-4">
                   {getStatusBadge(project)}
                 </td>
                 <td className="px-6 py-4">
                   <p className="text-sm text-gray-600">
-                    {project.dueDate.toLocaleDateString('en-US', { 
-                      month: 'short', 
-                      day: 'numeric',
-                      year: 'numeric'
-                    })}
+                    {project.dueDateLabel}
                   </p>
                 </td>
                 <td className="px-6 py-4">
@@ -554,7 +445,7 @@ const ProjectDashboard = () => {
                 </td>
                 <td className="px-6 py-4">
                   <p className="text-sm text-gray-600">
-                    {formatTaskNumber(project?.tasks?.completed)}/{formatTaskNumber(project?.tasks?.total)}
+                    {formatTaskNumber(project?.taskStats?.completed)}/{formatTaskNumber(project?.taskStats?.total)}
                   </p>
                 </td>
                 <td className="px-6 py-4 text-center">
@@ -594,22 +485,19 @@ const ProjectDashboard = () => {
 
             <div className="grid grid-cols-2 gap-3 mb-3">
               <div>
-                <p className="text-xs text-gray-500 mb-0.5">Budget</p>
-                <p className="text-sm font-semibold text-gray-900">${project?.budget?.toLocaleString()}</p>
+                <p className="text-xs text-gray-500 mb-0.5">Allocated Budget</p>
+                <p className="text-sm font-semibold text-gray-900">{formatCurrency(project?.budget)}</p>
               </div>
               <div>
                 <p className="text-xs text-gray-500 mb-0.5">Tasks</p>
                 <p className="text-sm font-semibold text-gray-900">
-                  {formatTaskNumber(project?.tasks?.completed)}/{formatTaskNumber(project?.tasks?.total)}
+                  {formatTaskNumber(project?.taskStats?.completed)}/{formatTaskNumber(project?.taskStats?.total)}
                 </p>
               </div>
               <div>
                 <p className="text-xs text-gray-500 mb-0.5">Due Date</p>
                 <p className="text-sm font-semibold text-gray-900">
-                  {project.dueDate.toLocaleDateString('en-US', { 
-                    month: 'short', 
-                    day: 'numeric'
-                  })}
+                  {project.dueDateShort}
                 </p>
               </div>
               <div>

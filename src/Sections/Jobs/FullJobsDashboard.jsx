@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
   ChevronLeft, MessageSquare, Users, CheckSquare, Clock, AlertCircle,
   ArrowLeft, File, Calendar, RefreshCw, Briefcase, Bell
@@ -11,114 +11,42 @@ import AnalyticsComponent from './Analytics';
 import MessagesComponent from './MessagesLevel';
 import useAxiosGetRequest from '../../hooks/services/useAxiosGetRequest';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { useDispatch, useSelector } from 'react-redux';
-import { getEstimatedDate } from '../../store/slices/dateformatterSlice';
-import useJobs from '../../hooks/useJobs';
+import {
+  computeObjectiveTimeBar,
+  computeRelativeActivity,
+  computeTaskCompletion,
+  computeTaskDeadline,
+  formatCurrency,
+  formatPercent,
+  formatShortDate,
+  isFiniteNumber,
+  resolveSchedule,
+  useLiveServerClock,
+} from '../../utils/analytics/metrics';
 
 // --- HELPER: Date Formatter (Absolute) ---
-const formatDate = (dateString) => {
-  if (!dateString) return 'TBD';
-  const date = new Date(dateString);
-  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-};
+const formatDate = (dateString) => formatShortDate(dateString, true) || 'Unavailable';
 
-// --- HELPER: Relative Time (e.g., "2 hours ago") ---
-const getTimeAgo = (dateString) => {
-  if (!dateString) return '';
-  const date = new Date(dateString);
-  const now = new Date();
-  const seconds = Math.floor((now - date) / 1000);
-
-  if (seconds < 60) return 'Just now';
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes} min ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} hour${hours > 1 ? 's' : ''} ago`;
-  const days = Math.floor(hours / 24);
-  return `${days} day${days > 1 ? 's' : ''} ago`;
-};
-
-// --- HELPER: Calculate Due Date ---
-const calculateDueDate = (startDateString, durationWeeks) => {
-  if (!startDateString || !durationWeeks) return 'TBD';
-  const date = new Date(startDateString);
-  date.setDate(date.getDate() + (durationWeeks * 7));
-  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-};
-
-// --- 1. OVERVIEW TAB (Updated Layout & Columns) ---
+// --- 1. OVERVIEW TAB (PRD Chapter 14 compliant) ---
 const OverviewTab = ({ project, loading }) => {
-  // const { jobs, loading } = useJobs()
-  const [projectStatistics, setProjectStatistics] = useState({});
-  const [teamMember, setTeamMember] = useState([]);
-  const [unreadMessages, setUnreadMessages] = useState(0);
-  const {
-    estimatedDate,
-    completedCount,
-    totalCount,
-    budgets,
-    progress,
-    jobEstimatedDate,
-    teams
-  } = useSelector((state) => state.formatter);
-  const dispatch = useDispatch();
-  // const [serchQueryParams, setSearchQueryParama] = useSearchParams({
-  //   chat_type: chatType,
-  //   own_id: ownId,
-  //   recipient_id: recipientId
-  // });
-  // const {responseData} = useAxiosGetRequest(`chat?${serchQueryParams.toString()}`);
-
-
-  useEffect(() => {
-    if (project) {
-      const initdate = project.init_date;
-      const duration = project?.duration;
-      const projectStat = {
-        estimatedDate: initdate,
-        projectDuration: duration,
-        analytics: project.analytics,
-        budgets: project.budget
-      }
-
-      const statistics = {
-        estimatedDate,
-        completedCount,
-        totalCount,
-        budgets,
-        progress,
-        initDate: project.init_date
-      }
-      setTeamMember(project.employed_worker_info)
-      setProjectStatistics(statistics);
-
-      dispatch(getEstimatedDate(projectStat));
-
-      let unredMessageCount = 0;
-      // responseData?.message_history?.forEach((message => {
-      //   if(!message.is_read){
-      //     unredMessageCount ++;
-      //   }
-      //   return;
-      // }))
-      setUnreadMessages(unredMessageCount);
-    }
-  }, [project])
-
-  const getJobStat = useCallback((job) => {
-    let timer;
-    if (timer) {
-      clearTimeout(timer);
-    }
-    timer = setTimeout(() => {
-      dispatch(getEstimatedDate({ jobEstimatedDate: job.init_date, jobDuration: job.duration }));
-    }, 1000);
-    return () => clearTimeout(timer)
-  }, [jobEstimatedDate])
+  const [unreadMessages] = useState(0);
+  const schedule = useMemo(() => resolveSchedule(project), [project]);
+  const nowMs = useLiveServerClock(
+    schedule?.server_now || project?.analytics?.computed_at
+  );
+  const timeBar = useMemo(
+    () => computeObjectiveTimeBar(schedule, nowMs),
+    [schedule, nowMs]
+  );
+  const taskCompletion = useMemo(
+    () => computeTaskCompletion(project?.analytics, project?.tasks),
+    [project?.analytics, project?.tasks]
+  );
+  const teamMember = project?.employed_worker_info || [];
+  const getTimeAgo = (dateString) => computeRelativeActivity(dateString, nowMs);
 
   // Safe Access to Job Data
   const data = project;
-  const tasks = data?.tasks;
 
 
 
@@ -197,27 +125,50 @@ const OverviewTab = ({ project, loading }) => {
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <p className="text-[0.85em] font-medium text-[#151B25]">Start Date:</p>
-              <p className="text-[0.85em] font-medium text-gray-500">{formatDate(projectStatistics?.initDate)}</p>
+              <p className="text-[0.85em] font-medium text-gray-500">{formatDate(schedule?.start_at)}</p>
             </div>
             <div className="flex items-center justify-between">
               <p className="text-[0.85em] font-medium text-[#151B25]">Due Date:</p>
-              <p className="text-[0.85em] font-medium text-gray-500">{projectStatistics?.estimatedDate}</p>
+              <p className="text-[0.85em] font-medium text-gray-500">{formatDate(schedule?.due_at)}</p>
+            </div>
+            <div>
+              <div className="flex items-center justify-between text-xs mb-1">
+                <span className="text-gray-500">Time Used</span>
+                <span className={`font-semibold ${timeBar.isOverrun ? 'text-red-600' : 'text-gray-700'}`}>
+                  {formatPercent(timeBar.percent)}
+                </span>
+              </div>
+              <div className="w-full bg-gray-200 rounded-full h-1.5 overflow-hidden">
+                <div
+                  className={`${timeBar.isOverrun ? 'bg-red-500' : 'bg-blue-600'} h-1.5 rounded-full transition-all duration-500`}
+                  style={{ width: `${timeBar.trackWidth}%` }}
+                />
+              </div>
             </div>
           </div>
         </div>
 
-        {/* Card 2: Tasks Progress */}
+        {/* Card 2: Tasks Progress (strictly Task Completion — NOT elapsed duration, PRD 14.2 & 14.12) */}
         <div className="bg-white rounded-lg p-4 border border-gray-200 shadow-sm">
           <div className='flex flex-row justify-between items-center mb-4'>
             <h3 className="text-gray-600 text-sm font-medium">Tasks</h3>
             <span className="bg-blue-50 text-blue-600 text-xs font-normal px-2 py-1 rounded-full">
-              {projectStatistics?.completedCount}/{projectStatistics?.totalCount} Done
+              {taskCompletion.completed}/{taskCompletion.total} Done
             </span>
           </div>
-          <p className="text-3xl font-bold text-[#151B25] mb-1">{Math.floor(project?.analytics['duration_progress_percent'])}%</p>
-          <p className="text-xs text-gray-500 mb-4">Completion Rate</p>
-          <div className="w-full bg-gray-200 rounded-full h-2">
-            <div className="bg-blue-600 h-2 rounded-full transition-all duration-500" style={{ width: `${Math.floor(project?.analytics['duration_progress_percent'])}%` }}></div>
+          <p className="text-3xl font-bold text-[#151B25] mb-1">
+            {formatPercent(taskCompletion.percent)}
+          </p>
+          <p className="text-xs text-gray-500 mb-4">Task Completion</p>
+          <div className="w-full bg-gray-200 rounded-full h-2 overflow-hidden">
+            <div
+              className="bg-blue-600 h-2 rounded-full transition-all duration-500"
+              style={{
+                width: isFiniteNumber(taskCompletion.percent)
+                  ? `${Math.min(Math.max(taskCompletion.percent, 0), 100)}%`
+                  : '0%',
+              }}
+            ></div>
           </div>
         </div>
 
@@ -300,8 +251,13 @@ const OverviewTab = ({ project, loading }) => {
                 ) : project.tasks.length > 0 ? (
                   <>
                     {project.tasks.slice(0, 4).map((task, idx) => {
+                      const taskDueMs = computeTaskDeadline(
+                        task.start_at || task.init_date || project?.init_date,
+                        task.completion_time,
+                        task.due_at || task.deadline
+                      );
                       return (
-                        <tr key={idx}>
+                        <tr key={task.id || idx}>
                           <td className="px-6 py-4">
                             <p className="text-sm font-medium text-gray-900 line-clamp-1" title={task.title}>{task.title}</p>
                           </td>
@@ -309,7 +265,7 @@ const OverviewTab = ({ project, loading }) => {
                             {task.employed_worker_info?.[0]?.firstname || "Client Name"}
                           </td>
                           <td className="px-6 py-4 text-sm text-gray-500">
-                            {new Date(Date.now() + (task.completion_time) * 24 * 60 * 60 * 1000).toDateString()}
+                            {formatShortDate(taskDueMs, true) || 'Unavailable'}
                           </td>
                           <td className="px-6 py-4">
                             <span className={`inline-flex px-3 py-1 rounded-full text-xs font-medium uppercase ${getStatusColor(task.status)}`}>
@@ -471,8 +427,6 @@ const DocumentsTab = ({ project }) => (
 // --- MAIN COMPONENT ---
 export default function FullJobsDashboard() {
   const [activeTab, setActiveTab] = useState('overview');
-  const dispatch = useDispatch();
-  const { budgets } = useSelector((state) => state.formatter)
 
   const [searchParams, setSearchParams] = useSearchParams()
   useEffect(() => {
@@ -484,14 +438,10 @@ export default function FullJobsDashboard() {
   const navigate = useNavigate();
   const { id: routeId } = useParams();
   const id = routeId || sessionStorage.getItem('JOB_ID');
-  const { responseData, isLoading } = useAxiosGetRequest(`jobs/${id}`);
+  const { responseData, isLoading } = useAxiosGetRequest(id ? `jobs/${id}` : null);
   const goBack = () => {
     navigate('/freelancer-dashboard/jobs')
   }
-
-  useEffect(() => {
-    dispatch(getEstimatedDate({ budgets: responseData?.job?.budget }))
-  }, [responseData?.job])
 
   // const data = projects.rawJob || projects;
   // const todoCount =  responseData?.project.tasks?.filter(t => t.status === 'to-do').length;
@@ -537,7 +487,7 @@ export default function FullJobsDashboard() {
 
           <div>
             <button className="p-6 bg-[#2255D7] text-white text-sm font-semibold rounded-lg hover:bg-blue-700 transition-colors">
-              Custom Offer: ${budgets}
+              Allocated Budget: {formatCurrency(responseData?.job?.budget)}
             </button>
           </div>
         </div>

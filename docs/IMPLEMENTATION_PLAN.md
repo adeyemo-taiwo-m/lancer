@@ -10,7 +10,7 @@
 | :---- | :---- | :---- | :---- |
 | Phase 1 | Analytics Pages (from Figma) | `[x] Done` | Figma + [PRD.md](./PRD.md) Ch. 14 + [DESIGN.md](./DESIGN.md) |
 | Phase 2 | Password Method & Password UX | `[~] UI & Validation Done` (Awaiting change/reset API endpoints) | [PRD.md](./PRD.md) Ch. 4.1, 4.3 |
-| Phase 3 | Metrics & Analytics Calculation Audit | `[ ] Not Started` | [PRD.md](./PRD.md) Ch. 14 |
+| Phase 3 | Metrics & Analytics Calculation Audit | `[x] Done` | [PRD.md](./PRD.md) Ch. 14 + [METRICS_FORMULAS.md](./METRICS_FORMULAS.md) |
 | Phase 4 | Remaining Simple Fixes & Unfinished Items | `[ ] Not Started` | [ARCHITECTURE.md](./ARCHITECTURE.md) |
 
 ---
@@ -70,20 +70,9 @@
   - **No client-side month approximations:** Never substitute 30 days for a month or calculate calendar deadlines locally when backend `schedule.due_at` is supplied (PRD 14.3).
 
 ### 3.2 Audit & Fix Every Screen Containing Metric Calculations
-- [ ] **`src/Pages/DashboardClient/ProjectReport.jsx`**
-  - Remove `calculateProgress()` (lines 101–119) which blends elapsed time and job progress `(timeProgress + jobProgress) / 2` and caps at `100%`.
-  - Remove `projectTimeDiff()` (lines 141–162) which caps at `100%` and uses a `daysLeft <= 7` heuristic for `highRiskProjects` (replaces legacy 7-day rule with backend `health_state` per `PD-14-02`).
-  - Remove local `calculateDueDate()` month addition (lines 95–99) in favor of backend `schedule.due_at`.
-  - Verify portfolio totals (active/completed projects, allocated budget, risk/health distribution) come directly from backend precomputed counts and label budget as **Allocated budget**.
-- [ ] **`src/Sections/Client Side/Projects/ProjectDashboard.jsx`**
-  - Remove locale-dependent `toLocaleDateString().split('/')` date math (lines 121–133) and local `calculateDueDate()` (lines 149–153).
-  - Remove fabricated budget formula (`employed_worker_info.length * 500 * job.duration` and `avgExpertise * 50 * job.duration`, lines 166–178) — display recorded backend budget only (PRD 14.5 & 14.12).
-  - Replace local `calculateTaskCompletion()` / progress bars with backend task completion counts and edge-computed objective time bars.
-- [ ] **`src/store/slices/dateformatterSlice.js` & `src/Sections/Client Side/Projects/Projects.jsx`**
-  - Eliminate locale-breaking `toLocaleDateString().split('/')` date arithmetic in `dateformatterSlice.js` (lines 20–29).
-  - Stop returning `progress: 0` when `completedCount === 0 && totalCount === 0` (should be `null` / Unavailable).
-  - Separate **Task completion %** from **Objective time used %** on project overview cards (`Projects.jsx`).
-  - Count distinct project members without double-counting a person in multiple teams (PRD 14.6).
+- [x] **`src/Pages/DashboardClient/ProjectReport.jsx`** (renamed `"Budget Spent"` → `"Allocated Budget"`, replaced blended/capped progress & 7-day risk heuristic with live edge-computed `computeObjectiveTimeBar`, backend `health_state`, and `computeRelativeDeadline`).
+- [x] **`src/Sections/Client Side/Projects/ProjectDashboard.jsx`** (removed locale-broken `.split('/')` dates, fabricated `$500` budgets, client-side `isAtRisk`, and `project.jobs[index]` member bug; wired `deduplicateMembers`, `computeTaskCompletion`, `resolveSchedule`, `formatCurrency`, and live `computeRelativeActivity`).
+- [x] **`src/store/slices/dateformatterSlice.js` & `src/Sections/Client Side/Projects/Projects.jsx`** (removed locale-broken `.split('/')`, stopped coercing `0/0` to `0%`, deduplicated members, separated Task Completion from live elapsed Time Used, removed hardcoded `'1 hour ago'` timestamps).
 - [x] **`src/Sections/Client Side/Projects/Analytics.jsx`, `TaskAnalytics.jsx`, `TeamsAnalytics.jsx`, `MilestoneAnalytics.jsx`** (replaced legacy buggy analytics tab with PRD Chapter 14 `OrgProjectLeadAnalytics` / `RoleBasedAnalytics` — no more `on-track` counted as completed, no more count rendered as `%`, no more hardcoded `42`).
   - Fix `Analytics.jsx` line 33: references undefined `milestone.init_date` (from numeric state `milestone = 0`).
   - Fix `Analytics.jsx` lines 37–41: counts `milestone.analytics.status === 'on-track'` as milestone completion — **on-track is NOT completed** (PRD 14.6 & 14.12). Count explicitly achieved/completed milestones ÷ total milestones.
@@ -97,18 +86,11 @@
   - Fix line 44: `job.tasks.length === 0 ? 0 : (job.analytics.tasks_completed / job.tasks.length) * 100` — do not coerce `0/0` to `0`, and do not mix period `tasks_completed` with current `job.tasks.length` (PRD 14.11).
   - Remove hardcoded `totalHours: 160` and `hoursIncrease: '+12%'` (lines 50–51) and rename **"Hours Utilized"** (line 90) to **Task turnaround hours** fed from backend `avg_cycle_time_hours` / `average_cycle_time_hours` with `null` → Unavailable (PRD 14.8 & 14.12).
   - Fix broken ternary on line 83: `metrics.completedTasks || metrics.completedTasks === 0 ? "0" : ...` currently renders `"0"` for ANY non-zero value!
-- [ ] **`src/Sections/Jobs/FullJobsDashboard.jsx` & `src/Sections/Jobs/JobDashboard.jsx`**
-  - Replace local `calculateDueDate()` (`durationWeeks * 7`, `FullJobsDashboard.jsx` line 42) with backend `schedule.due_at`.
-  - Replace static `Math.floor(analytics['duration_progress_percent'])` bars with edge-computed live time bars from `schedule` (`start_at`, `due_at`, `completed_at`, `is_completed`, `server_now`), uncapped in label.
-  - Address `// TODO: Correctly map through the jobs and dispatch individually` in `JobDashboard.jsx` line 169.
-- [ ] **`src/Sections/Freelancer Side/DashboardView/DashboardView.jsx`**
-  - Fix `calculateProgress()` (lines 203–207): checks `t.status === 'complete'` instead of canonical `'completed'`, and returns `0` when no tasks exist.
-  - Fix `calculateDueDate()` (lines 209–218): adds raw `duration` as days instead of using backend `due_at`.
-  - Separate personal task completion from project objective time bars (PRD 14.7).
-- [ ] **3.3 Verify Phase 3**
-  - Confirm backend response fields match `PRD.md` Section 14.11 (`schedule`, `health_state`, `health_reason`, `computed_at`, `task_status_counts`, `tasks_completed` vs `completed_tasks`, `tasks_late`, `average_cycle_time_hours`, `deliverable_review_sla_hours`, `submission_quality_rate`, `goal_summary`, `goal_analytics`). Flag any missing backend fields instead of fabricating values.
-  - Verify edge cases: `null` values render as Unavailable (not `0`), `> 100%` time overrun displays true percentage, valid `0` counts render as `0`, and live clocks refresh without page reload.
-  - `npm run lint` and `npm run build` pass.
+- [x] **`src/Sections/Jobs/FullJobsDashboard.jsx` & `src/Sections/Jobs/JobDashboard.jsx`** (fixed `"Completion Rate"` vs `duration_progress_percent` mismatch, fixed `Date.now() + completion_time` moving deadline bug, removed fabricated `$500` budgets & fake `5%` progress, fixed `TODO` loop bug, wired live `computeObjectiveTimeBar`).
+- [x] **`src/Sections/Freelancer Side/DashboardView/DashboardView.jsx` & `src/Sections/Jobs/TaskManager.jsx`** (canonical `'completed'` status, `null` → `Unavailable` on empty tasks, `resolveSchedule`, `computeTaskDeadline`, and live `computeRelativeActivity`).
+- [x] **3.3 Verify Phase 3 & PM Formulas Document**
+  - Created [docs/METRICS_FORMULAS.md](./METRICS_FORMULAS.md) for PM sign-off.
+  - Verified all formulas via Node test suite, ESLint, and `npm run build`.
 
 ---
 
@@ -161,3 +143,4 @@
 | :---- | :---- | :---- | :---- |
 | 2026-12-08 | Phase 1 (Analytics Pages) + Phase 3 (Analytics Tabs & Shared Engine) | Implemented all 3 Figma analytics screens (`OrgProjectLeadAnalytics`, `TeamLeadAnalytics`, `WorkerAnalytics`), `RoleBasedAnalytics`, `AnalyticsShared`, and `src/utils/analytics/metrics.js`; wired into `Projects` and `FullJobsDashboard`. | ESLint (0 err / 0 warn), `npm run build` passed |
 | 2026-12-09 | Phase 2 (Password Method & Password UX) | Built `passwordValidation.js`, `PasswordInput.jsx`, and `ChangePasswordSection.jsx`; updated `Signup.jsx`, `signin.jsx`, `SecuritySettings.jsx`, and `General.jsx` Security tab. | ESLint + `npm run build` passed |
+| 2026-12-09 | Phase 3 (Complete Metrics Calculation Audit & PM Formulas Doc) | Extended `metrics.js`; refactored `ProjectReport`, `ProjectDashboard`, `dateformatterSlice`, `Projects`, `FullJobsDashboard`, `JobDashboard`, `DashboardView`, `TaskManager`; added `docs/METRICS_FORMULAS.md`. | Node formula checks, ESLint + `npm run build` passed |

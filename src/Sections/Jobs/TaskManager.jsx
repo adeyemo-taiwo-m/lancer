@@ -1,26 +1,19 @@
 import React, { useState } from 'react';
 import { Search, Filter } from 'lucide-react';
+import { computeTaskDeadline, formatShortDate } from '../../utils/analytics/metrics';
 
 export default function TaskDashboard({ tasks = [], jobTitle = "Untitled Job", startDate = null }) {
   const [activeFilter, setActiveFilter] = useState('All Tasks');
   const [searchQuery, setSearchQuery] = useState('');
 
-  // --- 1. Helper: Calculate Due Date ---
+  // --- 1. Helper: Calculate Due Date (PRD 14.8: due_at or start_at + completion_time days; null => Unavailable) ---
   const getDueDate = (task) => {
-    // Priority 1: Use specific submission_time from API if available
-    if (task.submission_time) {
-      const date = new Date(task.submission_time);
-      return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-    }
-
-    // Priority 2: Calculate based on Project Start Date + Duration (days)
-    if (startDate && task.completion_time) {
-      const date = new Date(startDate);
-      date.setDate(date.getDate() + parseInt(task.completion_time));
-      return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-    }
-
-    return 'TBD';
+    const deadlineMs = computeTaskDeadline(
+      task.start_at || task.init_date || startDate,
+      task.completion_time,
+      task.due_at || task.deadline
+    );
+    return formatShortDate(deadlineMs, true) || 'Unavailable';
   };
 
   // --- 2. Helper: Status Badge Styles ---

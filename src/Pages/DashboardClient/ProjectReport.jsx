@@ -15,18 +15,25 @@ import useZone from '../../utils/file/useZone';
 import useAxiosPrivate from '../../Components/axios/useAxiosPrivate';
 import TableComponent from '../../utils/table/TableComponent';
 import Pagination from '../../utils/components/pagination';
+import {
+  computeObjectiveTimeBar,
+  computeRelativeActivity,
+  computeRelativeDeadline,
+  formatCurrency,
+  formatPercent,
+  formatShortDate,
+  isFiniteNumber,
+  normalizeHealthState,
+  resolveSchedule,
+  sumAllocatedBudget,
+  useLiveServerClock,
+} from '../../utils/analytics/metrics';
 
 // divic18682@preparmy.com
 const INVITE_URL = 'employees/invite';
 const EMPLOYEE_URL = 'employees/view';
 const DynamicDashboard = () => {
   const [notifications, setNotifications] = useState([]);
-  const [highRiskProjects, setHighRiskProjects] = useState([]);
-  const [activeProjects, setActiveProjects] = useState(0);
-  const [completedProjects, setCompletedProjects] = useState(0);
-  const [upcomingDeadline, setUpcomingDeadline] = useState(0);
-  const [projectPercentage, setProjectPercentage] = useState([]);
-  const [budget, setBudget] = useState(0);
   const [aiAssistanceList, setAiAssistantList] = useState([{ id: 1, agentName: 'Client Assistant', agentType: ASSISTANT_ID }]);
   const [isAssistantOpen, setisAiAssistantOpen] = useState(false);
   const [assistantType, setAssistantType] = useState({ id: 1, agentName: 'Client Assistant', agentType: ASSISTANT_ID });
@@ -59,6 +66,7 @@ const DynamicDashboard = () => {
   const { profileData } = useProfile();
   const request = useAxiosPrivate();
   const { responseData: projectsData, isLoading } = useAxiosGetRequest('projects');
+  const nowMs = useLiveServerClock(projectsData?.server_now);
 
   // --- NOTIFICATION HELPERS ---
   const getNotificationConfig = (type) => {
@@ -76,47 +84,8 @@ const DynamicDashboard = () => {
 
   const toggleChat = () => setIsChatOpen(prev => !prev);
 
-  // --- HELPERS ---
-  const getTimeAgo = (dateInput) => {
-    const date = new Date(dateInput);
-    const now = new Date();
-    const diff = now - date;
-    const minutes = Math.floor(diff / 60000);
-    const hours = Math.floor(diff / 3600000);
-    const days = Math.floor(diff / 86400000);
-
-    if (minutes < 1) return 'Just now';
-    if (minutes < 60) return `${minutes} minutes ago`;
-    if (hours < 24) return `${hours} hours ago`;
-    if (days < 7) return `${days} days ago`;
-    return date.toLocaleDateString();
-  };
-
-  const calculateDueDate = (initDate, durationMonths) => {
-    const date = new Date(initDate);
-    date.setMonth(date.getMonth() + durationMonths);
-    return date;
-  };
-
-  const calculateProgress = (project) => {
-    const initDate = new Date(project.init_date);
-    const dueDate = calculateDueDate(project.init_date, project.duration);
-    const now = new Date();
-
-    const totalDuration = dueDate - initDate;
-    const elapsed = now - initDate;
-    const timeProgress = Math.min(Math.max((elapsed / totalDuration) * 100, 0), 100);
-
-    if (project.jobs && project.jobs.length > 0) {
-      const completedJobs = project.jobs.filter(job =>
-        job.status === 'completed' || job.employed_worker_info?.length > 0
-      ).length;
-      const jobProgress = (completedJobs / project.jobs.length) * 100;
-      return Math.round((timeProgress + jobProgress) / 2);
-    }
-
-    return Math.round(timeProgress);
-  };
+  // --- HELPERS (PRD Chapter 14 compliant) ---
+  const getTimeAgo = (dateInput) => computeRelativeActivity(dateInput, nowMs);
 
   const createNewProject = () => {
     setIsChatOpen(true);
@@ -134,72 +103,70 @@ const DynamicDashboard = () => {
     }
   };
 
-  // Note thattoLocaleDateString().split("/")
-  // format differs across browsers/devices (mobile returns "23/5/2026", desktop
-  // returns "5/23/2026"), causing month/day to swap and producing negative percentages.
-  // Now uses pure Date arithmetic which is identical on every platform.
-  const projectTimeDiff = (name, pObj) => {
-    const initDate = new Date(pObj.init_date);
-    const dateNow = new Date();
+  // Portfolio aggregates derived strictly from recorded backend fields & PRD Ch. 14 rules
+  const portfolioSummary = useMemo(() => {
+    const list = Array.isArray(projectsData?.projects) ? projectsData.projects : [];
+    const seenIds = new Set();
+    let activeCount = 0;
+    let completedCount = 0;
+    const deadlineItems = [];
 
-    // Add duration months directly on the Date object — no locale string parsing
-    const finalDate = new Date(initDate);
-    finalDate.setMonth(finalDate.getMonth() + pObj.duration);
+    list.forEach((project, idx) => {
+      const pid = project?.id ?? idx;
+      if (seenIds.has(pid)) return;
+      seenIds.add(pid);
 
-    const diffMs   = finalDate - dateNow;
-    const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+      const schedule = resolveSchedule(project);
+      const statusNorm = String(project?.status || '').trim().toLowerCase();
+      const healthKey = normalizeHealthState(
+        project?.analytics?.health_state ?? project?.health_state
+      );
+      const isCompleted =
+        schedule?.is_completed === true ||
+        statusNorm === 'completed' ||
+        statusNorm === 'achieved' ||
+        healthKey === 'completed';
 
-    if (name === 'upcomingDeadline') {
-      return diffDays;
-    } else {
-      const stipulatedDayMs = finalDate - initDate;
-      const totaldays       = Math.ceil(stipulatedDayMs / (1000 * 60 * 60 * 24));
-      const daysLeftInPercentage = Math.ceil(100 - (diffDays / totaldays) * 100);
-      if (daysLeftInPercentage >= 100) return 100;
-      if (daysLeftInPercentage < 0) return 0;   // guard: never show negative
-      return daysLeftInPercentage;
-    }
-  };
-
-
-  const projects = (p) => {
-    if (!p) return;
-
-    let totalBudget       = 0;
-    let percentages       = [];
-    let activeCount       = 0;
-    let completedCount    = 0;
-    let upcomingCount     = 0;
-    const highRisk        = [];
-
-    p.forEach((project) => {
-      totalBudget += project.budget ?? 0;
-
-      const percentage = projectTimeDiff('projectInPercentage', project);
-      percentages.push(percentage);
-
-      const daysLeft = projectTimeDiff('upcomingDeadline', project);
-
-      if (project.status !== 'completed') {
-        activeCount += 1;
-        if (daysLeft <= 7) {
-          upcomingCount += 1;
-          const dueDate = calculateDueDate(project.init_date, project.duration);
-          highRisk.push({ ...project, dueDate });
-        }
-      } else {
+      if (isCompleted) {
         completedCount += 1;
+      } else if (statusNorm !== 'archived') {
+        activeCount += 1;
+        if (schedule?.due_at || healthKey === 'at-risk' || healthKey === 'overdue') {
+          deadlineItems.push({
+            ...project,
+            schedule,
+            healthKey,
+            dueMs: schedule?.due_at ? Date.parse(schedule.due_at) : Number.POSITIVE_INFINITY,
+          });
+        }
       }
     });
 
-    
-    setBudget(totalBudget);
-    setProjectPercentage(percentages);
-    setActiveProjects(activeCount);
-    setCompletedProjects(completedCount);
-    setUpcomingDeadline(upcomingCount);
-    setHighRiskProjects(highRisk);
-  };
+    // Sort open projects with valid deadlines earliest-first (keeping overdue work at top per PRD 14.7)
+    deadlineItems.sort((a, b) => a.dueMs - b.dueMs);
+    const { total: allocatedBudget } = sumAllocatedBudget(list);
+
+    return {
+      activeProjects: activeCount,
+      completedProjects: completedCount,
+      allocatedBudget,
+      upcomingDeadlineCount: deadlineItems.filter(
+        (p) =>
+          p.healthKey === 'at-risk' ||
+          p.healthKey === 'overdue' ||
+          Number.isFinite(p.dueMs)
+      ).length,
+      deadlineProjects: deadlineItems,
+    };
+  }, [projectsData?.projects]);
+
+  const {
+    activeProjects,
+    completedProjects,
+    allocatedBudget,
+    upcomingDeadlineCount: upcomingDeadline,
+    deadlineProjects: highRiskProjects,
+  } = portfolioSummary;
 
   const handleProject = (id) => {
     sessionStorage.setItem('PROJECT_ID', id);
@@ -294,10 +261,9 @@ const DynamicDashboard = () => {
   }, [viewEmployee])
 
   useEffect(() => {
-    projects(projectsData?.projects);
     const agentStacks = new Map();
     projectsData?.projects?.forEach((project, index) => {
-      const agent = { id: index, agentName: `Project Manger ${index + 1}`, agentType: project?.agent_stack[0] };
+      const agent = { id: index, agentName: `Project Manger ${index + 1}`, agentType: project?.agent_stack?.[0] };
       agentStacks.set(index, agent);
     });
 
@@ -507,8 +473,8 @@ const DynamicDashboard = () => {
                           <DollarSign className="text-white" size={24} />
                         </div>
                       </div>
-                      <h3 className="text-gray-600 text-sm font-medium mb-1">Budget Spent</h3>
-                      <p className="text-3xl font-bold text-gray-900">${budget}</p>
+                      <h3 className="text-gray-600 text-sm font-medium mb-1">Allocated Budget</h3>
+                      <p className="text-3xl font-bold text-gray-900">{formatCurrency(allocatedBudget)}</p>
                     </div>
 
                     <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-100">
@@ -534,13 +500,15 @@ const DynamicDashboard = () => {
 
                       <div className="space-y-0">
                         {projectsData && projectsData?.projects?.slice(0, 2).map((projectObj, index) => {
-                          const dueDate = calculateDueDate(projectObj.init_date, projectObj.duration);
+                          const schedule = resolveSchedule(projectObj);
+                          const timeBar = computeObjectiveTimeBar(schedule, nowMs);
+                          const dueDateLabel = formatShortDate(schedule?.due_at, true) || 'Unavailable';
                           const { projects: projectsList } = projectsData;
                           const isLast = index === projectsList.slice(0, 2).length - 1;
 
                           return (
                             <div
-                              key={index}
+                              key={projectObj?.id || index}
                               onClick={() => handleProject(projectObj?.id)}
                               className={`border-t border-gray-100 p-4 hover:bg-blue-50 cursor-pointer transition-colors ${isLast ? 'border-b border-gray-100' : ''}`}
                             >
@@ -556,23 +524,21 @@ const DynamicDashboard = () => {
 
                               <div className="mb-3">
                                 <div className="flex items-center justify-between mb-2">
-                                  <span className="text-sm text-gray-700">Progress</span>
-                                  <span className="text-sm font-semibold text-gray-700">{projectPercentage[index]}%</span>
+                                  <span className="text-sm text-gray-700">Time Used</span>
+                                  <span className={`text-sm font-semibold ${timeBar.isOverrun ? 'text-red-600' : isFiniteNumber(timeBar.percent) ? 'text-gray-700' : 'text-gray-400'}`}>
+                                    {formatPercent(timeBar.percent)}
+                                  </span>
                                 </div>
-                                <div className="w-full bg-gray-200 rounded-full h-3">
+                                <div className="w-full bg-gray-200 rounded-full h-3 overflow-hidden">
                                   <div
-                                    className="bg-blue-600 h-full rounded-full transition-all duration-300"
-                                    style={{ width: `${projectPercentage[index]}%` }}
+                                    className={`${timeBar.isOverrun ? 'bg-red-500' : 'bg-blue-600'} h-full rounded-full transition-all duration-300`}
+                                    style={{ width: `${timeBar.trackWidth}%` }}
                                   ></div>
                                 </div>
                               </div>
 
                               <div className="text-sm text-gray-500">
-                                Due: {dueDate.toLocaleDateString('en-US', {
-                                  month: 'numeric',
-                                  day: 'numeric',
-                                  year: 'numeric'
-                                })}
+                                Due: {dueDateLabel}
                               </div>
                             </div>
                           );
@@ -628,39 +594,29 @@ const DynamicDashboard = () => {
                     ) : (
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {highRiskProjects.slice(0, 2).map((project, index) => {
-                          const now = new Date();
-                          const daysUntilDue = Math.ceil((project.dueDate - now) / (1000 * 60 * 60 * 24));
-
-                          let timeLabel = '';
-                          let colorClass = '';
-
-                          if (daysUntilDue < 0) {
-                            timeLabel = 'Overdue'; colorClass = 'bg-red-100 text-red-700';
-                          } else if (daysUntilDue === 0) {
-                            timeLabel = 'Today'; colorClass = 'bg-red-50 text-red-700';
-                          } else if (daysUntilDue === 1) {
-                            timeLabel = 'Tomorrow'; colorClass = 'bg-red-50 text-red-700';
-                          } else if (daysUntilDue <= 7) {
-                            timeLabel = `${daysUntilDue} days`; colorClass = 'bg-yellow-50 text-yellow-700';
-                          } else if (daysUntilDue <= 30) {
-                            timeLabel = `${Math.ceil(daysUntilDue / 7)} weeks`; colorClass = 'bg-blue-50 text-blue-700';
-                          } else {
-                            timeLabel = `${Math.ceil(daysUntilDue / 30)} months`; colorClass = 'bg-gray-50 text-gray-700';
-                          }
+                          const rel = computeRelativeDeadline(project.schedule?.due_at, nowMs);
+                          const colorClass = rel.isOverdue
+                            ? 'bg-red-100 text-red-700'
+                            : rel.daysDelta !== null && rel.daysDelta <= 7
+                            ? 'bg-yellow-50 text-yellow-700'
+                            : rel.daysDelta !== null
+                            ? 'bg-blue-50 text-blue-700'
+                            : 'bg-gray-100 text-gray-600';
 
                           return (
                             <div
                               key={project.id || index}
+                              onClick={() => handleProject(project.id)}
                               className="flex items-center justify-between p-4 border border-gray-200 rounded-lg cursor-pointer hover:bg-gray-50 transition-colors"
                             >
                               <div className="flex-1 min-w-0 mr-4">
                                 <h3 className="font-semibold text-gray-900 truncate">{project.project_title}</h3>
                                 <p className="text-sm text-gray-500 truncate">
-                                  {project.jobs?.length || 0} {project.jobs?.length === 1 ? 'job' : 'jobs'}
+                                  {project.jobs?.length || 0} {project.jobs?.length === 1 ? 'team' : 'teams'}
                                 </p>
                               </div>
-                              <div className={`text-right font-semibold px-3 py-1 rounded-lg whitespace-nowrap ${colorClass}`}>
-                                {timeLabel}
+                              <div className={`text-right font-semibold px-3 py-1 rounded-lg whitespace-nowrap text-xs ${colorClass}`}>
+                                {rel.label}
                               </div>
                             </div>
                           );

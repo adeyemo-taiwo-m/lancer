@@ -399,3 +399,174 @@ export function buildLookbackQuery(lookbackId) {
   }
   return params.toString();
 }
+
+/**
+ * Pure UTC calendar-month addition without locale string parsing or 30-day approximations.
+ * Used strictly as a fallback when legacy payloads omit backend-resolved `schedule.due_at`.
+ */
+export function addCalendarMonthsUtc(startMs, months) {
+  if (!isFiniteNumber(startMs) || !isFiniteNumber(months) || months <= 0) return null;
+  const start = new Date(startMs);
+  const wholeMonths = Math.trunc(months);
+  const targetYear = start.getUTCFullYear();
+  const targetMonth = start.getUTCMonth() + wholeMonths;
+  const day = start.getUTCDate();
+
+  // Clamp day to end of target month (e.g., Jan 31 + 1 month -> Feb 28/29)
+  const lastDayOfTargetMonth = new Date(
+    Date.UTC(targetYear, targetMonth + 1, 0)
+  ).getUTCDate();
+  const clampedDay = Math.min(day, lastDayOfTargetMonth);
+
+  return Date.UTC(
+    targetYear,
+    targetMonth,
+    clampedDay,
+    start.getUTCHours(),
+    start.getUTCMinutes(),
+    start.getUTCSeconds(),
+    start.getUTCMilliseconds()
+  );
+}
+
+/**
+ * Resolves a normalized objective schedule for Projects, Milestones, Goals, or Teams.
+ * Priority:
+ * 1. Backend-supplied `analytics.schedule` or `entity.schedule` (PRD 14.3 & 14.11).
+ * 2. Safe legacy fallback using `init_date` + `due_at` (or calendar-month `duration`),
+ *    preserving PRD 14.3 invariant: completed objectives without `completed_at` never
+ *    continue counting to the present.
+ */
+export function resolveSchedule(entity) {
+  if (!entity || typeof entity !== 'object') return null;
+
+  const explicit = entity?.analytics?.schedule || entity?.schedule;
+  if (explicit && typeof explicit === 'object') {
+    return {
+      start_at: explicit.start_at ?? null,
+      due_at: explicit.due_at ?? null,
+      completed_at: explicit.completed_at ?? null,
+      is_completed: Boolean(explicit.is_completed),
+      server_now: explicit.server_now ?? entity?.analytics?.server_now ?? null,
+    };
+  }
+
+  const startAt = entity.start_at || entity.init_date || null;
+  const startMs = toTimestampMs(startAt);
+  const explicitDue = entity.due_at || entity.deadline || null;
+
+  let resolvedDueAt = explicitDue;
+  if (!resolvedDueAt && startMs !== null && isFiniteNumber(Number(entity.duration)) && Number(entity.duration) > 0) {
+    const dueMs = addCalendarMonthsUtc(startMs, Number(entity.duration));
+    if (dueMs !== null) resolvedDueAt = new Date(dueMs).toISOString();
+  }
+
+  const statusNorm = String(entity.status || '').trim().toLowerCase();
+  const isCompleted =
+    entity.is_completed === true ||
+    statusNorm === 'completed' ||
+    statusNorm === 'achieved';
+
+  return {
+    start_at: startAt,
+    due_at: resolvedDueAt,
+    completed_at: entity.completed_at || null,
+    is_completed: isCompleted,
+    server_now: entity?.analytics?.server_now ?? entity?.analytics?.computed_at ?? null,
+  };
+}
+
+/**
+ * Canonical task completion summary (PRD 14.2 & 14.11).
+ * - Counts each applicable non-archived Task once.
+ * - Returns percent: null (Unavailable) when total === 0 (never coerces null/empty to 0%).
+ */
+export function computeTaskCompletion(analytics, fallbackTasks = []) {
+  const dist = extractTaskDistribution(analytics, fallbackTasks);
+  const completed = dist.counts.completed;
+  const total = dist.totalTasks;
+
+  let percent = null;
+  if (isFiniteNumber(analytics?.task_completion_percent)) {
+    percent = analytics.task_completion_percent;
+  } else if (isFiniteNumber(analytics?.completion_percent)) {
+    percent = analytics.completion_percent;
+  } else if (total > 0) {
+    percent = (completed / total) * 100;
+  }
+
+  return { completed, total, percent };
+}
+
+/**
+ * Task deadline calculation (PRD 14.8).
+ * Prefers backend `due_at`; otherwise `start_at + allowed_completion_days`.
+ * Missing or invalid inputs return null (no calculable deadline).
+ */
+export function computeTaskDeadline(startAt, allowedDurationDays, explicitDueAt = null) {
+  const explicitMs = toTimestampMs(explicitDueAt);
+  if (explicitMs !== null) return explicitMs;
+
+  const startMs = toTimestampMs(startAt);
+  const days = Number(allowedDurationDays);
+  if (startMs === null || !Number.isFinite(days) || days <= 0) return null;
+
+  return startMs + days * 24 * 60 * 60 * 1000;
+}
+
+/**
+ * Deduplicates distinct people across project teams/jobs (PRD 14.6:
+ * a person in two teams is not two project members).
+ */
+export function deduplicateMembers(jobsOrTeams = []) {
+  if (!Array.isArray(jobsOrTeams)) return [];
+  const seen = new Map();
+  jobsOrTeams.forEach((team) => {
+    const roster = team?.employed_worker_info || team?.workers || [];
+    if (!Array.isArray(roster)) return;
+    roster.forEach((member) => {
+      if (!member) return;
+      const key =
+        member.id !== undefined && member.id !== null
+          ? String(member.id)
+          : `${member.email || ''}-${member.firstname || ''}-${member.lastname || ''}`;
+      if (!seen.has(key)) {
+        seen.set(key, member);
+      }
+    });
+  });
+  return Array.from(seen.values());
+}
+
+/**
+ * Sums recorded allocated budgets across distinct projects without fabricating rates (PRD 14.5 & 14.12).
+ */
+export function sumAllocatedBudget(projects = []) {
+  if (!Array.isArray(projects) || projects.length === 0) {
+    return { total: null, hasAny: false };
+  }
+  let total = 0;
+  let hasAny = false;
+  projects.forEach((project) => {
+    const raw = project?.budget;
+    if (raw !== null && raw !== undefined && raw !== '') {
+      const num = Number(raw);
+      if (Number.isFinite(num)) {
+        total += num;
+        hasAny = true;
+      }
+    }
+  });
+  return { total: hasAny ? total : null, hasAny };
+}
+
+/**
+ * Formats a recorded numeric currency amount without fabricating $0 when unavailable.
+ */
+export function formatCurrency(value, currencySymbol = '$') {
+  if (value === null || value === undefined || value === '') return 'Unavailable';
+  const num = Number(value);
+  if (!Number.isFinite(num)) return 'Unavailable';
+  return `${currencySymbol}${num.toLocaleString()}`;
+}
+

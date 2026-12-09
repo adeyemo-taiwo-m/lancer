@@ -1,12 +1,20 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Search, Filter, LayoutDashboard, List, Briefcase, DollarSign,
   Clock, CheckCircle, ChevronRight, AlertCircle, FileText
 } from 'lucide-react';
 import useJobs from '../../hooks/useJobs';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { useDispatch, useSelector } from 'react-redux';
-import { getEstimatedDate } from '../../store/slices/dateformatterSlice';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import {
+  computeObjectiveTimeBar,
+  formatCurrency,
+  formatPercent,
+  formatShortDate,
+  isFiniteNumber,
+  resolveSchedule,
+  toTimestampMs,
+  useLiveServerClock,
+} from '../../utils/analytics/metrics';
 
 // --- SUB-COMPONENT: Empty State ---
 const EmptyJobsState = () => (
@@ -42,84 +50,50 @@ export default function JobsDashboard() { // <--- Receive Prop from Parent
 
 
   const [filteredJobs, setFilteredJobs] = useState([]);
-  const [error, setError] = useState(null);
-  const [weeks, setWeeks] = useState([]);
-  const navigate = useNavigate()
+  const [error] = useState(null);
+  const navigate = useNavigate();
   const { jobs, loading } = useJobs();
-  const dispatch = useDispatch();
-  const { estimatedDate, progress } = useSelector((state) => state.formatter);
+  const nowMs = useLiveServerClock();
 
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams();
   useEffect(() => {
     let tab = searchParams.get("tab");
-    let allowed = ['all', 'active', 'completed']
-    if (tab && allowed.includes(tab)) setActiveTab(searchParams.get("tab"))
-  }, [])
+    let allowed = ['all', 'active', 'completed'];
+    if (tab && allowed.includes(tab)) setActiveTab(searchParams.get("tab"));
+  }, [searchParams]);
 
-  const processJobsData = (jobs) => {
-    return jobs?.map(job => {
-
-      // A. UPDATED TITLE LOGIC: Use first task title if available
-      let displayTitle = job.job_title || 'Untitled Job';
-      if (job.tasks && job.tasks.length > 0 && job.tasks[0].title) {
-        displayTitle = job.tasks[0].title;
-      }
-
-      // B. Calculate Price (Dummy logic)
-      const teamSize = job.employed_worker_info?.length || 0;
-      const durationVal = job.duration || 1;
-      const budget = teamSize > 0 ? (teamSize * 500 * durationVal) : (500 * durationVal);
-
-      // C. Process Team Members
-      const teamMembers = (job.employed_worker_info || []).map(worker => ({
-        id: worker.id,
-        initials: `${worker.firstname?.[0] || ''}${worker.lastname?.[0] || ''}`.toUpperCase(),
-        color: getRandomColor(),
-        name: `${worker.firstname} ${worker.lastname}`,
-        role: worker.skill
-      }));
-
-      // D. Calculate Progress
-      let progress = 0;
-      if (job.tasks && job.tasks.length > 0) {
-        const completedTasks = job.tasks.filter(t => t.status === 'completed' || t.status === 'done').length;
-        progress = Math.round((completedTasks / job.tasks.length) * 100);
-      } else {
-        progress = job.status === 'completed' ? 100 : 5;
-      }
-
-      const duration = job.duration ? `${job.duration} week${job.duration > 1 ? 's' : ''}` : 'TBD';
-
-      const statusMap = {
-        'active': 'In Progress',
-        'ongoing': 'In Progress',
-        'completed': 'Completed',
-        'pending': 'Pending'
-      };
-      const formattedStatus = statusMap[job.status?.toLowerCase()] || job.status || 'Pending';
+  // Normalize jobs strictly from backend data & PRD Chapter 14 helpers (no fabricated $500 budget or fake 5% progress)
+  const normalizedJobs = useMemo(() => {
+    if (!Array.isArray(jobs)) return [];
+    return jobs.map((job) => {
+      const schedule = resolveSchedule(job);
+      const timeBar = computeObjectiveTimeBar(schedule, nowMs);
+      const startMs = toTimestampMs(schedule?.start_at);
+      const dueMs = toTimestampMs(schedule?.due_at);
+      const totalWeeks =
+        startMs !== null && dueMs !== null && dueMs > startMs
+          ? Math.max(1, Math.round((dueMs - startMs) / (1000 * 60 * 60 * 24 * 7)))
+          : null;
 
       return {
-        id: job.id,
-        title: displayTitle,
-        company: `Project #${job.project_id}`,
-        description: job.metrics || 'No description provided.',
-        price: Math.round(budget),
-        duration: duration,
-        status: formattedStatus,
-        progress: progress,
-        teamMembers: teamMembers,
-        rawJob: job
+        ...job,
+        schedule,
+        timeBar,
+        dueDateLabel: formatShortDate(schedule?.due_at, true) || 'Unavailable',
+        durationLabel:
+          totalWeeks !== null
+            ? `${totalWeeks} ${totalWeeks === 1 ? 'Week' : 'Weeks'}`
+            : isFiniteNumber(Number(job?.duration)) && Number(job.duration) > 0
+            ? `${job.duration} ${Number(job.duration) === 1 ? 'Month' : 'Months'}`
+            : 'Unavailable',
+        budgetLabel: formatCurrency(job?.budget),
       };
     });
-  };
-
-  const getRandomColor = () => {
-    const colors = ['bg-pink-200', 'bg-blue-200', 'bg-green-200', 'bg-purple-200', 'bg-yellow-200', 'bg-red-200'];
-    return colors[Math.floor(Math.random() * colors.length)];
-  };
+  }, [jobs, nowMs]);
 
   const getStatusBadge = (job) => {
-    if (job.status === 'Completed') {
+    const statusNorm = String(job?.status || '').toLowerCase();
+    if (statusNorm === 'completed' || statusNorm === 'achieved') {
       return (
         <span className="flex items-center gap-1.5 text-xs font-medium text-green-600 bg-green-50 px-3 py-1.5 rounded-full">
           <CheckCircle className="w-3.5 h-3.5" />
@@ -127,64 +101,38 @@ export default function JobsDashboard() { // <--- Receive Prop from Parent
         </span>
       );
     }
-    if (job.status === 'In Progress') {
-      return (
-        <span className="flex items-center gap-1.5 text-xs font-medium text-blue-600 bg-blue-50 px-3 py-1.5 rounded-full">
-          <Clock className="w-3.5 h-3.5" />
-          In Progress
-        </span>
-      );
-    }
     return (
-      <span className="flex items-center gap-1.5 text-xs font-medium text-gray-600 bg-gray-50 px-3 py-1.5 rounded-full">
+      <span className="flex items-center gap-1.5 text-xs font-medium text-blue-600 bg-blue-50 px-3 py-1.5 rounded-full">
         <AlertCircle className="w-3.5 h-3.5" />
-        {job.status}
+        {job?.status || 'Active'}
       </span>
     );
   };
+
   // --- 3. EFFECTS ---
   useEffect(() => {
-    if (jobs) {
-      processJobsData(jobs)
-      let filtered = [];
-      let filterJobList = []
-      switch (activeTab) {
-        case 'active':
-          filtered = jobs.filter(j => j.status === 'In Progress');
-          break;
-        case 'completed':
-          filtered = jobs.filter(j => j.status === 'Completed');
-        default:
-          filtered = jobs;
-          break;
-      }
-
-
-      setFilteredJobs(filtered)
+    let filtered = normalizedJobs;
+    if (activeTab === 'active') {
+      filtered = normalizedJobs.filter((j) => {
+        const s = String(j?.status || '').toLowerCase();
+        return s !== 'completed' && s !== 'achieved' && s !== 'archived';
+      });
+    } else if (activeTab === 'completed') {
+      filtered = normalizedJobs.filter((j) => {
+        const s = String(j?.status || '').toLowerCase();
+        return s === 'completed' || s === 'achieved';
+      });
     }
 
-  }, [activeTab, searchQuery, jobs]);
-
-
-  // TODO: Correctly map through the jobs and dispatch individually
-  useEffect(() => {
-    let job;
-    jobs?.forEach((j) => {
-      job = j;
-    })
-    const projectStat = {
-      estimatedDate: job?.init_date,
-      projectDuration: job?.duration,
+    if (searchQuery) {
+      const q = searchQuery.toLowerCase();
+      filtered = filtered.filter((j) =>
+        (j?.job_title || '').toLowerCase().includes(q)
+      );
     }
-    dispatch(getEstimatedDate(projectStat));
-    if (job) {
-      const startDate = new Date(job?.init_date);
-      const endDate = new Date(estimatedDate);
-      const diffInMS = Math.abs((endDate - startDate));
-      const remainingWeeks = Math.floor((diffInMS / (1000 * 60 * 60 * 24 * 7)));
-      setWeeks(prevWeek => [...prevWeek, remainingWeeks]);
-    }
-  }, [jobs])
+
+    setFilteredJobs(filtered);
+  }, [activeTab, searchQuery, normalizedJobs]);
 
   const handleJob = (jobId) => {
     sessionStorage.setItem('JOB_ID', jobId);
@@ -319,11 +267,11 @@ export default function JobsDashboard() { // <--- Receive Prop from Parent
                         <div className="space-y-3">
                           <div className="flex items-center gap-2 text-sm">
                             <DollarSign size={16} className="text-gray-400" />
-                            <span className="font-medium text-gray-900">{job.price} fixed price</span>
+                            <span className="font-medium text-gray-900">{job.budgetLabel}</span>
                           </div>
                           <div className="flex items-center gap-2 text-sm">
                             <Clock size={16} className="text-gray-400" />
-                            <span className="text-gray-600">Duration: {weeks[index]} {weeks[index] === 1 ? 'Week' : 'Weeks'} </span>
+                            <span className="text-gray-600">Duration: {job.durationLabel}</span>
                           </div>
                         </div>
 
@@ -349,13 +297,15 @@ export default function JobsDashboard() { // <--- Receive Prop from Parent
 
                       <div className="mb-6 px-4">
                         <div className="flex items-center justify-between mb-2">
-                          <span className="text-xs font-medium text-gray-600">Progress</span>
-                          <span className="text-sm font-semibold text-gray-900">{Math.floor(job?.analytics['duration_progress_percent'])}%</span>
+                          <span className="text-xs font-medium text-gray-600">Time Used</span>
+                          <span className={`text-sm font-semibold ${job.timeBar?.isOverrun ? 'text-red-600' : isFiniteNumber(job.timeBar?.percent) ? 'text-gray-900' : 'text-gray-400'}`}>
+                            {formatPercent(job.timeBar?.percent)}
+                          </span>
                         </div>
-                        <div className="w-full bg-gray-200 rounded-full h-2">
+                        <div className="w-full bg-gray-200 rounded-full h-2 overflow-hidden">
                           <div
-                            className="bg-blue-600 h-2 rounded-full transition-all duration-300"
-                            style={{ width: `${Math.floor(job?.analytics['duration_progress_percent'])}%` }}
+                            className={`${job.timeBar?.isOverrun ? 'bg-red-500' : 'bg-blue-600'} h-2 rounded-full transition-all duration-300`}
+                            style={{ width: `${job.timeBar?.trackWidth ?? 0}%` }}
                           />
                         </div>
                       </div>
@@ -381,10 +331,10 @@ export default function JobsDashboard() { // <--- Receive Prop from Parent
                 <thead>
                   <tr className="border-b border-gray-200 bg-gray-50">
                     <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700">Job Title</th>
-                    <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700">Budget</th>
+                    <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700">Allocated Budget</th>
                     <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700">Duration</th>
                     <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700">Status</th>
-                    <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700">Progress</th>
+                    <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700">Time Used</th>
                     <th className="px-6 py-4 text-center text-xs font-semibold text-gray-700">Action</th>
                   </tr>
                 </thead>
@@ -403,23 +353,25 @@ export default function JobsDashboard() { // <--- Receive Prop from Parent
                         </div>
                       </td>
                       <td className="px-6 py-4">
-                        <p className="text-sm font-medium text-gray-900">${job.price?.toLocaleString()}</p>
+                        <p className="text-sm font-medium text-gray-900">{job.budgetLabel}</p>
                       </td>
                       <td className="px-6 py-4">
-                        <p className="text-sm text-gray-600">{job.duration}</p>
+                        <p className="text-sm text-gray-600">{job.durationLabel}</p>
                       </td>
                       <td className="px-6 py-4">
                         {getStatusBadge(job)}
                       </td>
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-2">
-                          <div className="w-12 bg-gray-200 rounded-full h-2">
+                          <div className="w-12 bg-gray-200 rounded-full h-2 overflow-hidden">
                             <div
-                              className="bg-blue-600 h-2 rounded-full transition-all duration-300"
-                              style={{ width: `${job.progress}%` }}
+                              className={`${job.timeBar?.isOverrun ? 'bg-red-500' : 'bg-blue-600'} h-2 rounded-full transition-all duration-300`}
+                              style={{ width: `${job.timeBar?.trackWidth ?? 0}%` }}
                             />
                           </div>
-                          <span className="text-sm font-medium text-gray-900">{job.progress}%</span>
+                          <span className={`text-sm font-medium ${job.timeBar?.isOverrun ? 'text-red-600' : 'text-gray-900'}`}>
+                            {formatPercent(job.timeBar?.percent)}
+                          </span>
                         </div>
                       </td>
                       <td className="px-6 py-4 text-center">

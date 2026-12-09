@@ -1,61 +1,85 @@
 import { createSlice } from "@reduxjs/toolkit";
+import {
+  addCalendarMonthsUtc,
+  computeTaskCompletion,
+  formatShortDate,
+  isFiniteNumber,
+  toTimestampMs,
+} from "../../utils/analytics/metrics";
 
 const initialState = {
-        estimatedDate:  '',
-        projectDuration : 0,
-        completedCount: 0,
-        totalCount: 0,
-        progress: 0,
-        budgets: 0,
-        teams: 0,
-        jobEstimatedDate: '',
-}
-const DateformatterSlice = createSlice({
-    name: 'formatter',
-    initialState,
-    reducers: {
-        getEstimatedDate: (state, action)=>{
-            const {estimatedDate, projectDuration, analytics, budgets, jobEstimatedDate, jobDuration} = action.payload;
-            
-            const date = new Date(estimatedDate ? estimatedDate : jobEstimatedDate).toLocaleDateString().split('/');
-            let month = +date[0];
-            let day = +date[1];
-            let year = +date[2];
-            month += projectDuration ? projectDuration : jobDuration;
-            if(month > 12){
-                year += Math.floor((month - 1)/12);
-                month = ((month - 1)% 12) + 1;
-            }
-            const formattedDate = new Date(year, month - 1, day);
-            const convertDateToString = formattedDate.toLocaleDateString('en-US', {
-                year: 'numeric',
-                month: 'short',
-                day: 'numeric'
-            })
-            if(estimatedDate){
-                state.estimatedDate = convertDateToString;
-            }
-            if(jobEstimatedDate){
-                state.jobEstimatedDate = convertDateToString;
-            }
-            
-            if(analytics){
-                state.completedCount = analytics?.task_status_counts?.completed;
-                state.totalCount = analytics?.total_tasks;
-                state.teams = analytics?.team_size
-            } 
-            
-            const {completedCount, totalCount} = state;
-            if(completedCount === 0 && totalCount === 0){
-                state.progress = 0;
-            }else{
-                state.progress = Math.ceil((completedCount / totalCount) * 100);
-            }
-            
-            if(budgets) state.budgets = budgets;
-        }
-    }
-})
+  estimatedDate: "",
+  projectDuration: 0,
+  completedCount: 0,
+  totalCount: 0,
+  progress: null,
+  budgets: null,
+  teams: 0,
+  jobEstimatedDate: "",
+};
 
-export const {getEstimatedDate} = DateformatterSlice.actions;
+const resolveFormattedDueDate = (startInput, durationMonths, explicitDueAt = null) => {
+  if (explicitDueAt) {
+    return formatShortDate(explicitDueAt, true) || "Unavailable";
+  }
+  const startMs = toTimestampMs(startInput);
+  const months = Number(durationMonths);
+  if (startMs === null || !Number.isFinite(months) || months <= 0) {
+    return "Unavailable";
+  }
+  const dueMs = addCalendarMonthsUtc(startMs, months);
+  return dueMs !== null ? formatShortDate(dueMs, true) || "Unavailable" : "Unavailable";
+};
+
+const DateformatterSlice = createSlice({
+  name: "formatter",
+  initialState,
+  reducers: {
+    getEstimatedDate: (state, action) => {
+      const {
+        estimatedDate,
+        projectDuration,
+        dueAt,
+        analytics,
+        tasks,
+        budgets,
+        jobEstimatedDate,
+        jobDuration,
+        jobDueAt,
+      } = action.payload || {};
+
+      if (estimatedDate || dueAt) {
+        state.estimatedDate = resolveFormattedDueDate(
+          estimatedDate,
+          projectDuration,
+          dueAt
+        );
+      }
+
+      if (jobEstimatedDate || jobDueAt) {
+        state.jobEstimatedDate = resolveFormattedDueDate(
+          jobEstimatedDate,
+          jobDuration,
+          jobDueAt
+        );
+      }
+
+      if (analytics || Array.isArray(tasks)) {
+        const completion = computeTaskCompletion(analytics, tasks);
+        state.completedCount = completion.completed;
+        state.totalCount = completion.total;
+        state.progress = completion.percent; // null when total === 0 (never coerced to 0%)
+        if (isFiniteNumber(analytics?.team_size)) {
+          state.teams = analytics.team_size;
+        }
+      }
+
+      if (budgets !== undefined && budgets !== null && Number.isFinite(Number(budgets))) {
+        state.budgets = Number(budgets);
+      }
+    },
+  },
+});
+
+export const { getEstimatedDate } = DateformatterSlice.actions;
 export default DateformatterSlice.reducer;
