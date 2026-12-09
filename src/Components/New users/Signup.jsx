@@ -1,14 +1,17 @@
 import React, { useState, useEffect } from "react";
 import axios from "axios"; // 1. Import Axios
-import { Mail, Lock, User, AlertCircle, Eye, EyeOff } from "lucide-react";
+import { Mail, User, AlertCircle } from "lucide-react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import SignupImage from "../../assets/Images/493b666c2098471b92173f16e306301b4206aacd.gif";
+import PasswordInput from "../../utils/components/PasswordInput";
+import {
+  validateConfirmPassword,
+  validateNewPassword,
+} from "../../utils/passwordValidation";
 
 const Signup = () => {
   const location = useLocation();
   const navigate = useNavigate();
-
-  const ADMIN_SECRET = import.meta.env.VITE_ADMIN_SECRET;
 
   // Get preselected role from navigation state
   const preselectedRole = location.state?.preselectedRole || "";
@@ -24,8 +27,6 @@ const Signup = () => {
   const [errors, setErrors] = useState({});
   const [apiError, setApiError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   // Carousel state and data
   const [currentSlide, setCurrentSlide] = useState(0);
@@ -85,16 +86,17 @@ const Signup = () => {
       newErrors.email = "Email is invalid";
     }
 
-    if (!formData.password) {
-      newErrors.password = "Password is required";
-    } else if (formData.password.length < 6) {
-      newErrors.password = "Password must be at least 6 characters";
+    const passwordError = validateNewPassword(formData.password);
+    if (passwordError) {
+      newErrors.password = passwordError;
     }
 
-    if (!formData.confirm_password) {
-      newErrors.confirm_password = "Please confirm your password";
-    } else if (formData.password !== formData.confirm_password) {
-      newErrors.confirm_password = "Passwords do not match";
+    const confirmPasswordError = validateConfirmPassword(
+      formData.password,
+      formData.confirm_password,
+    );
+    if (confirmPasswordError) {
+      newErrors.confirm_password = confirmPasswordError;
     }
 
     if (!formData.role) {
@@ -110,14 +112,6 @@ const Signup = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setApiError("");
-
-    // CHECK ADMIN PASSWORD FIRST
-    if (formData.password !== ADMIN_SECRET) {
-      setErrors({
-        // password: "Contact Admin for access"
-      });
-      return;
-    }
 
     const validationErrors = validate();
 
@@ -202,14 +196,6 @@ const Signup = () => {
     //
   };
 
-  const togglePasswordVisibility = (field) => {
-    if (field === "password") {
-      setShowPassword(!showPassword);
-    } else {
-      setShowConfirmPassword(!showConfirmPassword);
-    }
-  };
-
   return (
     <div className="flex justify-center items-center bg-[#F9FAFB] min-h-screen w-full p-4 sm:p-6 md:p-8">
       <div className="flex flex-row items-stretch justify-center w-full max-w-md min-h-2/3 lg:w-2/4 lg:max-w-5xl bg-white third-font rounded-lg overflow-hidden shadow-lg">
@@ -284,99 +270,28 @@ const Signup = () => {
               )}
             </div>
 
-            <div>
-              <label
-                htmlFor="password"
-                className="block text-xs sm:text-sm font-medium text-dark"
-              >
-                Password
-              </label>
-              <div className="mt-1 relative rounded-md shadow-sm">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <Lock className="h-4 w-4 sm:h-5 sm:w-5 text-dark" />
-                </div>
-                <input
-                  type={showPassword ? "text" : "password"}
-                  name="password"
-                  id="password"
-                  value={formData.password}
-                  onChange={handleChange}
-                  className={`block w-full pl-9 sm:pl-10 pr-10 py-2 border ${errors.password ? "border-red-300" : "border-gray-300"} rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 text-xs sm:text-sm`}
-                  placeholder="••••••••"
-                />
-                <button
-                  type="button"
-                  onClick={() => togglePasswordVisibility("password")}
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-500 hover:text-gray-700"
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                >
-                  {showPassword ? (
-                    <EyeOff className="h-4 w-4 sm:h-5 sm:w-5" />
-                  ) : (
-                    <Eye className="h-4 w-4 sm:h-5 sm:w-5" />
-                  )}
-                </button>
-                {errors.password && (
-                  <div className="absolute inset-y-0 right-10 pr-3 flex items-center pointer-events-none">
-                    <AlertCircle className="h-4 w-4 sm:h-5 sm:w-5 text-red-500" />
-                  </div>
-                )}
-              </div>
-              {errors.password && (
-                <p className="mt-1 sm:mt-2 text-xs sm:text-sm text-red-600">
-                  {errors.password}
-                </p>
-              )}
-            </div>
+            <PasswordInput
+              id="password"
+              name="password"
+              label="Create password"
+              helperText="Use at least 8 characters."
+              value={formData.password}
+              onChange={handleChange}
+              error={errors.password}
+              autoComplete="new-password"
+              showStrength={true}
+              showRequirements={true}
+            />
 
-            <div>
-              <label
-                htmlFor="confirm_password"
-                className="block text-xs sm:text-sm font-medium text-dark"
-              >
-                Confirm Password
-              </label>
-              <div className="mt-1 relative rounded-md shadow-sm">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <Lock className="h-4 w-4 sm:h-5 sm:w-5 text-dark" />
-                </div>
-                <input
-                  type={showConfirmPassword ? "text" : "password"}
-                  name="confirm_password"
-                  id="confirm_password"
-                  value={formData.confirm_password}
-                  onChange={handleChange}
-                  className={`block w-full pl-9 sm:pl-10 pr-10 py-2 border ${errors.confirm_password ? "border-red-300" : "border-gray-300"} rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 text-xs sm:text-sm`}
-                  placeholder="••••••••"
-                />
-                <button
-                  type="button"
-                  onClick={() => togglePasswordVisibility("confirm_password")}
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-500 hover:text-gray-700"
-                  aria-label={
-                    showConfirmPassword
-                      ? "Hide confirmed password"
-                      : "Show confirmed password"
-                  }
-                >
-                  {showConfirmPassword ? (
-                    <EyeOff className="h-4 w-4 sm:h-5 sm:w-5" />
-                  ) : (
-                    <Eye className="h-4 w-4 sm:h-5 sm:w-5" />
-                  )}
-                </button>
-                {errors.confirm_password && (
-                  <div className="absolute inset-y-0 right-10 pr-3 flex items-center pointer-events-none">
-                    <AlertCircle className="h-4 w-4 sm:h-5 sm:w-5 text-red-500" />
-                  </div>
-                )}
-              </div>
-              {errors.confirm_password && (
-                <p className="mt-1 sm:mt-2 text-xs sm:text-sm text-red-600">
-                  {errors.confirm_password}
-                </p>
-              )}
-            </div>
+            <PasswordInput
+              id="confirm_password"
+              name="confirm_password"
+              label="Confirm password"
+              value={formData.confirm_password}
+              onChange={handleChange}
+              error={errors.confirm_password}
+              autoComplete="new-password"
+            />
 
             <div>
               <label

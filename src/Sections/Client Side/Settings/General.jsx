@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useSelector } from 'react-redux';
 import { User, Bell, Lock, CreditCard, Globe, Shield, HelpCircle, ChevronRight } from 'lucide-react';
 import useAxiosGetRequest from '../../../hooks/services/useAxiosGetRequest';
+import ChangePasswordSection from '../../../Components/Security/ChangePasswordSection';
 
 const GeneralSettings = () => {
   
@@ -283,8 +284,11 @@ const GeneralSettings = () => {
                 </div>
               )}
 
+              {/* Security Tab */}
+              {activeTab === 'security' && <ChangePasswordSection />}
+
               {/* Other Tabs - Placeholder Content */}
-              {activeTab !== 'profile' && (
+              {activeTab !== 'profile' && activeTab !== 'security' && (
                 <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-8">
                   <div className="text-center py-12">
                     <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">

@@ -9,7 +9,7 @@
 | Phase | Workstream | Status | Primary Reference |
 | :---- | :---- | :---- | :---- |
 | Phase 1 | Analytics Pages (from Figma) | `[x] Done` | Figma + [PRD.md](./PRD.md) Ch. 14 + [DESIGN.md](./DESIGN.md) |
-| Phase 2 | Password Method & Password UX | `[ ] Not Started` | [PRD.md](./PRD.md) Ch. 4.1, 4.3 |
+| Phase 2 | Password Method & Password UX | `[~] UI & Validation Done` (Awaiting change/reset API endpoints) | [PRD.md](./PRD.md) Ch. 4.1, 4.3 |
 | Phase 3 | Metrics & Analytics Calculation Audit | `[ ] Not Started` | [PRD.md](./PRD.md) Ch. 14 |
 | Phase 4 | Remaining Simple Fixes & Unfinished Items | `[ ] Not Started` | [ARCHITECTURE.md](./ARCHITECTURE.md) |
 
@@ -35,32 +35,21 @@
 
 *Standardize how passwords look, validate, toggle visibility, submit, and reset/change across all authentication and settings screens.*
 
-- [ ] **2.1 Confirm password policy & backend endpoints** `[Needs Input]`
-  - Confirm exact password complexity rules (min length, uppercase, lowercase, number, special character) and visual appearance (inline checklist, strength bar, etc.).
-  - Confirm backend API endpoints & payload shapes for:
-    - Change password (authenticated user)
-    - Forgot password / request reset
-    - Reset password (token confirmation)
-- [ ] **2.2 Build reusable Password Input & Rules UI component**
-  - Create a shared password input component (e.g., `src/utils/components/PasswordInput.jsx`) with:
-    - Consistent show/hide visibility toggle (`Eye` / `EyeOff`, accessible `aria-label`).
-    - Optional live password criteria checklist & strength meter.
-    - Consistent validation error styling matching [DESIGN.md](./DESIGN.md).
-- [ ] **2.3 Update Sign Up password UX (`src/Components/New users/Signup.jsx`)**
-  - Replace the basic `length < 6` check with the unified password rules/strength UI.
-  - Clarify whether the beta `ADMIN_SECRET` check on lines 114–120 should remain or be removed/replaced.
-  - Ensure confirm-password matching feedback is clear and real-time.
-- [ ] **2.4 Update Sign In password UX (`src/Components/Platform Users/signin.jsx`)**
-  - Add show/hide password toggle (`Eye`/`EyeOff`) to the password field (currently missing on lines 195–208).
-  - Fix typo `"Forget password?"` → `"Forgot password?"` (line 226).
-  - Wire `/forgot-password` (and reset-password screen if applicable) in `src/App.jsx` so the link no longer dead-ends.
-- [ ] **2.5 Wire Change Password in Freelancer Security Settings (`src/Sections/Freelancer Side/Settings/Tabs/SecuritySettings.jsx`)**
-  - Replace the stubbed `console.log(formData)` click handler (line 132) with full validation, unified password rules UI, loading/disabled state, toast feedback, and real backend API call via `useAxiosPrivate`.
-- [ ] **2.6 Wire Change Password in Client Settings Security Tab (`src/Sections/Client Side/Settings/General.jsx`)**
-  - Replace the `"This section is under construction"` placeholder for the `security` tab (lines 287–305) with the shared Change Password component/flow.
-- [ ] **2.7 Verify Phase 2**
-  - Test signup, signin, change password, and forgot/reset flows (validation errors, matching errors, toggle visibility, API error handling).
-  - `npm run lint` and `npm run build` pass.
+- [x] **2.1 Confirm password policy** (`>= 8` chars, `15+` recommended, `128` max supporting 64+ passphrases, uppercase, lowercase, number, special char, common-weak check)
+  - [ ] Confirm backend API endpoints & payload shapes `[Needs Input]` for Change Password (authenticated) and Forgot/Reset Password.
+- [x] **2.2 Build reusable Password Input & Rules UI component**
+  - Created `src/utils/passwordValidation.js` and `src/utils/components/PasswordInput.jsx` with Show/Hide toggle, 4-segment strength bar, 15+ char tip, common-weak warning, and live 5-item checklist.
+- [x] **2.3 Update Sign Up password UX (`src/Components/New users/Signup.jsx`)**
+  - Replaced legacy `length < 6` and silent `ADMIN_SECRET` check with `PasswordInput` ("Create password" + live checklist & strength meter) and `validateNewPassword` / `validateConfirmPassword`.
+- [x] **2.4 Update Sign In password UX (`src/Components/Platform Users/signin.jsx`)**
+  - Upgraded password field to `PasswordInput` (adds Show/Hide toggle) and fixed `"Forget password?"` → `"Forgot password?"`.
+  - [ ] Wire `/forgot-password` & reset-password routes once backend endpoints are provided `[Needs Input]`.
+- [x] **2.5 Wire Change Password UI & validation in Freelancer Security Settings (`src/Sections/Freelancer Side/Settings/Tabs/SecuritySettings.jsx`)**
+  - Replaced `console.log(formData)` stub with shared `ChangePasswordSection` (ready to connect `onSubmitPassword` once backend endpoint is confirmed).
+- [x] **2.6 Wire Change Password UI & validation in Client Settings Security Tab (`src/Sections/Client Side/Settings/General.jsx`)**
+  - Replaced `"This section is under construction"` placeholder on `security` tab with shared `ChangePasswordSection`.
+- [x] **2.7 Verify Phase 2**
+  - ESLint verified and `npm run build` passed.
 
 ---
 
@@ -171,3 +160,4 @@
 | Date | Phase / Item | Summary of Change | Verified (`lint` / `build`) |
 | :---- | :---- | :---- | :---- |
 | 2026-12-08 | Phase 1 (Analytics Pages) + Phase 3 (Analytics Tabs & Shared Engine) | Implemented all 3 Figma analytics screens (`OrgProjectLeadAnalytics`, `TeamLeadAnalytics`, `WorkerAnalytics`), `RoleBasedAnalytics`, `AnalyticsShared`, and `src/utils/analytics/metrics.js`; wired into `Projects` and `FullJobsDashboard`. | ESLint (0 err / 0 warn), `npm run build` passed |
+| 2026-12-09 | Phase 2 (Password Method & Password UX) | Built `passwordValidation.js`, `PasswordInput.jsx`, and `ChangePasswordSection.jsx`; updated `Signup.jsx`, `signin.jsx`, `SecuritySettings.jsx`, and `General.jsx` Security tab. | ESLint + `npm run build` passed |

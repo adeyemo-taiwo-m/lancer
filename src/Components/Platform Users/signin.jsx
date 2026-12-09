@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react';
-import { Mail, Lock, AlertCircle, User } from 'lucide-react';
+import { Mail, AlertCircle, User } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import SignupImage from '../../assets/Images/493b666c2098471b92173f16e306301b4206aacd.gif';
 import { axiosInstance } from '../axios/axios';
 import useAuth from '../../utils/useAuth';
+import PasswordInput from '../../utils/components/PasswordInput';
 
 const Signin = () => {
   const [formData, setFormData] = useState({
@@ -186,29 +187,15 @@ const Signin = () => {
             </div>
 
             {/* Password Field */}
-            <div>
-              <label htmlFor="password" className="block text-xs sm:text-sm font-medium text-dark">Password</label>
-              <div className="mt-1 relative rounded-md shadow-sm">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <Lock className="h-4 w-4 sm:h-5 sm:w-5 text-dark" />
-                </div>
-                <input
-                  type="password"
-                  name="password"
-                  id="password"
-                  value={formData.password}
-                  onChange={handleChange}
-                  className={`block w-full pl-9 sm:pl-10 pr-3 py-2 border ${errors.password || apiError ? 'border-red-300' : 'border-gray-300'} rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 text-xs sm:text-sm`}
-                  placeholder="••••••••"
-                />
-                {errors.password && (
-                  <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
-                    <AlertCircle className="h-4 w-4 sm:h-5 sm:w-5 text-red-500" />
-                  </div>
-                )}
-              </div>
-              {errors.password && <p className="mt-1 sm:mt-2 text-xs sm:text-sm text-red-600">{errors.password}</p>}
-            </div>
+            <PasswordInput
+              id="password"
+              name="password"
+              label="Password"
+              value={formData.password}
+              onChange={handleChange}
+              error={errors.password}
+              autoComplete="current-password"
+            />
 
             {/* Keep me login & Forget password */}
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-0">
@@ -223,7 +210,7 @@ const Signin = () => {
               </div>
               <div>
                 <Link to="/forgot-password" className="text-xs sm:text-sm text-dark underline hover:text-blue-600">
-                  Forget password?
+                  Forgot password?
                 </Link>
               </div>
             </div>
