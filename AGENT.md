@@ -12,7 +12,7 @@ Before proposing plans, writing code, or modifying UI/state/API logic, you **MUS
 2. **[docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)** — Verified frontend stack, folder structure, routing, auth/Axios/Redux/Socket.IO architecture, and known legacy gaps against the PRD.
 3. **[docs/DESIGN.md](./docs/DESIGN.md)** — Verified typography, CSS color tokens, layout shells, component primitives, and PRD-mandated UI presentation rules.
 4. **[docs/SKILL.md](./docs/SKILL.md)** — Step-by-step frontend engineering workflow, domain checklists, legacy pitfalls to avoid, and verification standards.
-5. **[docs/IMPLEMENTATION_PLAN.md](./docs/IMPLEMENTATION_PLAN.md)** — Ordered implementation roadmap and trackable checklist (Article pages, Password method, Chapter 14 Metrics audit, and remaining simple fixes).
+5. **[docs/IMPLEMENTATION_PLAN.md](./docs/IMPLEMENTATION_PLAN.md)** — Ordered implementation roadmap and trackable checklist (Analytics pages, Password method, Chapter 14 Metrics audit, and remaining simple fixes).
 
 ---
 
