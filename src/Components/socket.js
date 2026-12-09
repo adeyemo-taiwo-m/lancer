@@ -360,12 +360,11 @@ export const sendFileToUser = async (recipientUserId, file, tags = [], additiona
  * @param {Function} onFileReceived - Callback when file is received
  */
 export const setupFileTransferHandlers = (onFileReceived) => {
-  // console.log('📥 Setting up file transfer handlers...');
-  // initializeSocket();
-  // if (!socket) {
-  //   console.warn('⚠️ Socket not initialized, creating socket first');
-  //   createSocket();
-  // }
+  if (!socket) {
+    console.warn('Socket not initialized; cannot setup file transfer handlers');
+    return;
+  }
+
   // Remove existing listeners to prevent duplicates
   socket.removeAllListeners('file_received');
   socket.removeAllListeners('file_upload_progress');
@@ -410,18 +409,18 @@ export const setupFileTransferHandlers = (onFileReceived) => {
   });
   
   // Handle upload progress
-  clientSocket.on('file_upload_progress', (data) => {
-    // console.log('📊 File upload progress:', data.progress, '%');
+  socket.on('file_upload_progress', () => {
+    // Upload progress event hook
   });
-  
+
   // Handle upload completion
-  clientSocket.on('file_upload_complete', (data) => {
-    // console.log('✅ File upload complete:', data);
+  socket.on('file_upload_complete', () => {
+    // Upload complete event hook
   });
-  
+
   // Handle upload errors
-  clientSocket.on('file_upload_error', (data) => {
-    // console.error('❌ File upload error:', data.error);
+  socket.on('file_upload_error', (data) => {
+    console.error('❌ File upload error:', data?.error);
   });
   
   // console.log('✅ File transfer handlers setup complete');

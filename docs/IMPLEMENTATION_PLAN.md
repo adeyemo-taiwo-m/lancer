@@ -11,7 +11,7 @@
 | Phase 1 | Analytics Pages (from Figma) | `[x] Done` | Figma + [PRD.md](./PRD.md) Ch. 14 + [DESIGN.md](./DESIGN.md) |
 | Phase 2 | Password Method & Password UX | `[~] UI & Validation Done` (Awaiting change/reset API endpoints) | [PRD.md](./PRD.md) Ch. 4.1, 4.3 |
 | Phase 3 | Metrics & Analytics Calculation Audit | `[x] Done` | [PRD.md](./PRD.md) Ch. 14 + [METRICS_FORMULAS.md](./METRICS_FORMULAS.md) |
-| Phase 4 | Remaining Simple Fixes & Unfinished Items | `[ ] Not Started` | [ARCHITECTURE.md](./ARCHITECTURE.md) |
+| Phase 4 | Remaining Simple Fixes & Unfinished Items | `[~] 4.1 Done` (4.2 Pending) | [ARCHITECTURE.md](./ARCHITECTURE.md) |
 
 ---
 
@@ -99,24 +99,20 @@
 *Verified bugs, placeholder text, and unfinished wiring discovered during repository inspection.*
 
 ### 4.1 High-Impact Simple Fixes
-- [ ] **Fix `Signup.jsx` auth storage key mismatch (`src/Components/New users/Signup.jsx` lines 148–150)**
-  - Currently stores `access_token` and `refresh_token` directly in `localStorage`, while `ProtectedRoute.jsx` and `useAxiosPrivate.js` read `AUTHDATA.access_jwt` via `useAuth()` / `useGetAuth()`. Unify via `useAuth()`.
-- [ ] **Fix undefined `clientSocket` crash in `src/Components/socket.js` (lines 413–425)**
-  - `setupFileTransferHandlers` registers listeners on commented-out `clientSocket` instead of `socket`.
-- [ ] **Remove hardcoded API `BASE_URL` in `src/Components/axios/axios.js`**
-  - Read `import.meta.env.VITE_API_URL` (with consistent `/api/` suffix handling) instead of hardcoded Render URL, and fix `useAxiosPrivate.js` dependency `[refresh, getAuth.access_jwt]` + check `error?.response?.status ?? error?.status`.
-- [ ] **Fix `DashboardNavbar.jsx` logout handler (`src/Pages/DashboardLancer/DashboardNavbar.jsx` lines 44–47)**
-  - `handleLogout` currently only calls `navigate('/login')` without clearing auth/storage/Redux state or calling logout endpoint (compare with `Components/Platform Users/Logout.jsx`).
-- [ ] **Fix `DashboardCL.jsx` avatar initials & semantic nav links (`src/Pages/DashboardClient/DashboardCL.jsx`)**
-  - Line 44: `userName.split(',')` splits `firstname lastname` on a comma instead of space, breaking two-letter initials (and renders `"undefined undefined"` while loading).
-  - Lines 168–175: replace clickable `<div>` sidebar items with semantic `<button>` or `<NavLink>`.
-  - Line 224: notification bell button has no `onClick` handler wired to open notifications.
-- [ ] **Fix `Projects.jsx` route param & hardcoded group chat ID (`src/Sections/Client Side/Projects/Projects.jsx`)**
-  - Line 33: reads `sessionStorage.getItem('PROJECT_ID')` instead of `useParams().id` (breaks direct URL visits/refreshes on `/client-dashboard/projects/:id`).
-  - Line 46: hardcoded `const recipientId = \`group_chat_${id}_${5}\`` — replace hardcoded `5` with real backend team/group identifier.
-- [ ] **Fix `TableComponent.jsx` mock score & CSS typo (`src/utils/table/TableComponent.jsx`)**
-  - Line 77: remove hardcoded `<span>95/100</span>` placeholder.
-  - Line 68: fix typo `broder` → `border` and broken condition `taskMetaData !== 'in_progress'` (compares object instead of `taskMetaData.status`).
+- [x] **Fix `Signup.jsx` auth storage key mismatch (`src/Components/New users/Signup.jsx`)**
+  - Unified auth persistence via `useAuth()` (`AUTHDATA.access_jwt` / `refresh_jwt`) while keeping legacy keys for onboarding compatibility.
+- [x] **Fix undefined `clientSocket` crash in `src/Components/socket.js`**
+  - Added `if (!socket) return;` guard and switched `clientSocket.on(...)` listeners to `socket.on(...)`.
+- [x] **Remove hardcoded API `BASE_URL` in `src/Components/axios/axios.js` & fix `useAxiosPrivate.js`**
+  - Derived `BASE_URL` cleanly from `import.meta.env.VITE_API_URL` (with Render fallback); fixed `useAxiosPrivate` status lookup (`error?.response?.status ?? error?.status`) and effect dependency array.
+- [x] **Fix `DashboardNavbar.jsx` & `Logout.jsx` logout cleanup (`src/Pages/DashboardLancer/DashboardNavbar.jsx`, `src/Components/Platform Users/Logout.jsx`)**
+  - Both logout handlers now disconnect Socket.IO, dispatch `clearAuthData()` + `clearUserData()`, clear `localStorage` & `sessionStorage`, and navigate to `/login` with `{ replace: true }`.
+- [x] **Fix `DashboardCL.jsx` avatar initials, semantic nav links & notification bell (`src/Pages/DashboardClient/DashboardCL.jsx`, `src/App.jsx`)**
+  - Replaced `.split(',')` initials with shared `getInitials`, converted clickable `<div>` sidebar items to semantic `<button>` elements, wired notification bell & profile menu, and registered nested `notifications` & `profile` routes in `src/App.jsx`.
+- [x] **Fix `Projects.jsx` route param & hardcoded group chat ID (`src/Sections/Client Side/Projects/Projects.jsx`)**
+  - Uses `useParams().id` with `sessionStorage` fallback and resolves `group_chat_${id}_${chatOwnerId}` dynamically (guarded when unavailable) instead of hardcoded `_5`.
+- [x] **Fix `TableComponent.jsx` mock score & CSS typo (`src/utils/table/TableComponent.jsx`)**
+  - Removed hardcoded `95/100` score (renders `taskMetaData.score ?? '--'`), fixed `broder` → `border`, and mapped dot status colors across all 6 canonical PRD Task states.
 
 ### 4.2 Unfinished Placeholders & UI Polish
 - [ ] **Fix `General.jsx` profile form field mismatch & real save (`src/Sections/Client Side/Settings/General.jsx`)**
@@ -144,3 +140,4 @@
 | 2026-12-08 | Phase 1 (Analytics Pages) + Phase 3 (Analytics Tabs & Shared Engine) | Implemented all 3 Figma analytics screens (`OrgProjectLeadAnalytics`, `TeamLeadAnalytics`, `WorkerAnalytics`), `RoleBasedAnalytics`, `AnalyticsShared`, and `src/utils/analytics/metrics.js`; wired into `Projects` and `FullJobsDashboard`. | ESLint (0 err / 0 warn), `npm run build` passed |
 | 2026-12-09 | Phase 2 (Password Method & Password UX) | Built `passwordValidation.js`, `PasswordInput.jsx`, and `ChangePasswordSection.jsx`; updated `Signup.jsx`, `signin.jsx`, `SecuritySettings.jsx`, and `General.jsx` Security tab. | ESLint + `npm run build` passed |
 | 2026-12-09 | Phase 3 (Complete Metrics Calculation Audit & PM Formulas Doc) | Extended `metrics.js`; refactored `ProjectReport`, `ProjectDashboard`, `dateformatterSlice`, `Projects`, `FullJobsDashboard`, `JobDashboard`, `DashboardView`, `TaskManager`; added `docs/METRICS_FORMULAS.md`. | Node formula checks, ESLint + `npm run build` passed |
+| 2026-12-09 | Phase 4.1 (High-Impact Simple Fixes) | Fixed `Signup.jsx` `AUTHDATA` sync, `socket.js` `clientSocket` bug, `axios.js` env URL, `useAxiosPrivate.js` interceptors, `Logout.jsx`/`DashboardNavbar.jsx` full teardown, `DashboardCL.jsx` initials/nav/notifications + `App.jsx` routes, `Projects.jsx` group chat ID, and `TableComponent.jsx` score/status. | ESLint + `npm run build` passed |

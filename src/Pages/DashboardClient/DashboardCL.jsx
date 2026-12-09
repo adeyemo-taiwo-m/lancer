@@ -6,6 +6,7 @@ import { sidebarComponent, userComponent } from '../../utils/componentUtility'
 import LogoutButton from '../../Components/Platform Users/Logout'
 import { Outlet, useNavigate, useLocation } from 'react-router-dom'
 import useProfile from '../../hooks/useProfile'
+import { getInitials } from '../../utils/analytics/metrics'
 
 const DashboardCl = () => {
 
@@ -24,7 +25,10 @@ const DashboardCl = () => {
 
  
   useEffect(() => {
-    setActiveView(location.pathname)
+    setActiveView(location.pathname);
+  }, [location.pathname]);
+
+  useEffect(() => {
     const handleClickOutside = (event) => {
       if (profileMenuRef.current && !profileMenuRef.current.contains(event.target)) {
         setIsProfileMenuOpen(false);
@@ -37,27 +41,20 @@ const DashboardCl = () => {
     };
   }, []);
 
-
-
-  const fullName =  `${profileData?.firstname} ${profileData?.lastname}` ;
-  const getInitials = (userName) => {
-    const name = userName.split(',');
-    const firstname = name[0];
-    const lastname = name[1];
-    if(firstname && lastname){
-      return `${firstname.charAt(0)}${lastname.charAt(0)}`.toUpperCase()
-    }
-    if(firstname){
-      return firstname.charAt(0).toUpperCase();
-    }
-  };
+  const fullName =
+    [profileData?.firstname, profileData?.lastname].filter(Boolean).join(' ') || 'Account';
 
   const onmenuClick = (label, actionStatus) => {
+    if (label === 'profile') {
+      navigate('/client-dashboard/profile');
+    } else if (label === 'settings') {
+      navigate('/client-dashboard/settings');
+    }
     handleMenuClick(label);
-    setIsProfileMenuOpen(actionStatus)
-  }
+    setIsProfileMenuOpen(actionStatus);
+  };
 
-  const initials = getInitials(fullName);
+  const initials = getInitials(profileData?.firstname, profileData?.lastname, 'U');
 
   const setCurrentTab = (appPath)=>{
     setActiveView(appPath);
@@ -162,17 +159,26 @@ const DashboardCl = () => {
         </div>
         
         {/* Navigation */}
-        <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+        <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto" aria-label="Workspace navigation">
           {sidebarComponent.map((item)=>{
             const Icon = item.componentIcon;
-            return <div key={item.id}  className={`flex items-center px-3 py-3 rounded-lg font-medium transition-all duration-200 text-sm ${
-              activeView === item.path
-                ? 'bg-blue-50 text-blue-700' 
-                : 'text-gray-700 hover:bg-gray-50'
-            }`} onClick={()=> setCurrentTab(item.path)}  >
-              <Icon size={18} className="mr-3" />
-              <span >{item.componentName}</span>
-            </div>
+            const isActive = activeView === item.path;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-current={isActive ? 'page' : undefined}
+                className={`w-full flex items-center px-3 py-3 rounded-lg font-medium transition-all duration-200 text-sm cursor-pointer text-left ${
+                  isActive
+                    ? 'bg-blue-50 text-blue-700'
+                    : 'text-gray-700 hover:bg-gray-50'
+                }`}
+                onClick={() => setCurrentTab(item.path)}
+              >
+                <Icon size={18} className="mr-3 flex-shrink-0" />
+                <span className="capitalize">{item.componentName}</span>
+              </button>
+            );
           })}
         </nav>
         
@@ -216,15 +222,18 @@ const DashboardCl = () => {
           <div className="flex items-center gap-3">
             {/* Notification bell */}
             <button 
-              className={`p-2 rounded-lg transition-colors relative ${
-                activeView === 'notifications' 
+              type="button"
+              onClick={() => navigate('/client-dashboard/notifications')}
+              aria-label="Open notifications"
+              className={`p-2 rounded-lg transition-colors relative cursor-pointer ${
+                activeView === '/client-dashboard/notifications'
                   ? 'bg-blue-50 text-blue-700' 
                   : 'hover:bg-gray-50 text-gray-600' 
               }`}
             >
-              <Bell size={20} className={activeView === 'notifications' ? 'text-blue-700' : 'text-gray-600'} />
+              <Bell size={20} className={activeView === '/client-dashboard/notifications' ? 'text-blue-700' : 'text-gray-600'} />
               
-              {activeView !== 'notifications' && (
+              {activeView !== '/client-dashboard/notifications' && (
                 <span className="absolute top-1 right-1 flex items-center justify-center w-2 h-2 bg-red-500 rounded-full"></span>
               )}
             </button>

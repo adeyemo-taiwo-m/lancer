@@ -4,6 +4,7 @@ import { Mail, User, AlertCircle } from "lucide-react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import SignupImage from "../../assets/Images/493b666c2098471b92173f16e306301b4206aacd.gif";
 import PasswordInput from "../../utils/components/PasswordInput";
+import useAuth from "../../utils/useAuth";
 import {
   validateConfirmPassword,
   validateNewPassword,
@@ -12,6 +13,7 @@ import {
 const Signup = () => {
   const location = useLocation();
   const navigate = useNavigate();
+  const setAuth = useAuth();
 
   // Get preselected role from navigation state
   const preselectedRole = location.state?.preselectedRole || "";
@@ -139,6 +141,12 @@ const Signup = () => {
         console.log("Signup successful:", data);
 
         try {
+          // Persist normalized auth payload under AUTHDATA for ProtectedRoute & useAxiosPrivate
+          setAuth({
+            ...data,
+            role: data.role || formData.role,
+          });
+          // Retain legacy keys read by onboarding screens (Setup / Interview)
           localStorage.setItem("access_token", data.access_jwt);
           localStorage.setItem("refresh_token", data.refresh_jwt);
           localStorage.setItem("userRole", formData.role);

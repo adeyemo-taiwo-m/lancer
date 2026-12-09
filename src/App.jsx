@@ -87,6 +87,8 @@ const App = () => {
                                 </Route>
                                 <Route path='/client-dashboard/documents' element={<ClientDocument/>} />
                                 <Route path="/client-dashboard/settings" element={<GeneralSettings />} />
+                                <Route path="/client-dashboard/notifications" element={<Notifications />} />
+                                <Route path="/client-dashboard/profile" element={<ProfilePage />} />
                             </Route>
 
                             <Route path="/job-interview" element={<Interviewee />} />
@@ -97,6 +99,8 @@ const App = () => {
                             <Route path='/freelancer-dashboard' element={<DashboardFr />}>
                                 <Route index element={<DashboardView />} />
                                 <Route path='/freelancer-dashboard/settings' element={<FreelancerSettings />} />
+                                <Route path='/freelancer-dashboard/notifications' element={<Notifications />} />
+                                <Route path='/freelancer-dashboard/profile' element={<ProfilePage />} />
                                 <Route path='/freelancer-dashboard/jobs' element={<ProjectIndex />}>
                                     <Route index element={<JobsDashboard />} />
                                     <Route path='/freelancer-dashboard/jobs/:id' element={<FullJobsDashboard />} />

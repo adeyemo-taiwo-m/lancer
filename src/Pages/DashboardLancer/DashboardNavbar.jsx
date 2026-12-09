@@ -1,7 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
+import { useDispatch } from 'react-redux';
 import { Menu, Bell, ChevronDown, User, LogOut, Settings } from 'lucide-react';
-import SideLogo from '../../assets/Images/DashLogo.jpg'; 
+import SideLogo from '../../assets/Images/DashLogo.jpg';
+import { clearAuthData, clearUserData } from '../../store/slices/userSlice';
+import { disconnectSocket, socket } from '../../Components/socket';
 
 const DashboardNavbar = ({ 
   isSidebarOpen, 
@@ -10,6 +13,7 @@ const DashboardNavbar = ({
   isLoading 
 }) => {
   const navigate = useNavigate();
+  const dispatch = useDispatch();
   
   // --- Dropdown State & Refs ---
   const [isProfileOpen, setIsProfileOpen] = useState(false);
@@ -42,8 +46,18 @@ const DashboardNavbar = ({
   }, [dropdownRef]);
 
   const handleLogout = () => {
-    // Add your actual logout logic here (clear tokens, context, etc.)
-    navigate('/login'); 
+    try {
+      socket?.disconnect?.();
+      disconnectSocket();
+    } catch {
+      // Ignore socket teardown errors on logout
+    }
+    dispatch(clearAuthData());
+    dispatch(clearUserData());
+    localStorage.clear();
+    sessionStorage.clear();
+    setIsProfileOpen(false);
+    navigate('/login', { replace: true });
   };
 
   return (

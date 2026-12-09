@@ -14,7 +14,8 @@ import FileManager from './DocumentsManagement';
 import ProjectSettings from './Settings';
 import MessagesComponent from './MessagesComponent';
 import useAxiosGetRequest from '../../../hooks/services/useAxiosGetRequest';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
+import useGetAuth from '../../../utils/useGetAuth';
 import {
   computeObjectiveTimeBar,
   computeRelativeActivity,
@@ -36,13 +37,23 @@ const FullProjectDashboard = () => {
   const id = routeId || sessionStorage.getItem('PROJECT_ID');
   const { responseData, isLoading } = useAxiosGetRequest(id ? `projects/${id}` : null);
   const navigate = useNavigate();
-  const recipientId = `group_chat_${id}_${5}`;
-  const [searchParams] = useSearchParams({
-    chat_type: 'group',
-    recipient_id: `${recipientId}`,
-    own_id: null,
-  });
-  const { responseData: groupMessgeResponse } = useAxiosGetRequest(`chat?${searchParams.toString()}`);
+  const getAuth = useGetAuth();
+  const authData = useMemo(() => getAuth(), [getAuth]);
+
+  const chatOwnerId =
+    projectData?.client_id ??
+    projectData?.lead_id ??
+    projectData?.owner_id ??
+    authData?.user_id ??
+    null;
+  const recipientId =
+    projectData?.group_chat ||
+    (id && chatOwnerId ? `group_chat_${id}_${chatOwnerId}` : null);
+
+  const chatQuery = recipientId
+    ? `chat?chat_type=group&recipient_id=${encodeURIComponent(recipientId)}`
+    : null;
+  const { responseData: groupMessgeResponse } = useAxiosGetRequest(chatQuery);
 
   const projectSchedule = useMemo(() => resolveSchedule(projectData), [projectData]);
   const nowMs = useLiveServerClock(
