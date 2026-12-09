@@ -10,7 +10,7 @@ import TaskDashboard from './TaskManager';
 import AnalyticsComponent from './Analytics';
 import MessagesComponent from './MessagesLevel';
 import useAxiosGetRequest from '../../hooks/services/useAxiosGetRequest';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { getEstimatedDate } from '../../store/slices/dateformatterSlice';
 import useJobs from '../../hooks/useJobs';
@@ -456,9 +456,9 @@ const MessagesTab = ({ project }) => (
   </div>
 );
 
-const AnalyticsTab = ({ project }) => (
+const AnalyticsTab = ({ project, onViewDetails }) => (
   <div className="p-6 h-full">
-    <AnalyticsComponent project={project} />
+    <AnalyticsComponent project={project} onViewDetails={onViewDetails} />
   </div>
 );
 
@@ -482,7 +482,8 @@ export default function FullJobsDashboard() {
   }, [])
 
   const navigate = useNavigate();
-  const id = sessionStorage.getItem('JOB_ID');
+  const { id: routeId } = useParams();
+  const id = routeId || sessionStorage.getItem('JOB_ID');
   const { responseData, isLoading } = useAxiosGetRequest(`jobs/${id}`);
   const goBack = () => {
     navigate('/freelancer-dashboard/jobs')
@@ -571,7 +572,15 @@ export default function FullJobsDashboard() {
         {activeTab === 'overview' && <OverviewTab project={responseData?.job} loading={isLoading} />}
         {activeTab === 'tasks' && <TasksTab project={responseData?.job} />}
         {activeTab === 'messages' && <MessagesTab project={responseData?.job} />}
-        {activeTab === 'analytics' && <AnalyticsTab project={responseData?.job} />}
+        {activeTab === 'analytics' && (
+          <AnalyticsTab
+            project={responseData?.job}
+            onViewDetails={() => {
+              setSearchParams({ tab: 'overview' });
+              setActiveTab('overview');
+            }}
+          />
+        )}
         {activeTab === 'documents' && <DocumentsTab project={responseData?.job} />}
       </div>
     </div>

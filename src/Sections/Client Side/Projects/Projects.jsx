@@ -22,7 +22,7 @@ import MessagesComponent from './MessagesComponent';
 import useAxiosGetRequest from '../../../hooks/services/useAxiosGetRequest';
 import { useDispatch, useSelector } from 'react-redux';
 import { getEstimatedDate } from '../../../store/slices/dateformatterSlice';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 const FullProjectDashboard = () => {
   const [activeTab, setActiveTab] = useState('overview');
@@ -30,7 +30,8 @@ const FullProjectDashboard = () => {
   const [teamMember, setTeamMember] = useState([]);
   const [messagesUnread, setMessagesUnread] = useState(0)
   // NEW: Notification State
-  const id = sessionStorage.getItem('PROJECT_ID');
+  const { id: routeId } = useParams();
+  const id = routeId || sessionStorage.getItem('PROJECT_ID');
   const {responseData, isLoading} = useAxiosGetRequest(`projects/${id}`);
   const dispatch = useDispatch();
   const {
@@ -371,7 +372,12 @@ const FullProjectDashboard = () => {
           {activeTab === 'tasks' && <TaskManagementComponent project={projectData} />}
           {activeTab === 'team' && <TeamManagementDashboard project={projectData} />}
           {activeTab === 'messages' && <MessagesComponent project={projectData} />}
-          {activeTab === 'analytics' && <AnalyticsComponent project={projectData} />}
+          {activeTab === 'analytics' && (
+            <AnalyticsComponent
+              project={projectData}
+              onViewDetails={() => setActiveTab('overview')}
+            />
+          )}
           {activeTab === 'documents' && <FileManager project={projectData} />}
           {activeTab === 'settings' && <ProjectSettings project={projectData} />}
         </div>

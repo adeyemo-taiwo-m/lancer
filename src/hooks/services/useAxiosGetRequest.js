@@ -10,6 +10,7 @@ const useAxiosGetRequest = (link) => {
     const [isLoading, setIsLoading] = useState(false);
 
     useEffect(()=>{
+        if (!link) return;
         getRequest();
     }, [link])
 
