@@ -1,14 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
-import TableComponent from '../../utils/table/TableComponent'
-import { Ellipsis, Logs, Grid3X3, Download, FolderInput, Search, Copy, Trash2, Briefcase, Check } from 'lucide-react'
-import Modal from '../../utils/modal/modal'
-import usePost from '../../hooks/services/usePost'
-import Pagination from '../../utils/components/pagination'
-import useAxiosPrivate from '../../Components/axios/useAxiosPrivate'
-import { truncatedFile } from '../../utils/fileTruncate'
+import { useCallback, useEffect, useRef, useState } from 'react';
+import TableComponent from '../../utils/table/TableComponent';
+import { Ellipsis, Logs, Grid3X3, Download, FolderInput, Search, Copy, Trash2, Briefcase, Check } from 'lucide-react';
+import Modal from '../../utils/modal/modal';
+import usePost from '../../hooks/services/usePost';
+import Pagination from '../../utils/components/pagination';
+import useAxiosPrivate from '../../Components/axios/useAxiosPrivate';
+import { truncatedFile } from '../../utils/fileTruncate';
+import { extractDocumentsPayload } from '../../utils/api/projectAdapters';
 
-const FILE_UPLOAD = 'files/upload';
-const FILE_URL = 'files?scope=workspace';
+const DOCUMENTS_ENDPOINT = 'documents';
 
 const projectsDetails = [
     {id: 1, title: 'Marketing Mangement', subTitle: 'Marketing project'},
@@ -37,33 +37,43 @@ const ClientDocument = () => {
     });
     const [metaData, setMetaData] = useState({
         page: 1,
-        per_page: 1,
-        total: 1,
+        per_page: 10,
+        total: 0,
         pages: 1
-    })
-    const { postData, loading, success} = usePost();
-    
-    const fetchFileWorkspace = async(page, per_page)=>{
+    });
+    const { postData, loading, success } = usePost();
+
+    const fetchFileWorkspace = useCallback(async (page = 1, per_page = 10) => {
         setFetchingData(true);
         try {
-            const response = await request.get(`${FILE_URL}&page=${page}&per_page=${per_page}`);
-            if(response.status === 200 || response.status === 201){
-                setFiles(response.data.files);
-                setMetaData((prev)=>{
-                    return{...prev, page:response.data.page, pages: response.data.pages, per_page: response.data.per_page, total: response.data.total}
+            const response = await request.get(
+                `${DOCUMENTS_ENDPOINT}?category=workspace&page=${page}&per_page=${per_page}`
+            );
+            if (response.status === 200 || response.status === 201) {
+                const extracted = extractDocumentsPayload(response.data);
+                const mappedFolders = extracted.folders.map((f) => ({
+                    ...f,
+                    file_name: f.file_name || f.name,
+                    date_created: f.date_created || f.created_at,
+                }));
+                setFiles([...extracted.files, ...mappedFolders]);
+                setMetaData({
+                    page: extracted.page,
+                    pages: extracted.pages,
+                    per_page: extracted.perPage,
+                    total: extracted.total,
                 });
-            }  
-            
-        } catch (error) {
-            setFetchingData(false)
-        }finally{
-            setFetchingData(false)
+            }
+        } catch {
+            setFiles([]);
+        } finally {
+            setFetchingData(false);
         }
-    }
+    }, [request]);
 
-    useEffect(()=>{
+    useEffect(() => {
         fetchFileWorkspace(1, 10);
-    },[])
+    }, [fetchFileWorkspace]);
 
     useEffect(() => {
         if (success) {
@@ -75,7 +85,7 @@ const ClientDocument = () => {
                 file: []
             });
         }
-    }, [success]);
+    }, [success, fetchFileWorkspace]);
 
     const handleUpload=()=>{
         setModalOpen(true);
@@ -111,36 +121,33 @@ const ClientDocument = () => {
 
     
 
-    const handleFileUpload = (e)=> {
+    const handleFileUpload = (e) => {
         e.preventDefault();
-        const formData = new FormData();
-        if(formValue.scope === '' || formValue.file.length === 0) return;
-        for(let [key, value] of Object.entries(formValue)){
-            if (key === 'file' && Array.isArray(value)) {
-                const names = value[0];
-                const files = value[1];
+        if (formValue.scope === '' || formValue.file.length === 0) return;
 
-                if (Array.isArray(names)) {
-                 // Multiple files: Loop through and append individually to the same 'file' key
-                    names.forEach((name, index) => {
-                    formData.append(key, files[index], name);
-                });
-                } else if (typeof names === 'string') {
-                    // Single file safeguard
-                    formData.append(key, files, names);
-                }
-            } else {
-                // Standard text inputs (like 'scope')
-              formData.append(key, value);
-            }
+        const formData = new FormData();
+        formData.append('action', 'upload');
+        formData.append('category', formValue.scope === 'workspace' ? 'workspace' : formValue.scope);
+        formData.append('scope', formValue.scope);
+
+        const names = formValue.file[0];
+        const pickedFiles = formValue.file[1];
+        if (Array.isArray(names)) {
+            names.forEach((name, index) => {
+                formData.append('files', pickedFiles[index], name);
+            });
+        } else if (typeof names === 'string') {
+            formData.append('file', pickedFiles, names);
         }
 
-        postData(FILE_UPLOAD, formData);
-    }
+        postData(DOCUMENTS_ENDPOINT, formData);
+    };
 
-    const getDate =(date)=>{
-        return new Date(date).toLocaleDateString('en-CA');
-    }
+    const getDate = (date) => {
+        if (!date) return '—';
+        const parsed = new Date(date);
+        return Number.isNaN(parsed.getTime()) ? '—' : parsed.toLocaleDateString('en-CA');
+    };
 
     const handleAction = (id)=>{
         const findDoc = files.find((f)=> f.id === id);
@@ -167,9 +174,8 @@ const ClientDocument = () => {
     }
 
     const columns = [
-        {columnLabel: 'Name', render: (row)=> onTruncateFile(row.file_name), id: 1 },
-        // {columnLabel: 'Name', render: (row)=> <span className='text-sm font-medium text-gray-900'>{()=>onTruncateFile(row.file_name)}</span>, id: 1 },
-        {columnLabel: 'Date Modified', render: (row)=> <span className='text-sm font-medium text-gray-500'>{getDate(row.date_created)}</span>, id: 2 },
+        {columnLabel: 'Name', render: (row)=> onTruncateFile(row.file_name || row.name || 'Untitled'), id: 1 },
+        {columnLabel: 'Date Modified', render: (row)=> <span className='text-sm font-medium text-gray-500'>{getDate(row.date_created || row.updated_at || row.created_at)}</span>, id: 2 },
         {columnLabel: '', render: (row)=>  <div className='relative bg-gray-100 p-2 rounded-xl flex justify-center cursor-pointer w-[60px]'>
             <span onClick={()=> handleAction(row.id)}><Ellipsis/></span>
          {  actionId === row.id && <div className='absolute rounded-xl bg-white z-10  py-4 flex flex-col items-start justify-start gap-2 w-[160px] left-[45px] top-0 shadow-lg border border-gray-300'>

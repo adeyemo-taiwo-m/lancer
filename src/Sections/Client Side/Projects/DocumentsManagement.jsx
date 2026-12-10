@@ -1,24 +1,25 @@
-import { useState, useRef, useEffect} from 'react';
-import { Grid3X3, List, Plus, Folder, FileText, File, Image, Package } from 'lucide-react';
+import { useState, useRef, useEffect, useCallback } from 'react';
+import { Grid3X3, List, Plus, Folder, File } from 'lucide-react';
+import { useParams } from 'react-router-dom';
 import Modal from '../../../utils/modal/modal';
 import usePost from '../../../hooks/services/usePost';
 import useAxiosPrivate from '../../../Components/axios/useAxiosPrivate';
 import { truncatedFile, transformDateToDDMMYY, filterFiles } from '../../../utils/fileTruncate';
 import { toast } from 'react-toastify';
 import Pagination from '../../../utils/components/pagination';
+import { extractDocumentsPayload } from '../../../utils/api/projectAdapters';
 
+const DOCUMENTS_ENDPOINT = 'documents';
 
-const FILE_UPLOAD = 'files/upload';
-const FILE_URL = 'files?scope=project';
-const FOLDER_URL = 'folders';
-const FILES_SCOPE_URL = 'files?scope=project';
-const FOLDER_FILE_UPLOAD = 'files/upload';
-export default function FileManager(project) {
+export default function FileManager({ project }) {
+  const { id: routeId } = useParams();
+  const projectId = project?.id ?? project?.project_id ?? routeId ?? sessionStorage.getItem('PROJECT_ID');
+
   const [viewMode, setViewMode] = useState('list');
   const [isModalOpen, setIsModlOpen] = useState(false);
   const [folderModal, setFolderModal] = useState(false);
   const formRef = useRef(null);
-  const { postData, loading, success} = usePost();
+  const { postData, loading, success } = usePost();
   const [files, setFiles] = useState([]);
   const [folderFiles, SetFolderFiles] = useState([]);
   const [searchString, setSearchString] = useState('');
@@ -29,260 +30,226 @@ export default function FileManager(project) {
   const [folderId, setFolderId] = useState(0);
   const request = useAxiosPrivate();
   const [formValue, setFormValue] = useState({
-      scope: 'project',
-      project_id: project?.project?.id,
-      attachment_type: 'project_doc',
-      file: []
+    scope: 'project',
+    category: 'project_space',
+    project_id: projectId,
+    file: [],
   });
   const [folderValue, setFolderValue] = useState({
+    action: 'create',
     scope: 'project',
-    project_id: project?.project?.id,
-    name: ''
-  })
+    category: 'project_space',
+    project_id: projectId,
+    name: '',
+  });
   const [metaData, setMetaData] = useState({
     page: 1,
-    per_page: 1,
-    total: 1,
-    pages: 1
-  })
+    per_page: 10,
+    total: 0,
+    pages: 1,
+  });
 
   const [foldermetaData, setFolderMetaData] = useState({
     page: 1,
-    per_page: 1,
-    total: 1,
-    pages: 1
-  })
+    per_page: 10,
+    total: 0,
+    pages: 1,
+  });
 
-  const closeModal = (open) =>{
-    setIsModlOpen((prev)=> prev != open);
-  }
-  
-  const closeFolderModal = (open) =>{
-    setFolderModal((prev)=> prev != open);
-  }
-  
-  const fetchFileWorkspace = async(page, per_page)=>{
+  const closeModal = (open) => {
+    setIsModlOpen((prev) => prev !== open);
+  };
+
+  const closeFolderModal = (open) => {
+    setFolderModal((prev) => prev !== open);
+  };
+
+  const fetchFileWorkspace = useCallback(async (page = 1, per_page = 10) => {
+    if (!projectId) return;
     setFetchingFiles(true);
     try {
-      const response = await request.get(`${FILE_URL}&page=${page}&per_page=${per_page}&project_id=${project.project.id}`);
-        if(response.status === 200 || response.status === 201){
-          const {folders, files} = response.data;
-          setFiles(files);
-          let map = new Map();
-          if(folders?.length > 0){
-            const mappedFolder = folders.map((f)=>{
-              return {...f, file_name: f.name};
-            })
-            
-            map.set('FOLDER_KEY', mappedFolder)
-            const fo = map.get('FOLDER_KEY');
-            setFiles((d)=>{
-              return [...d, ...fo];
-            });
-          }
-          setFetchingFiles(false)
-          setMetaData((prev)=>{
-            const {page, pages, per_page, total} = response.data;
-            return{...prev, page: page, pages: pages, per_page: per_page, total: total}
-          });
-      }  
-      
-    } catch (error) {
-      toast.error(error.message);
-    }finally{
-      setFetchingFiles(false);
-    }
-  }
-
-  const openFolder = async(folderId, page, per_page) => {
-    setOpeningFolder(true)
-    try {
-      const response = await request.get(`${FILES_SCOPE_URL}&&folder_id=${folderId}
-        &&page=${page}&&per_page=${per_page}&&project_id=${project.project.id}`);
-      if(response.status === 200 || response.status === 201){
-        const {folders, files} = response.data;
-          SetFolderFiles(files);
-          let map = new Map();
-          if(folders?.length > 0){
-            const mappedFolder = folders.map((f)=>{
-              return {...f, file_name: f.name};
-            })
-            
-            map.set('FOLDER_FILE', mappedFolder)
-            const fo = map.get('FOLDER_FILE');
-            SetFolderFiles((d)=>{
-              return [...d, ...fo];
-            });
-          }
-          setFolderMetaData((prev)=>{
-            const {page, pages, per_page, total} = response.data;
-            return{...prev, page:page, pages: pages, per_page: per_page, total: total}
-          });
+      const response = await request.get(
+        `${DOCUMENTS_ENDPOINT}?category=project_space&project_id=${encodeURIComponent(projectId)}&page=${page}&per_page=${per_page}`
+      );
+      if (response.status === 200 || response.status === 201) {
+        const extracted = extractDocumentsPayload(response.data);
+        const mappedFolders = extracted.folders.map((f) => ({
+          ...f,
+          file_name: f.file_name || f.name,
+        }));
+        setFiles([...extracted.files, ...mappedFolders]);
+        setMetaData({
+          page: extracted.page,
+          pages: extracted.pages,
+          per_page: extracted.perPage,
+          total: extracted.total,
+        });
       }
     } catch (error) {
-      setOpeningFolder(false)
-      const {error_message} = error.response.data;
-      toast.error(error_message);
-    }finally{
+      toast.error(
+        error?.response?.data?.error_message ||
+          error?.message ||
+          'Failed to load project documents.'
+      );
+    } finally {
+      setFetchingFiles(false);
+    }
+  }, [projectId, request]);
+
+  const openFolder = useCallback(async (targetFolderId, page = 1, per_page = 10) => {
+    if (!projectId) return;
+    setOpeningFolder(true);
+    try {
+      const response = await request.get(
+        `${DOCUMENTS_ENDPOINT}?category=project_space&project_id=${encodeURIComponent(projectId)}&folder_id=${encodeURIComponent(targetFolderId)}&page=${page}&per_page=${per_page}`
+      );
+      if (response.status === 200 || response.status === 201) {
+        const extracted = extractDocumentsPayload(response.data);
+        const mappedFolders = extracted.folders.map((f) => ({
+          ...f,
+          file_name: f.file_name || f.name,
+        }));
+        SetFolderFiles([...extracted.files, ...mappedFolders]);
+        setFolderMetaData({
+          page: extracted.page,
+          pages: extracted.pages,
+          per_page: extracted.perPage,
+          total: extracted.total,
+        });
+      }
+    } catch (error) {
+      const msg =
+        error?.response?.data?.error_message ||
+        error?.message ||
+        'Failed to open folder.';
+      toast.error(msg);
+    } finally {
       setOpeningFolder(false);
     }
-  }
+  }, [projectId, request]);
 
   const handleFolderOpen = (folder) => {
-    if(folder.file_type === 'documents')return;
-    setisFolderOpened(true)
-    openFolder(folder.id, metaData.page, metaData.per_page);
-  }
+    if (folder.file_type === 'documents') return;
+    setisFolderOpened(true);
+    openFolder(folder.id, 1, foldermetaData.per_page);
+  };
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    const isValid = folderValue.name.length !== 0;
-    if(!isValid){
-      toast.error('Folder Name must be Added to create a folder');
+    if (!folderValue.name.trim()) {
+      toast.error('Folder Name must be added to create a folder');
       return;
-    } 
-    if(folderId === 0){
-      postData(FOLDER_URL, folderValue);
-    }else{
-      folderValue['parent_id'] = folderId;
-      postData(FOLDER_URL, folderValue);
     }
-  }
-
-  useEffect(()=>{
-    fetchFileWorkspace(1, 10);
-  },[])
-
-  const handleNextPage = (page) => {
-    if(folderId !== 0){
-      setFolderMetaData((p)=>{
-        return {...p, page: p};
-      })
-      openFolder(folderId,  page , foldermetaData.per_page);
-    }else{
-      setMetaData((p)=>{
-        return {...p, page: p};
-      })
-      fetchFileWorkspace(page, metaData.per_page);
+    const formData = new FormData();
+    formData.append('action', 'create');
+    formData.append('scope', 'project');
+    formData.append('category', 'project_space');
+    if (projectId) formData.append('project_id', String(projectId));
+    formData.append('name', folderValue.name.trim());
+    if (folderId !== 0) {
+      formData.append('parent_id', String(folderId));
     }
-  }
-
-  const handlePreviousPage = (page) => {
-    if(folderId !== 0){
-      setFolderMetaData((p)=>{
-        return {...p, page: p};
-      })
-      openFolder(folderId , page, foldermetaData.per_page);
-    }else{
-      setMetaData((p)=>{
-        return {...p, page: p};
-      })
-      fetchFileWorkspace(page, metaData.per_page);
-    }
-  }
-
-  const handlePageSize = (size) => {
-    if(folderId !== 0){
-      const updateMetaData = {
-        ...foldermetaData, per_page: size
-      }
-      setFolderMetaData(updateMetaData);
-      openFolder(folderId, updateMetaData.page, updateMetaData.per_page);
-    }else{
-      const updateMetaData = {
-        ...metaData, per_page: size
-      }
-      setMetaData(updateMetaData);
-      fetchFileWorkspace(updateMetaData.page, updateMetaData.per_page);
-    }
-  }
+    postData(DOCUMENTS_ENDPOINT, formData);
+  };
 
   useEffect(() => {
-      if (success) {
-        formRef?.current?.reset();
-        setIsModlOpen(false);
-        setFolderModal(false);
-        setFormValue({
-          scope: 'project',
-          project_id: project?.project?.id,
-          attachment_type: 'project_doc',
-          file: []
-        });
-        if(!openingFolder && folderId === 0){
-          fetchFileWorkspace(1, 10);
-          setFolderValue({
-            scope: 'project',
-            project_id: project?.project?.id,
-            name: ''
-          })
-        }else{
-          openFolder(folderId, 1, 10);
-        }
-      }
-  }, [success]);
+    fetchFileWorkspace(1, 10);
+  }, [fetchFileWorkspace]);
 
-  const handleFileFilter  = (e) => {
+  const handleNextPage = (page) => {
+    if (folderId !== 0) {
+      setFolderMetaData((p) => ({ ...p, page }));
+      openFolder(folderId, page, foldermetaData.per_page);
+    } else {
+      setMetaData((p) => ({ ...p, page }));
+      fetchFileWorkspace(page, metaData.per_page);
+    }
+  };
+
+  const handlePreviousPage = (page) => {
+    if (folderId !== 0) {
+      setFolderMetaData((p) => ({ ...p, page }));
+      openFolder(folderId, page, foldermetaData.per_page);
+    } else {
+      setMetaData((p) => ({ ...p, page }));
+      fetchFileWorkspace(page, metaData.per_page);
+    }
+  };
+
+  const handlePageSize = (size) => {
+    if (folderId !== 0) {
+      setFolderMetaData((p) => ({ ...p, per_page: size, page: 1 }));
+      openFolder(folderId, 1, size);
+    } else {
+      setMetaData((p) => ({ ...p, per_page: size, page: 1 }));
+      fetchFileWorkspace(1, size);
+    }
+  };
+
+  useEffect(() => {
+    if (success) {
+      formRef?.current?.reset();
+      setIsModlOpen(false);
+      setFolderModal(false);
+      setFormValue({
+        scope: 'project',
+        category: 'project_space',
+        project_id: projectId,
+        file: [],
+      });
+      if (!openingFolder && folderId === 0) {
+        fetchFileWorkspace(1, 10);
+        setFolderValue({
+          action: 'create',
+          scope: 'project',
+          category: 'project_space',
+          project_id: projectId,
+          name: '',
+        });
+      } else {
+        openFolder(folderId, 1, 10);
+      }
+    }
+  }, [success, projectId, openingFolder, folderId, fetchFileWorkspace, openFolder]);
+
+  const handleFileFilter = (e) => {
     const term = e.target.value;
     setSearchString(term);
-    const filteredFiles  = filterFiles(e, term, files);
+    const filteredFiles = filterFiles(e, term, files);
     setFilesFiltered(filteredFiles);
-  }
+  };
 
   const setFolderName = (e) => {
     const name = e?.target?.value;
-    setFolderValue((n)=> {
-      return {...n, name}
-    })
-  }
+    setFolderValue((n) => ({ ...n, name }));
+  };
 
-  const handleFileUpload = (e)=> {
-      e.preventDefault();
-      const formData = new FormData();
-       //Validation logic here...
-      const hasEmptyField = formValue['file'].length === 0;
-        if(hasEmptyField){
-          toast.error('At least one file must be uploaded!');
-          return
-        }else{
-          for(let [key, value] of Object.entries(formValue)){
-              if (key === 'file' && Array.isArray(value)) {
-                const names = value[0];
-                const files = value[1];
-                if (Array.isArray(names)) {
-                  // Multiple files: Loop through and append individually to the same 'file' key
-                  names.forEach((name, index) => {
-                  formData.append(key, files[index], name);
-                });} 
-                else if (typeof names === 'string') {
-                  // Single file safeguard
-                  formData.append(key, files, names);
-                }
-            } else {
-              // Standard text inputs (like 'scope')
-              formData.append(key, value);
-              if(folderId !== 0){
-                formData.append("folder_id", folderId);
-              }
-            }
-          }
-          if(!openingFolder && folderId !== 0){
-            postData(FILE_UPLOAD, formData);
-          }else{
-            postData(FOLDER_FILE_UPLOAD, formData);
-          }
-        }
+  const handleFileUpload = (e) => {
+    e.preventDefault();
+    const hasEmptyField = formValue.file.length === 0;
+    if (hasEmptyField) {
+      toast.error('At least one file must be uploaded!');
+      return;
     }
 
-  const getFileIcon = (type) => {
-    const iconProps = { size: 20, className: 'text-gray-500' };
-    const icons = {
-      doc: <FileText {...iconProps} className='text-blue-500' />,
-      pdf: <FileText {...iconProps} className='text-red-500' />,
-      sheet: <FileText {...iconProps} className='text-green-500' />,
-      image: <Image {...iconProps} className='text-purple-500' />,
-      zip: <Package {...iconProps} className='text-orange-500' />
-    };
-    return icons[type] || <File {...iconProps} />;
+    const formData = new FormData();
+    formData.append('action', 'upload');
+    formData.append('scope', 'project');
+    formData.append('category', 'project_space');
+    if (projectId) formData.append('project_id', String(projectId));
+    if (folderId !== 0) formData.append('folder_id', String(folderId));
+
+    const names = formValue.file[0];
+    const pickedFiles = formValue.file[1];
+    if (Array.isArray(names)) {
+      names.forEach((name, index) => {
+        formData.append('files', pickedFiles[index], name);
+      });
+    } else if (typeof names === 'string') {
+      formData.append('file', pickedFiles, names);
+    }
+
+    postData(DOCUMENTS_ENDPOINT, formData);
   };
 
   const renderRootFolders = (fileToOpen, isFetching, key) => {
