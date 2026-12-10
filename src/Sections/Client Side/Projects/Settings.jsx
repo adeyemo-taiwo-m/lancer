@@ -23,6 +23,8 @@ const ProjectSettings = ({ project = null }) => {
   const axiosPrivate = useAxiosPrivate();
 
   const [profileData, setProfileData] = useState(null);
+  const [settingsPosition, setSettingsPosition] = useState(project?.position ?? null);
+  const [permissionsMeta, setPermissionsMeta] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [activeTab, setActiveTab] = useState(projectId ? 'project_details' : 'profile');
@@ -107,7 +109,10 @@ const ProjectSettings = ({ project = null }) => {
       }
 
       if (projectSettingsRes && projectSettingsRes.status === 'fulfilled') {
-        const settingsPayload = projectSettingsRes.value?.data?.settings || {};
+        const resData = projectSettingsRes.value?.data || {};
+        const settingsPayload = resData.settings || resData;
+        if (resData.position) setSettingsPosition(resData.position);
+        if (resData.permissions_metadata) setPermissionsMeta(resData.permissions_metadata);
         populateProjectForm(settingsPayload, project);
       } else {
         populateProjectForm(null, project);
@@ -224,6 +229,13 @@ const ProjectSettings = ({ project = null }) => {
     }
   };
 
+  const canEditProjectDetails =
+    permissionsMeta?.can_edit_project !== false &&
+    permissionsMeta?.project_details?.editable !== false &&
+    settingsPosition !== 'team_lead' &&
+    settingsPosition !== 'worker' &&
+    settingsPosition !== 'org_admin';
+
   const getInitials = () => {
     const f = profileData?.firstname?.charAt(0) || '';
     const l = profileData?.lastname?.charAt(0) || '';
@@ -321,7 +333,9 @@ const ProjectSettings = ({ project = null }) => {
             <div className="bg-white rounded-xl border border-gray-200 p-6 sm:p-8">
               <h2 className="text-lg font-semibold text-gray-900 mb-1">Project Details</h2>
               <p className="text-sm text-gray-500 mb-6">
-                Update the core metadata for this project workspace.
+                {canEditProjectDetails
+                  ? 'Update the core metadata for this project workspace.'
+                  : 'View the core metadata for this project workspace (read-only for your project position).'}
               </p>
 
               <div className="space-y-5">
@@ -338,7 +352,8 @@ const ProjectSettings = ({ project = null }) => {
                     name="project_title"
                     value={projectForm.project_title}
                     onChange={handleProjectChange}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    disabled={!canEditProjectDetails}
+                    className="w-full px-4 py-3 border border-gray-300 rounded-xl text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-50 disabled:text-gray-600"
                     placeholder="Enter project title"
                   />
                 </div>
@@ -357,8 +372,9 @@ const ProjectSettings = ({ project = null }) => {
                       name="budget"
                       value={projectForm.budget}
                       onChange={handleProjectChange}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-xl text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      placeholder="120000"
+                      disabled={!canEditProjectDetails}
+                      className="w-full px-4 py-3 border border-gray-300 rounded-xl text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-50 disabled:text-gray-600"
+                      placeholder="Unavailable"
                     />
                   </div>
 
@@ -374,7 +390,8 @@ const ProjectSettings = ({ project = null }) => {
                       name="status"
                       value={projectForm.status}
                       onChange={handleProjectChange}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-xl text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+                      disabled={!canEditProjectDetails}
+                      className="w-full px-4 py-3 border border-gray-300 rounded-xl text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white disabled:bg-gray-50 disabled:text-gray-600"
                     >
                       <option value="on-track">On Track</option>
                       <option value="at-risk">At Risk</option>
@@ -397,30 +414,33 @@ const ProjectSettings = ({ project = null }) => {
                     rows={4}
                     value={projectForm.description}
                     onChange={handleProjectChange}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+                    disabled={!canEditProjectDetails}
+                    className="w-full px-4 py-3 border border-gray-300 rounded-xl text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none disabled:bg-gray-50 disabled:text-gray-600"
                     placeholder="Describe project objectives and deliverables"
                   />
                 </div>
               </div>
 
-              <div className="flex justify-end gap-3 mt-8 pt-6 border-t border-gray-100">
-                <button
-                  type="button"
-                  onClick={() => populateProjectForm(null, project)}
-                  disabled={isSaving}
-                  className="px-6 py-2.5 border border-gray-300 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50 transition-colors disabled:opacity-50 cursor-pointer"
-                >
-                  Reset
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSaveProject}
-                  disabled={isSaving}
-                  className="px-6 py-2.5 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 flex items-center gap-2 cursor-pointer"
-                >
-                  {isSaving ? 'Saving...' : 'Save Project Settings'}
-                </button>
-              </div>
+              {canEditProjectDetails && (
+                <div className="flex justify-end gap-3 mt-8 pt-6 border-t border-gray-100">
+                  <button
+                    type="button"
+                    onClick={() => populateProjectForm(null, project)}
+                    disabled={isSaving}
+                    className="px-6 py-2.5 border border-gray-300 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50 transition-colors disabled:opacity-50 cursor-pointer"
+                  >
+                    Reset
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSaveProject}
+                    disabled={isSaving}
+                    className="px-6 py-2.5 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 flex items-center gap-2 cursor-pointer"
+                  >
+                    {isSaving ? 'Saving...' : 'Save Project Settings'}
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
