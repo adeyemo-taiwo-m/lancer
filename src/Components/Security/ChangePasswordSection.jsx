@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { toast } from 'react-toastify';
+import useAxiosPrivate from '../axios/useAxiosPrivate';
 import PasswordInput from '../../utils/components/PasswordInput';
 import {
   evaluatePassword,
@@ -11,10 +12,11 @@ import {
  * Shared Change Password section used by both Freelancer Security Settings
  * and Client / Workspace Settings Security tab (PRD 4.1 & 4.3).
  *
- * Accepts an optional `onSubmitPassword({ currentPassword, newPassword })` async
- * handler once the backend change-password endpoint path is confirmed.
+ * Defaults to calling POST /api/change_password ({ old_password, new_password })
+ * when no custom `onSubmitPassword` handler is provided.
  */
 const ChangePasswordSection = ({ onSubmitPassword = null }) => {
+  const axiosPrivate = useAxiosPrivate();
   const [formData, setFormData] = useState({
     currentPassword: '',
     newPassword: '',
@@ -68,19 +70,26 @@ const ChangePasswordSection = ({ onSubmitPassword = null }) => {
     e.preventDefault();
     if (!validate()) return;
 
-    if (typeof onSubmitPassword !== 'function') {
-      toast.info(
-        'Password validated. Connect the backend change-password endpoint to save updates.'
-      );
-      return;
-    }
-
     setIsSubmitting(true);
     try {
-      await onSubmitPassword({
-        currentPassword: formData.currentPassword,
-        newPassword: formData.newPassword,
-      });
+      if (typeof onSubmitPassword === 'function') {
+        await onSubmitPassword({
+          currentPassword: formData.currentPassword,
+          newPassword: formData.newPassword,
+        });
+      } else {
+        const response = await axiosPrivate.post('change_password', {
+          old_password: formData.currentPassword,
+          new_password: formData.newPassword,
+        });
+        if (response?.data?.well_received === false) {
+          throw new Error(
+            response.data.error_message ||
+              response.data.message ||
+              'Failed to update password.'
+          );
+        }
+      }
       setFormData({
         currentPassword: '',
         newPassword: '',
