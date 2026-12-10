@@ -11,7 +11,11 @@ import {
   XCircle // Added for error messages
 } from 'lucide-react';
 
-const TaskManagement = ({task_type = 'platform_task'}) => {
+import useAxiosPrivate from '../../Components/axios/useAxiosPrivate';
+import { extractProjectsFromResponses, extractProjectItems } from '../../utils/api/projectAdapters';
+
+const TaskManagement = ({ projectId: propProjectId = null }) => {
+  const axiosPrivate = useAxiosPrivate();
   const [taskState, setTaskState] = useState('initial');
   const [activeTab, setActiveTab] = useState('solo');
   const [clientTasks, setClientTasks] = useState([]);
@@ -155,67 +159,41 @@ console.log('Custom List:', formatModernDateTime(['fr-FR', 'en-GB']));
         console.error('Failed to decode token:', e.message);
       }
 
-      const API_URL = import.meta.env.VITE_API_URL;
-      console.log('API_URL:', API_URL);
-
-      // INITIATION REQUEST: Send status and start_time
-      const formData = new FormData();
-      formData.append('status', 'initiation');
-      formData.append('start_time', start_time);
-
-      console.log('Sending initiation request (POST) to:', `${API_URL}/api/task/${task_type}`);
-      console.log('FormData fields:', { 
-        status: 'initiation', 
-        start_time: start_time
-      });
-
-      const response = await fetch(`${API_URL}/api/task/${task_type}`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-        },
-        body: formData,
-        mode: 'cors',
-        credentials: 'include'
-      });
-
-      console.log('API Response status:', response.status);
-
-      if (!response.ok) {
-        let errorMessage;
-        let errorData;
-        const responseText = await response.text();
-        console.error('Full error response text:', responseText);
-        
-        try {
-          errorData = JSON.parse(responseText);
-          errorMessage = errorData.message || errorData.error || errorData.detail || `HTTP error! status: ${response.status}`;
-          console.error('Detailed error response:', errorData);
-        } catch (e) {
-          errorMessage = responseText || `HTTP error! status: ${response.status}`;
-          console.error('Error response text:', responseText);
-        }
-        
-        if (response.status === 401) {
-          throw new Error('Authentication failed. Please log in again.');
-        } else if (response.status === 400) {
-          throw new Error(`Bad request: ${errorMessage}`);
-        } else if (response.status === 422) {
-          throw new Error(`Validation failed: ${errorMessage}`);
-        } else if (response.status === 500) {
-          throw new Error(`Server error: ${errorMessage}. Please contact support if this persists.`);
-        }
-        throw new Error(errorMessage);
+      const resolvedProjectId =
+        propProjectId || sessionStorage.getItem('JOB_ID') || sessionStorage.getItem('PROJECT_ID');
+      let projectId = resolvedProjectId;
+      if (!projectId) {
+        const summaryRes = await axiosPrivate.get('projects/summary_cards');
+        const projects = extractProjectsFromResponses(summaryRes?.data, null);
+        projectId = projects[0]?.id ?? null;
+      }
+      if (!projectId) {
+        throw new Error('No active project found to start a task.');
       }
 
-      const data = await response.json();
-      console.log('Initiation response:', data);
-      
+      const itemsRes = await axiosPrivate.get(`projects/${projectId}/items`);
+      const { tasks } = extractProjectItems(itemsRes?.data);
+      const targetTask =
+        tasks.find((t) => !['completed', 'archived'].includes(String(t?.status || '').toLowerCase())) ||
+        tasks[0];
+
+      if (targetTask?.id) {
+        const formData = new FormData();
+        formData.append('item_type', 'task');
+        formData.append('item_id', String(targetTask.id));
+        formData.append('status', 'in-progress');
+        await axiosPrivate.put(`projects/${projectId}/items`, formData);
+      }
+
+      const completionMinutes = Number(targetTask?.completion_time) || 60;
       setTaskData({
-        instruction: data.Instruction || data.instruction,
-        completion_time: data.completion_time
+        instruction:
+          targetTask?.description ||
+          targetTask?.title ||
+          'Complete the assigned project task.',
+        completion_time: completionMinutes,
       });
-      setTimeRemaining(data.completion_time * 60);
+      setTimeRemaining(completionMinutes * 60);
       setTaskState('started');
     } catch (err) {
       console.error('Error starting task:', err);

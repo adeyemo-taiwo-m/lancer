@@ -1,13 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { FileText, Upload, Clock, CheckCircle, AlertCircle, Loader, ArrowRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import useAxiosPrivate from '../../../Components/axios/useAxiosPrivate';
+import { extractProjectsFromResponses, extractProjectItems } from '../../../utils/api/projectAdapters';
 
 // Main component for the Job Task.
-// Manages task flow from job_id fetching to task submission.
-const JobTask = ({ task_type = 'job_interviewer' }) => {
+// Manages task flow from project/item fetching to work submission.
+const JobTask = ({ projectId: propProjectId = null }) => {
   const navigate = useNavigate();
-  
-  // State variables to manage the component's UI and data
+  const axiosPrivate = useAxiosPrivate();
+
   const [taskState, setTaskState] = useState('initial'); // initial, loading, jobs_loading, started, submitting, submitted, error
   const [taskData, setTaskData] = useState(null);
   const [timeRemaining, setTimeRemaining] = useState(0);
@@ -15,8 +17,8 @@ const JobTask = ({ task_type = 'job_interviewer' }) => {
   const [uploadedFile, setUploadedFile] = useState(null);
   const [submissionResult, setSubmissionResult] = useState(null);
   const [error, setError] = useState(null);
-  const [jobId, setJobId] = useState(null); // New state for the dynamically fetched job_id
-  const [taskIdentifier, setTaskIdentifier] = useState(task_type); // State to hold the dynamically fetched task type
+  const [activeProjectId, setActiveProjectId] = useState(propProjectId);
+  const [activeTaskId, setActiveTaskId] = useState(null);
 
   // Timer effect to count down the remaining time
   useEffect(() => {
@@ -35,65 +37,51 @@ const JobTask = ({ task_type = 'job_interviewer' }) => {
     return () => clearInterval(timer);
   }, [taskState, timeRemaining]);
 
-  // Effect to fetch job_id and construct the dynamic task type when the component mounts
+  // Effect to fetch an associated project & active task when the component mounts
   useEffect(() => {
-    const fetchJobId = async () => {
+    const fetchActiveProjectTask = async () => {
       setTaskState('jobs_loading');
       setError(null);
-      const API_URL = import.meta.env.VITE_API_URL; // Hardcoded URL to fix the `import.meta` issue
-      const token = localStorage.getItem('access_jwt') || localStorage.getItem('access_token');
-      
-      if (!token) {
-        setError('No token found. Please log in again.');
-        setTaskState('error');
-        return;
-      }
 
       try {
-        // Fetch the list of jobs to get a valid job_id
-        const response = await fetch(`${API_URL}/api/jobs`, {
-          method: 'GET',
-          headers: {
-            'Authorization': `Bearer ${token}`,
-          },
-        });
-
-        if (!response.ok) {
-          const errorText = await response.text();
-          throw new Error(`Failed to fetch jobs: ${response.status} - ${errorText}`);
+        let resolvedProjectId = propProjectId || sessionStorage.getItem('JOB_ID') || sessionStorage.getItem('PROJECT_ID');
+        if (!resolvedProjectId) {
+          const summaryRes = await axiosPrivate.get('projects/summary_cards');
+          const projects = extractProjectsFromResponses(summaryRes?.data, null);
+          resolvedProjectId = projects[0]?.id ?? null;
         }
 
-        const data = await response.json();
-        console.log('Jobs API Response:', data);
-
-        // Check if jobs exist and grab the ID, client_id, and project_id of the first one
-        if (data.jobs && data.jobs.length > 0) {
-          const firstJob = data.jobs[0];
-          const newJobId = firstJob.id;
-          const clientId = firstJob.client_id;
-          const projectId = firstJob.project_id;
-
-          setJobId(newJobId);
-          // Construct the new task type from the fetched data
-          const newIdentifier = `task_${clientId}_${projectId}_${newJobId}`;
-          setTaskIdentifier(newIdentifier);
-          
-          console.log(`Successfully fetched job_id: ${newJobId}`);
-          console.log(`Constructed dynamic task_type: ${newIdentifier}`);
-          setTaskState('initial'); // Ready to start
-        } else {
-          throw new Error('No available jobs found.');
+        if (!resolvedProjectId) {
+          throw new Error('No assigned projects found.');
         }
 
+        setActiveProjectId(resolvedProjectId);
+        const itemsRes = await axiosPrivate.get(`projects/${resolvedProjectId}/items`);
+        const { tasks } = extractProjectItems(itemsRes?.data);
+        const openTask =
+          tasks.find((t) => !['completed', 'archived'].includes(String(t?.status || '').toLowerCase())) ||
+          tasks[0];
+
+        if (openTask) {
+          setActiveTaskId(openTask.id);
+          setTaskData({
+            instruction: openTask.description || openTask.title || 'Complete and submit the assigned deliverable.',
+            completion_time: Number(openTask.completion_time) || 60,
+          });
+        }
+        setTaskState('initial');
       } catch (err) {
-        console.error('Error fetching job_id:', err);
-        setError(err.message || 'Failed to fetch job details. Please try again.');
+        setError(
+          err?.response?.data?.error_message ||
+            err?.message ||
+            'Failed to fetch assigned project tasks. Please try again.'
+        );
         setTaskState('error');
       }
     };
 
-    fetchJobId();
-  }, []);
+    fetchActiveProjectTask();
+  }, [axiosPrivate, propProjectId]);
 
   // Helper function to format seconds into a readable time string
   const formatTime = (seconds) => {
@@ -114,12 +102,12 @@ const JobTask = ({ task_type = 'job_interviewer' }) => {
 
   // API call to start the task (initiation stage)
   const startTask = async () => {
-    if (!jobId) {
-      setError('Job ID is not available. Please try again.');
+    if (!activeProjectId) {
+      setError('Project ID is not available. Please try again.');
       setTaskState('error');
       return;
     }
-    
+
     setTaskState('loading');
     setError(null);
 
@@ -127,107 +115,40 @@ const JobTask = ({ task_type = 'job_interviewer' }) => {
       const start_time = new Date().toISOString();
       setStartTime(start_time);
 
-      const token = localStorage.getItem('access_jwt') || localStorage.getItem('access_token');
-      console.log('Token:', token ? `${token.slice(0, 10)}...${token.slice(-10)}` : 'NO_TOKEN');
-      
-      if (!token) {
-        throw new Error('No token found. Please log in again.');
+      if (activeTaskId) {
+        const formData = new FormData();
+        formData.append('item_type', 'task');
+        formData.append('item_id', String(activeTaskId));
+        formData.append('status', 'in-progress');
+        await axiosPrivate.put(`projects/${activeProjectId}/items`, formData);
       }
 
-      // Decode JWT for debugging
-      let user_id = null;
-      try {
-        const payload = JSON.parse(atob(token.split('.')[1]));
-        console.log('Token payload:', {
-          exp: payload.exp ? new Date(payload.exp * 1000).toISOString() : 'No expiry',
-          iss: payload.iss || 'No issuer',
-          sub: payload.sub || 'No subject',
-          scope: payload.scope || 'No scope'
-        });
-        user_id = payload.sub || payload.user_id;
-        if (payload.exp && payload.exp * 1000 < Date.now()) {
-          throw new Error('Token is expired. Please log in again.');
-        }
-      } catch (e) {
-        console.error('Failed to decode token:', e.message);
-      }
-
-      const API_URL = import.meta.env.VITE_API_URL; // Hardcoded URL to fix the `import.meta` issue
-      console.log('API_URL:', API_URL);
-
-      // INITIATION REQUEST: Send status, start_time, and the dynamically fetched job_id
-      const formData = new FormData();
-      formData.append('status', 'initiation');
-      formData.append('start_time', start_time);
-      formData.append('job_id', jobId); // Add the job_id here
-
-      console.log('Sending initiation request (POST) to:', `${API_URL}/api/task/${taskIdentifier}`);
-      console.log('FormData fields:', { 
-        status: 'initiation', 
-        start_time: start_time,
-        job_id: jobId
-      });
-
-      const response = await fetch(`${API_URL}/api/task/${taskIdentifier}`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-        },
-        body: formData,
-        mode: 'cors',
-        credentials: 'include'
-      });
-
-      console.log('API Response status:', response.status);
-
-      if (!response.ok) {
-        let errorMessage;
-        let errorData;
-        const responseText = await response.text();
-        console.error('Full error response text:', responseText);
-        
-        try {
-          errorData = JSON.parse(responseText);
-          errorMessage = errorData.message || errorData.error || errorData.detail || `HTTP error! status: ${response.status}`;
-          console.error('Detailed error response:', errorData);
-        } catch (e) {
-          errorMessage = responseText || `HTTP error! status: ${response.status}`;
-          console.error('Error response text:', responseText);
-        }
-        
-        if (response.status === 401) {
-          throw new Error('Authentication failed. Please log in again.');
-        } else if (response.status === 400) {
-          throw new Error(`Bad request: ${errorMessage}`);
-        } else if (response.status === 422) {
-          throw new Error(`Validation failed: ${errorMessage}`);
-        } else if (response.status === 500) {
-          throw new Error(`Server error: ${errorMessage}. Please contact support if this persists.`);
-        }
-        throw new Error(errorMessage);
-      }
-
-      const data = await response.json();
-      console.log('Initiation response:', data);
-      
-      setTaskData({
-        instruction: data.Instruction || data.instruction,
-        completion_time: data.completion_time
-      });
-      setTimeRemaining(data.completion_time * 60);
+      const durationMinutes = Number(taskData?.completion_time) || 60;
+      setTaskData((prev) => ({
+        instruction:
+          prev?.instruction || 'Complete the assigned task and upload your deliverable.',
+        completion_time: durationMinutes,
+      }));
+      setTimeRemaining(durationMinutes * 60);
       setTaskState('started');
     } catch (err) {
-      console.error('Error starting task:', err);
-      setError(err.message || 'Failed to start task. Please try again.');
+      setError(
+        err?.response?.data?.error_message ||
+          err?.message ||
+          'Failed to start task. Please try again.'
+      );
       setTaskState('error');
     }
   };
 
   // API call to submit the task (submission stage)
   const submitTask = async () => {
-    // Basic validation
     if (!uploadedFile) {
       setError('Please upload a file to submit.');
+      return;
+    }
+    if (!activeProjectId) {
+      setError('Project ID is not available. Please try again.');
       return;
     }
 
@@ -235,81 +156,35 @@ const JobTask = ({ task_type = 'job_interviewer' }) => {
     setError(null);
 
     try {
-      const submission_time = new Date().toISOString();
-      const elapsed_time = Math.floor(((taskData.completion_time * 60) - timeRemaining) / 60);
+      const elapsed_time = Math.max(
+        0,
+        Math.floor(((Number(taskData?.completion_time) || 60) * 60 - timeRemaining) / 60)
+      );
 
-      const token = localStorage.getItem('access_jwt') || localStorage.getItem('access_token');
-      if (!token) {
-        throw new Error('No token found. Please log in again.');
-      }
-
-      // SUBMISSION REQUEST: Correctly format the FormData based on API documentation
       const formData = new FormData();
-      formData.append('status', 'submission'); 
-      formData.append('submission_time', submission_time);
-      formData.append('elapsed_time', elapsed_time.toString());
-      formData.append('file', uploadedFile, uploadedFile.name); // Correct way to append a file
-
-      const API_URL = import.meta.env.VITE_API_URL; // 
-      console.log('Sending submission request to:', `${API_URL}/api/task/${taskIdentifier}`);
-      console.log('Submission FormData fields:', { 
-        status: 'submission',
-        submission_time, 
-        elapsed_time, 
-        file: `${uploadedFile.name} (${uploadedFile.size} bytes)`
-      });
-
-      const response = await fetch(`${API_URL}/api/task/${taskIdentifier}`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-        },
-        body: formData,
-        mode: 'cors',
-        credentials: 'include'
-      });
-
-      console.log('Submission API Response status:', response.status);
-
-      if (!response.ok) {
-        let errorMessage;
-        let errorData;
-        const responseText = await response.text();
-        console.error('Full submission error response text:', responseText);
-        
-        try {
-          errorData = JSON.parse(responseText);
-          errorMessage = errorData.message || errorData.error || errorData.detail || `HTTP error! status: ${response.status}`;
-          console.error('Detailed error response:', errorData);
-        } catch (e) {
-          errorMessage = responseText || `HTTP error! status: ${response.status}`;
-          console.error('Error response text:', responseText);
-        }
-        
-        if (response.status === 401) {
-          throw new Error('Authentication failed. Please log in again.');
-        } else if (response.status === 400) {
-          throw new Error(`Bad request: ${errorMessage}`);
-        } else if (response.status === 422) {
-          throw new Error(`Validation failed: ${errorMessage}`);
-        } else if (response.status === 500) {
-          throw new Error(`Server error: ${errorMessage}. Please contact support if this persists.`);
-        }
-        throw new Error(errorMessage);
+      formData.append('item_type', 'entry');
+      if (activeTaskId) {
+        formData.append('task_id', String(activeTaskId));
       }
+      formData.append('title', uploadedFile.name);
+      formData.append('description', `Work submission (${elapsed_time} min elapsed)`);
+      formData.append('file', uploadedFile, uploadedFile.name);
 
-      const result = await response.json();
-      console.log('Submission response:', result);
-      
+      const response = await axiosPrivate.post(`projects/${activeProjectId}/items`, formData);
+      const result = response?.data || {};
+
       setSubmissionResult({
-        message: result.well_received || result.message,
+        message: result.message || 'Submission received',
         review: result.review,
-        elapsed_time: elapsed_time
+        elapsed_time,
       });
       setTaskState('submitted');
     } catch (err) {
-      console.error('Error submitting task:', err);
-      setError(err.message || 'Failed to submit task. Please try again.');
+      setError(
+        err?.response?.data?.error_message ||
+          err?.message ||
+          'Failed to submit task. Please try again.'
+      );
       setTaskState('started');
     }
   };
