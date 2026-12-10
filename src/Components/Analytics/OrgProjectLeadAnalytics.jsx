@@ -585,6 +585,8 @@ const OrgProjectLeadAnalytics = ({
                         `Team ${idx + 1}`;
                       const membersCount = isFiniteNumber(tAnalytics?.team_size)
                         ? tAnalytics.team_size
+                        : isFiniteNumber(team?.worker_count)
+                        ? team.worker_count
                         : Array.isArray(team?.employed_worker_info)
                         ? team.employed_worker_info.length
                         : Array.isArray(team?.workers)

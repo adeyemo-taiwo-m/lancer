@@ -153,14 +153,15 @@ const FullProjectDashboard = () => {
     if (tasksList.length > 0) {
       return tasksList.slice(0, 5).map((task, idx) => ({
         id: task?.id ?? idx,
-        title: task?.title || task?.task_title || task?.task || 'Untitled Task',
+        title: task?.title || task?.item_title || task?.entry_title || task?.task_title || task?.task || 'Untitled Task',
         assignee:
           task?.assignee_name ||
           task?.assignee ||
+          task?.submitter?.name ||
           (task?.worker?.firstname
             ? `${task.worker.firstname} ${task.worker.lastname || ''}`.trim()
             : 'Unassigned'),
-        dueAt: resolveSchedule(task)?.due_at || task?.due_at || task?.due_date || null,
+        dueAt: resolveSchedule(task)?.due_at || task?.due_at || task?.due_date || task?.reviewed_at || task?.submission_time || null,
         status: task?.status || 'to-do',
       }));
     }
@@ -170,7 +171,7 @@ const FullProjectDashboard = () => {
       .map((job, idx) => ({
         id: job?.id ?? idx,
         title: job?.job_title || job?.team_name || job?.title || 'Team Track',
-        assignee: job?.employed_worker_info?.[0]?.firstname || 'Unassigned',
+        assignee: job?.employed_worker_info?.[0]?.firstname || job?.workers?.[0]?.full_name || 'Unassigned',
         dueAt: resolveSchedule(job)?.due_at || null,
         status: job?.status || 'active',
       }));
@@ -181,11 +182,11 @@ const FullProjectDashboard = () => {
     if (feed.length > 0) {
       return feed.slice(0, 4).map((item, idx) => ({
         id: item?.id ?? idx,
-        actor: item?.actor_name || item?.actor || item?.user_name || 'Team member',
-        action: item?.action || item?.type || 'updated',
-        title: item?.title || item?.message || item?.summary || '',
-        timestamp: item?.created_at || item?.timestamp || item?.updated_at || null,
-        isCompleted: String(item?.status || item?.action || '').toLowerCase().includes('complet'),
+        actor: item?.actor_name || item?.actor || item?.user_name || (item?.anc?.event ? item.anc.event.replace(/_/g, ' ') : 'Project update'),
+        action: item?.action || (item?.anc?.event ? '' : item?.type || 'updated'),
+        title: item?.message || item?.title || item?.summary || '',
+        timestamp: item?.timestamp || item?.created_at || item?.updated_at || null,
+        isCompleted: String(item?.status || item?.action || item?.anc?.event || '').toLowerCase().includes('complet'),
       }));
     }
     return (projectData?.jobs || [])

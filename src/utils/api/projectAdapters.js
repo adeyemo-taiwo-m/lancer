@@ -256,20 +256,73 @@ export const extractProjectOverview = (overviewResponse, fallbackId = null) => {
 
   if (!raw || typeof raw !== 'object') return null;
 
-  const nestedProject =
-    raw.project && typeof raw.project === 'object' ? raw.project : {};
+  const header =
+    raw.project_header && typeof raw.project_header === 'object'
+      ? raw.project_header
+      : raw.project && typeof raw.project === 'object'
+      ? raw.project
+      : {};
+
+  const headerAnalytics = {
+    ...(header.analytics && typeof header.analytics === 'object' ? header.analytics : {}),
+    ...(raw.analytics && typeof raw.analytics === 'object' ? raw.analytics : {}),
+    ...(raw.metrics && typeof raw.metrics === 'object' ? raw.metrics : {}),
+    ...(header.task_status_counts ? { task_status_counts: header.task_status_counts } : {}),
+    ...(header.total_tasks !== undefined ? { total_tasks: header.total_tasks } : {}),
+    ...(header.task_status_counts?.completed !== undefined
+      ? { tasks_completed: header.task_status_counts.completed, completed_tasks: header.task_status_counts.completed }
+      : {}),
+    ...(header.completion_percent !== undefined
+      ? { completion_percent: header.completion_percent, task_completion_percent: header.completion_percent }
+      : {}),
+    ...(header.team_size !== undefined ? { team_size: header.team_size } : {}),
+    ...(header.health_state !== undefined ? { health_state: header.health_state } : {}),
+    ...(header.health_reason !== undefined ? { health_reason: header.health_reason } : {}),
+    ...(header.computed_at !== undefined ? { computed_at: header.computed_at } : {}),
+    ...(header.schedule ? { schedule: header.schedule } : {}),
+  };
+
+  const normalizedTeams = asArray(raw.teams ?? header.teams ?? raw.jobs ?? header.jobs).map((t) => {
+    const lead = t?.team_lead_profile || t?.team_lead || null;
+    const leadName =
+      t?.lead_name ||
+      (lead ? `${lead.firstname || ''} ${lead.surname || lead.lastname || ''}`.trim() : '');
+    return {
+      ...t,
+      id: t?.id ?? t?.team_id,
+      team_id: t?.team_id ?? t?.id,
+      lead_name: leadName || undefined,
+      workers: asArray(t?.workers || t?.members || t?.employed_worker_info),
+    };
+  });
+
+  const combinedItems = [
+    ...asArray(raw.pending_items),
+    ...asArray(raw.exception_items),
+    ...asArray(raw.recent_tasks),
+    ...asArray(raw.tasks),
+    ...asArray(raw.items),
+  ];
+
+  const activityFeed = asArray(
+    raw.activity_feed || raw.activity_stream || raw.recent_activity || raw.activities
+  );
+
   const merged = {
     ...raw,
-    ...nestedProject,
-    analytics: raw.analytics ?? nestedProject.analytics ?? raw.metrics ?? null,
-    schedule: raw.schedule ?? nestedProject.schedule ?? null,
-    teams: raw.teams ?? nestedProject.teams ?? raw.jobs ?? nestedProject.jobs ?? [],
-    jobs: raw.jobs ?? nestedProject.jobs ?? raw.teams ?? nestedProject.teams ?? [],
-    tasks: raw.tasks ?? raw.recent_tasks ?? raw.items ?? nestedProject.tasks ?? [],
-    recent_tasks: raw.recent_tasks ?? raw.tasks ?? raw.items ?? [],
-    activity_feed: raw.activity_feed ?? raw.recent_activity ?? raw.activities ?? [],
-    milestones: raw.milestones ?? nestedProject.milestones ?? [],
-    position: raw.position ?? overviewResponse.position ?? nestedProject.position ?? null,
+    ...header,
+    id: header.id ?? raw.project_id ?? raw.id ?? fallbackId,
+    project_id: header.id ?? raw.project_id ?? raw.id ?? fallbackId,
+    workspace_name: raw.business_name ?? header.workspace_name ?? raw.workspace_name ?? '',
+    analytics: headerAnalytics,
+    schedule: header.schedule ?? raw.schedule ?? null,
+    teams: normalizedTeams,
+    jobs: normalizedTeams,
+    tasks: asArray(raw.tasks ?? header.tasks),
+    recent_tasks: combinedItems,
+    activity_feed: activityFeed,
+    milestones: asArray(raw.milestones ?? header.milestones),
+    position: raw.position ?? overviewResponse.position ?? header.position ?? null,
     unread_messages: pickFirstFinite(
       raw.unread_messages,
       raw.unread_count,
@@ -278,7 +331,7 @@ export const extractProjectOverview = (overviewResponse, fallbackId = null) => {
     ),
     group_chat:
       raw.group_chat ??
-      nestedProject.group_chat ??
+      header.group_chat ??
       raw.chat?.group_chat_id ??
       raw.group_chat_id ??
       null,
@@ -378,8 +431,17 @@ export const extractProjectTeams = (teamsResponse) => {
         team.employees
     );
     teamMembers.forEach((m) => addMember(m, team));
-    if (team.team_lead && typeof team.team_lead === 'object') {
-      addMember({ ...team.team_lead, is_team_lead: true }, team);
+    const leadObj = team.team_lead_profile || team.team_lead;
+    if (leadObj && typeof leadObj === 'object') {
+      addMember(
+        {
+          ...leadObj,
+          lastname: leadObj.lastname ?? leadObj.surname ?? '',
+          employee_role: leadObj.employee_role ?? leadObj.role ?? 'Team Lead',
+          is_team_lead: true,
+        },
+        team
+      );
     }
 
     const candidates = asArray(team.potential_hire_info || team.candidates);
