@@ -21,16 +21,14 @@ const GroupChat = ({ userId, projectId, clientId, className = '', picker }) => {
   const [groupId, setGroupId] = useState('');
   const messagesEndRef = useRef(null);
   const recipientId = projectId && clientId ? `group_chat_${projectId}_${clientId}` : null;
-  const [searchParams, setSearchParams] = useSearchParams({
-    chat_type: 'group',
-    recipient_id: `${recipientId}`,
-    own_id: null
-  })
-
-  const {responseData: profileResponse} = useAxiosGetRequest('profile');
-  const {responseData: projectResponse } = useAxiosGetRequest('projects');
-  const queryParams = searchParams.toString();
-  const {responseData: groupMessgeResponse} = useAxiosGetRequest(`chat?${queryParams}`);
+  const { responseData: profileResponse } = useAxiosGetRequest('profile_setup');
+  const { responseData: projectResponse } = useAxiosGetRequest('projects/summary_cards');
+  const groupMessageUrl = recipientId
+    ? `message/${encodeURIComponent(recipientId)}?group=true&window_days=30${
+        projectId ? `&project_id=${encodeURIComponent(projectId)}` : ''
+      }`
+    : null;
+  const { responseData: groupMessgeResponse } = useAxiosGetRequest(groupMessageUrl);
   const {userJoined} = useChatJoined(recipientId);
   const dispatch = useDispatch();
   const currentFile = useContext(PickerContext);
@@ -133,11 +131,16 @@ const GroupChat = ({ userId, projectId, clientId, className = '', picker }) => {
       return;
     }
 
-    setMessages(prev =>{
-      if(prev?.length > 0) return prev;
-      return groupMessgeResponse?.message_history || [] ;
+    const incomingHistory = Array.isArray(groupMessgeResponse?.messages)
+      ? groupMessgeResponse.messages
+      : Array.isArray(groupMessgeResponse?.message_history)
+      ? groupMessgeResponse.message_history
+      : [];
+    setMessages((prev) => {
+      if (prev?.length > 0 && incomingHistory.length === 0) return prev;
+      return incomingHistory;
     });
-    setProjectData(projectResponse?.projects)
+    setProjectData(projectResponse?.summary_card || projectResponse?.projects);
 
     projectResponse?.projects?.forEach((p)=>{
       setGroupId(p.group_chat)

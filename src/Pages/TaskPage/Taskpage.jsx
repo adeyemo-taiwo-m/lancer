@@ -1,11 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import { FileText, Upload, Clock, CheckCircle, AlertCircle, Loader, ArrowRight } from 'lucide-react';
-import { useNavigate } from 'react-router-dom'; // Add this import
+import { useNavigate } from 'react-router-dom';
+import useAxiosPrivate from '../../Components/axios/useAxiosPrivate';
+import { extractProjectsFromResponses, extractProjectItems } from '../../utils/api/projectAdapters';
 
 // Main component for the Platform Task.
 // Manages task flow from initiation to submission.
-const PlatformTask = ({ task_type = 'platform_interviewer' }) => {
-  const navigate = useNavigate(); // Add navigation hook
+const PlatformTask = ({ projectId: propProjectId = null }) => {
+  const navigate = useNavigate();
+  const axiosPrivate = useAxiosPrivate();
+  const [resolvedProjectId, setResolvedProjectId] = useState(propProjectId);
+  const [resolvedTaskId, setResolvedTaskId] = useState(null);
   
   // State variables to manage the component's UI and data
   const [taskState, setTaskState] = useState('initial'); // initial, loading, started, submitting, submitted, error
@@ -87,66 +92,45 @@ const PlatformTask = ({ task_type = 'platform_interviewer' }) => {
       const API_URL = import.meta.env.VITE_API_URL;
       console.log('API_URL:', API_URL);
 
-      // INITIATION REQUEST: Send status and start_time
-      const formData = new FormData();
-      formData.append('status', 'initiation');
-      formData.append('start_time', start_time);
-      
-      formData.append('task_title', task_type || 'Platform Interviewer Task');
+      let projectId =
+        resolvedProjectId ||
+        propProjectId ||
+        sessionStorage.getItem('JOB_ID') ||
+        sessionStorage.getItem('PROJECT_ID');
+      if (!projectId) {
+        const summaryRes = await axiosPrivate.get('projects/summary_cards');
+        const projects = extractProjectsFromResponses(summaryRes?.data, null);
+        projectId = projects[0]?.id ?? null;
+      }
+      if (!projectId) {
+        throw new Error('No active project found to start a task.');
+      }
+      setResolvedProjectId(projectId);
 
-      console.log('Sending initiation request (POST) to:', `${API_URL}/api/task/${task_type}`);
-      console.log('FormData fields:', { 
-        status: 'initiation', 
-        start_time: start_time
-      });
+      const itemsRes = await axiosPrivate.get(`projects/${projectId}/items`);
+      const { tasks } = extractProjectItems(itemsRes?.data);
+      const targetTask =
+        tasks.find((t) => !['completed', 'archived'].includes(String(t?.status || '').toLowerCase())) ||
+        tasks[0];
 
-      const response = await fetch(`${API_URL}/api/task/${task_type}`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-        },
-        body: formData,
-        mode: 'cors',
-        credentials: 'include'
-      });
-
-      console.log('API Response status:', response.status);
-
-      if (!response.ok) {
-        let errorMessage;
-        let errorData;
-        const responseText = await response.text();
-        console.error('Full error response text:', responseText);
-        
-        try {
-          errorData = JSON.parse(responseText);
-          errorMessage = errorData.message || errorData.error || errorData.detail || `HTTP error! status: ${response.status}`;
-          console.error('Detailed error response:', errorData);
-        } catch (e) {
-          errorMessage = responseText || `HTTP error! status: ${response.status}`;
-          console.error('Error response text:', responseText);
-        }
-        
-        if (response.status === 401) {
-          throw new Error('Authentication failed. Please log in again.');
-        } else if (response.status === 400) {
-          throw new Error(`Bad request: ${errorMessage}`);
-        } else if (response.status === 422) {
-          throw new Error(`Validation failed: ${errorMessage}`);
-        } else if (response.status === 500) {
-          throw new Error(`Server error: ${errorMessage}. Please contact support if this persists.`);
-        }
-        throw new Error(errorMessage);
+      if (targetTask?.id) {
+        setResolvedTaskId(targetTask.id);
+        const formData = new FormData();
+        formData.append('item_type', 'task');
+        formData.append('item_id', String(targetTask.id));
+        formData.append('status', 'in-progress');
+        await axiosPrivate.put(`projects/${projectId}/items`, formData);
       }
 
-      const data = await response.json();
-      console.log('Initiation response:', data);
-      
+      const completionMinutes = Number(targetTask?.completion_time) || 60;
       setTaskData({
-        instruction: data.Instruction || data.instruction,
-        completion_time: data.completion_time
+        instruction:
+          targetTask?.description ||
+          targetTask?.title ||
+          'Complete the assigned task and upload your deliverable.',
+        completion_time: completionMinutes,
       });
-      setTimeRemaining(data.completion_time * 60);
+      setTimeRemaining(completionMinutes * 60);
       setTaskState('started');
     } catch (err) {
       console.error('Error starting task:', err);
@@ -175,68 +159,31 @@ const PlatformTask = ({ task_type = 'platform_interviewer' }) => {
         throw new Error('No token found. Please log in again.');
       }
 
-      // SUBMISSION REQUEST: Correctly format the FormData based on API documentation
-      const formData = new FormData();
-      formData.append('status', 'submission'); 
-      formData.append('submission_time', submission_time);
-      formData.append('elapsed_time', elapsed_time.toString());
-      formData.append('file', uploadedFile, uploadedFile.name); // Correct way to append a file
-
-      const API_URL = import.meta.env.VITE_API_URL;
-      console.log('Sending submission request to:', `${API_URL}/api/task/${task_type}`);
-      console.log('Submission FormData fields:', { 
-        status: 'submission',
-        submission_time, 
-        elapsed_time, 
-        file: `${uploadedFile.name} (${uploadedFile.size} bytes)`
-      });
-
-      const response = await fetch(`${API_URL}/api/task/${task_type}`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-        },
-        body: formData,
-        mode: 'cors',
-        credentials: 'include'
-      });
-
-      console.log('Submission API Response status:', response.status);
-
-      if (!response.ok) {
-        let errorMessage;
-        let errorData;
-        const responseText = await response.text();
-        console.error('Full submission error response text:', responseText);
-        
-        try {
-          errorData = JSON.parse(responseText);
-          errorMessage = errorData.message || errorData.error || errorData.detail || `HTTP error! status: ${response.status}`;
-          console.error('Detailed error response:', errorData);
-        } catch (e) {
-          errorMessage = responseText || `HTTP error! status: ${response.status}`;
-          console.error('Error response text:', responseText);
-        }
-        
-        if (response.status === 401) {
-          throw new Error('Authentication failed. Please log in again.');
-        } else if (response.status === 400) {
-          throw new Error(`Bad request: ${errorMessage}`);
-        } else if (response.status === 422) {
-          throw new Error(`Validation failed: ${errorMessage}`);
-        } else if (response.status === 500) {
-          throw new Error(`Server error: ${errorMessage}. Please contact support if this persists.`);
-        }
-        throw new Error(errorMessage);
+      const projectId =
+        resolvedProjectId ||
+        propProjectId ||
+        sessionStorage.getItem('JOB_ID') ||
+        sessionStorage.getItem('PROJECT_ID');
+      if (!projectId) {
+        throw new Error('No active project found for submission.');
       }
 
-      const result = await response.json();
-      console.log('Submission response:', result);
-      
+      const formData = new FormData();
+      formData.append('item_type', 'entry');
+      if (resolvedTaskId) {
+        formData.append('task_id', String(resolvedTaskId));
+      }
+      formData.append('title', uploadedFile.name);
+      formData.append('description', `Work submission (${elapsed_time} min elapsed)`);
+      formData.append('file', uploadedFile, uploadedFile.name);
+
+      const response = await axiosPrivate.post(`projects/${projectId}/items`, formData);
+      const result = response?.data || {};
+
       setSubmissionResult({
-        message: result.well_received || result.message,
+        message: result.message || 'Submission received',
         review: result.review,
-        elapsed_time: elapsed_time
+        elapsed_time,
       });
       setTaskState('submitted');
     } catch (err) {

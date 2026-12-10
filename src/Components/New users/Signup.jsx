@@ -199,11 +199,6 @@ const Signup = () => {
     }
   };
 
-  const handleGoogleSignIn = () => {
-    console.log("Google sign-in initiated - COMMENTED OUT FOR DEBUG");
-    //
-  };
-
   return (
     <div className="flex justify-center items-center bg-[#F9FAFB] min-h-screen w-full p-4 sm:p-6 md:p-8">
       <div className="flex flex-row items-stretch justify-center w-full max-w-md min-h-2/3 lg:w-2/4 lg:max-w-5xl bg-white third-font rounded-lg overflow-hidden shadow-lg">
@@ -367,11 +362,12 @@ const Signup = () => {
 
           <div className="mt-4 sm:mt-6">
             <button
-              onClick={handleGoogleSignIn}
-              className="w-full flex justify-center items-center py-2 px-4 border border-gray-300 rounded-md shadow-sm bg-white text-xs sm:text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
-              disabled={isLoading}
+              type="button"
+              disabled
+              title="Google sign-in is coming soon"
+              className="w-full flex justify-center items-center py-2 px-4 border border-gray-200 rounded-md shadow-sm bg-gray-50 text-xs sm:text-sm font-medium text-gray-400 cursor-not-allowed"
             >
-              <svg className="h-4 w-4 sm:h-5 sm:w-5 mr-2" viewBox="0 0 24 24">
+              <svg className="h-4 w-4 sm:h-5 sm:w-5 mr-2 opacity-60" viewBox="0 0 24 24">
                 <g transform="matrix(1, 0, 0, 1, 27.009001, -39.238998)">
                   <path
                     fill="#4285F4"
@@ -391,7 +387,7 @@ const Signup = () => {
                   />
                 </g>
               </svg>
-              Continue with Google
+              Continue with Google (Coming soon)
             </button>
           </div>
 

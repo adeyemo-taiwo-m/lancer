@@ -1,34 +1,36 @@
 
-import { useEffect, useState } from 'react';
-import useAxiosPrivate from '../../Components/axios/useAxiosPrivate'
+import { useCallback, useEffect, useState } from 'react';
+import useAxiosPrivate from '../../Components/axios/useAxiosPrivate';
 
-//Global get request is handled here.
+// Global GET request hook
 const useAxiosGetRequest = (link) => {
-    const request = useAxiosPrivate();
-    const [errorMessage, setErrorMessage] = useState({});
-    const [responseData, setResponseData] = useState();
-    const [isLoading, setIsLoading] = useState(false);
+  const request = useAxiosPrivate();
+  const [errorMessage, setErrorMessage] = useState({});
+  const [responseData, setResponseData] = useState();
+  const [isLoading, setIsLoading] = useState(false);
 
-    useEffect(()=>{
-        if (!link) return;
-        getRequest();
-    }, [link])
-
-    const getRequest = async() => {
-        try {
-        setIsLoading(true);
-        const response  = await request.get(link);
-         if(response.status === 200){
-             setResponseData(response?.data);
-        }
-        } catch (error) {
-            setErrorMessage(error);
-        } finally{
-            setIsLoading(false);
-        }
+  const getRequest = useCallback(async () => {
+    if (!link) return;
+    try {
+      setIsLoading(true);
+      setErrorMessage({});
+      const response = await request.get(link);
+      if (response.status === 200 || response.status === 201) {
+        setResponseData(response?.data);
+      }
+    } catch (error) {
+      setErrorMessage(error || {});
+    } finally {
+      setIsLoading(false);
     }
-    
-  return {responseData, errorMessage, isLoading}
-}
+  }, [link, request]);
 
-export default useAxiosGetRequest
+  useEffect(() => {
+    if (!link) return;
+    getRequest();
+  }, [link, getRequest]);
+
+  return { responseData, errorMessage, isLoading, refetch: getRequest };
+};
+
+export default useAxiosGetRequest;

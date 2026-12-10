@@ -27,7 +27,7 @@ const GroupChat = ({ userId, projectId, clientId, className = '' }) => {
   const groupChatTag = projectData?.group_chat || null;
 
   const {userJoined} = useChatJoined(userId);
-  const {responseData: profile} = useAxiosGetRequest('profile');
+  const {responseData: profile} = useAxiosGetRequest('profile_setup');
 
   // Calculate stats
   const activeJobs = projectData?.jobs?.filter(job => job.status === 'active') || [];
@@ -116,7 +116,7 @@ const GroupChat = ({ userId, projectId, clientId, className = '' }) => {
     try {
       const token = localStorage.getItem('access_jwt');
       const API_URL = import.meta.env.VITE_API_URL;
-      const response = await fetch(`${API_URL}/api/profile`, {
+      const response = await fetch(`${API_URL}/api/profile_setup`, {
         headers: {
           Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json',

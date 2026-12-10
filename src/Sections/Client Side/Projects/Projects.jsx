@@ -1,10 +1,12 @@
 import { useState, useEffect, useMemo } from 'react';
 import {
+  AlertCircle,
   ArrowLeft,
   CheckCircle,
   Clock,
   FileText,
   MessageSquare,
+  RefreshCw,
 } from 'lucide-react';
 
 import TeamManagementDashboard from './TeamManagement';
@@ -15,7 +17,7 @@ import ProjectSettings from './Settings';
 import MessagesComponent from './MessagesComponent';
 import useAxiosGetRequest from '../../../hooks/services/useAxiosGetRequest';
 import { useNavigate, useParams } from 'react-router-dom';
-import useGetAuth from '../../../utils/useGetAuth';
+import { extractProjectOverview } from '../../../utils/api/projectAdapters';
 import {
   computeObjectiveTimeBar,
   computeRelativeActivity,
@@ -35,25 +37,13 @@ const FullProjectDashboard = () => {
   const [messagesUnread, setMessagesUnread] = useState(0);
   const { id: routeId } = useParams();
   const id = routeId || sessionStorage.getItem('PROJECT_ID');
-  const { responseData, isLoading } = useAxiosGetRequest(id ? `projects/${id}` : null);
+  const { responseData, errorMessage, isLoading, refetch } = useAxiosGetRequest(
+    id ? `projects/${id}/overview` : null
+  );
   const navigate = useNavigate();
-  const getAuth = useGetAuth();
-  const authData = useMemo(() => getAuth(), [getAuth]);
 
-  const chatOwnerId =
-    projectData?.client_id ??
-    projectData?.lead_id ??
-    projectData?.owner_id ??
-    authData?.user_id ??
-    null;
-  const recipientId =
-    projectData?.group_chat ||
-    (id && chatOwnerId ? `group_chat_${id}_${chatOwnerId}` : null);
-
-  const chatQuery = recipientId
-    ? `chat?chat_type=group&recipient_id=${encodeURIComponent(recipientId)}`
-    : null;
-  const { responseData: groupMessgeResponse } = useAxiosGetRequest(chatQuery);
+  const chatQuery = id ? `chat?scope=project&project_id=${encodeURIComponent(id)}` : null;
+  const { responseData: chatListResponse } = useAxiosGetRequest(chatQuery);
 
   const projectSchedule = useMemo(() => resolveSchedule(projectData), [projectData]);
   const nowMs = useLiveServerClock(
@@ -68,35 +58,45 @@ const FullProjectDashboard = () => {
     [projectData?.analytics, projectData?.tasks]
   );
   const teamMember = useMemo(
-    () => deduplicateMembers(projectData?.teams || projectData?.jobs),
-    [projectData?.teams, projectData?.jobs]
+    () =>
+      deduplicateMembers(
+        projectData?.members?.length
+          ? projectData.members
+          : projectData?.teams || projectData?.jobs
+      ),
+    [projectData?.members, projectData?.teams, projectData?.jobs]
   );
   const distinctMemberCount = isFiniteNumber(projectData?.analytics?.team_size)
     ? projectData.analytics.team_size
+    : isFiniteNumber(projectData?.member_count)
+    ? projectData.member_count
     : teamMember.length;
 
   useEffect(() => {
-    if (responseData?.project) {
-      setProjectData(responseData.project);
+    if (responseData) {
+      const normalized = extractProjectOverview(responseData, id);
+      if (normalized) {
+        setProjectData(normalized);
+      }
     }
-  }, [responseData?.project]);
+  }, [responseData, id]);
 
   useEffect(() => {
-    let unreadMessages = 0;
-    groupMessgeResponse?.message_history?.forEach((messageRead) => {
-      if (!messageRead?.is_read) {
-        unreadMessages += 1;
-      }
-    });
-    setMessagesUnread(unreadMessages);
-  }, [groupMessgeResponse?.message_history]);
+    if (isFiniteNumber(projectData?.unread_messages)) {
+      setMessagesUnread(projectData.unread_messages);
+      return;
+    }
+    const conversations = Array.isArray(chatListResponse?.conversations)
+      ? chatListResponse.conversations
+      : [];
+    const unreadTotal = conversations.reduce(
+      (sum, conv) => sum + (Number(conv?.unread_count ?? conv?.unread ?? 0) || 0),
+      0
+    );
+    setMessagesUnread(unreadTotal);
+  }, [chatListResponse, projectData?.unread_messages]);
 
-
-
-
-  const goBack = ()=> {
-    return navigate(-1);
-  }
+  const goBack = () => navigate(-1);
 
   if (isLoading) {
     return (
@@ -108,6 +108,102 @@ const FullProjectDashboard = () => {
       </div>
     );
   }
+
+  if (!projectData && errorMessage?.message) {
+    return (
+      <div className="flex items-center justify-center w-full h-full bg-gray-50 p-6">
+        <div className="bg-white rounded-2xl shadow-sm border border-red-100 p-8 max-w-md w-full text-center">
+          <AlertCircle className="w-10 h-10 text-red-500 mx-auto mb-3" />
+          <h2 className="text-lg font-semibold text-gray-900 mb-2">
+            Unable to load project overview
+          </h2>
+          <p className="text-sm text-gray-600 mb-6">
+            {errorMessage?.response?.data?.error_message ||
+              errorMessage?.message ||
+              'Failed to load project data from the backend.'}
+          </p>
+          <div className="flex items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={goBack}
+              className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-50 cursor-pointer"
+            >
+              Go Back
+            </button>
+            <button
+              type="button"
+              onClick={refetch}
+              className="inline-flex items-center gap-2 px-4 py-2 bg-[#2255D7] text-white rounded-lg text-sm font-medium hover:bg-blue-700 cursor-pointer"
+            >
+              <RefreshCw size={15} />
+              Retry
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const recentTaskRows = (() => {
+    const tasksList = Array.isArray(projectData?.recent_tasks) && projectData.recent_tasks.length > 0
+      ? projectData.recent_tasks
+      : Array.isArray(projectData?.tasks) && projectData.tasks.length > 0
+      ? projectData.tasks
+      : [];
+    if (tasksList.length > 0) {
+      return tasksList.slice(0, 5).map((task, idx) => ({
+        id: task?.id ?? idx,
+        title: task?.title || task?.item_title || task?.entry_title || task?.task_title || task?.task || 'Untitled Task',
+        assignee:
+          task?.assignee_name ||
+          task?.assignee ||
+          task?.submitter?.name ||
+          (task?.worker?.firstname
+            ? `${task.worker.firstname} ${task.worker.lastname || ''}`.trim()
+            : 'Unassigned'),
+        dueAt: resolveSchedule(task)?.due_at || task?.due_at || task?.due_date || task?.reviewed_at || task?.submission_time || null,
+        status: task?.status || 'to-do',
+      }));
+    }
+    return (projectData?.jobs || [])
+      .filter((job) => job?.status === 'active' || job?.status === 'ongoing')
+      .slice(0, 3)
+      .map((job, idx) => ({
+        id: job?.id ?? idx,
+        title: job?.job_title || job?.team_name || job?.title || 'Team Track',
+        assignee: job?.employed_worker_info?.[0]?.firstname || job?.workers?.[0]?.full_name || 'Unassigned',
+        dueAt: resolveSchedule(job)?.due_at || null,
+        status: job?.status || 'active',
+      }));
+  })();
+
+  const recentActivityRows = (() => {
+    const feed = Array.isArray(projectData?.activity_feed) ? projectData.activity_feed : [];
+    if (feed.length > 0) {
+      return feed.slice(0, 4).map((item, idx) => ({
+        id: item?.id ?? idx,
+        actor: item?.actor_name || item?.actor || item?.user_name || (item?.anc?.event ? item.anc.event.replace(/_/g, ' ') : 'Project update'),
+        action: item?.action || (item?.anc?.event ? '' : item?.type || 'updated'),
+        title: item?.message || item?.title || item?.summary || '',
+        timestamp: item?.timestamp || item?.created_at || item?.updated_at || null,
+        isCompleted: String(item?.status || item?.action || item?.anc?.event || '').toLowerCase().includes('complet'),
+      }));
+    }
+    return (projectData?.jobs || [])
+      .filter((job) => job?.status === 'active' || job?.status === 'completed')
+      .slice(0, 3)
+      .map((job, idx) => {
+        const worker = job?.employed_worker_info?.[0] || job?.potential_hire_info?.[0];
+        return {
+          id: job?.id ?? idx,
+          actor: worker?.firstname || 'Team member',
+          action: job?.status === 'completed' ? 'completed task' : 'updated task',
+          title: job?.title || job?.job_title || job?.team_name || '',
+          timestamp: job?.last_activity_at || job?.updated_at || job?.init_date || null,
+          isCompleted: job?.status === 'completed',
+        };
+      });
+  })();
 
   const OverviewTab = () => (
     <div className="space-y-6  third-font">
@@ -215,9 +311,15 @@ const FullProjectDashboard = () => {
         <div className="lg:col-span-2 bg-white rounded-2xl shadow-sm p-6">
           <div className="flex items-center justify-between mb-6">
             <h3 className="text-lg font-semibold text-gray-900">Recent Tasks</h3>
-            { projectData.jobs?.length > 3 &&<button  className="text-sm font-medium text-blue-600 hover:text-blue-700">
-              View All
-            </button>}
+            {recentTaskRows.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('tasks')}
+                className="text-sm font-medium text-blue-600 hover:text-blue-700 cursor-pointer"
+              >
+                View All
+              </button>
+            )}
           </div>
           <div className="overflow-x-auto">
             <table className="w-full">
@@ -230,82 +332,86 @@ const FullProjectDashboard = () => {
                 </tr>
               </thead>
               <tbody>
-                {projectData?.jobs?.filter(job => job.status === 'active').slice(0, 3).map((job) => {
-                  const jobSchedule = resolveSchedule(job);
-                  return <tr key={job.id} className="border-b border-gray-100 last:border-b-0">
-                    <td className="py-4 px-4">
-                      <p className="text-sm font-medium text-gray-900">{job.job_title}</p>
-                    </td>
-                    <td className="py-4 px-4">
-                      <p className="text-sm text-gray-600">
-                        {job.employed_worker_info?.[0]?.firstname || 'Unassigned'}
-                      </p>
-                    </td>
-                    <td className="py-4 px-4">
-                      <p className="text-sm text-gray-600">
-                        {formatShortDate(jobSchedule?.due_at, true) || 'Unavailable'}
-                      </p>
-                    </td>
-                    <td className="py-4 px-4">
-                      <span className={`inline-block px-3 py-1 text-xs font-medium rounded-full ${
-                        job.status === 'completed' || job.employed_worker_info?.length > 0
-                          ? 'bg-green-100 text-green-700'
-                          : 'bg-blue-100 text-blue-700'
-                      }`}>
-                        {job.status === 'completed' || job.employed_worker_info?.length > 0 ? 'Completed' : 'In-progress'}
-                      </span>
+                {recentTaskRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="py-6 px-4 text-center text-sm text-gray-500">
+                      No recent tasks found
                     </td>
                   </tr>
-                })}
+                ) : (
+                  recentTaskRows.map((row) => {
+                    const statusNorm = String(row.status || '').toLowerCase();
+                    const isDone = statusNorm === 'completed' || statusNorm === 'achieved';
+                    return (
+                      <tr key={row.id} className="border-b border-gray-100 last:border-b-0">
+                        <td className="py-4 px-4">
+                          <p className="text-sm font-medium text-gray-900">{row.title}</p>
+                        </td>
+                        <td className="py-4 px-4">
+                          <p className="text-sm text-gray-600">{row.assignee}</p>
+                        </td>
+                        <td className="py-4 px-4">
+                          <p className="text-sm text-gray-600">
+                            {formatShortDate(row.dueAt, true) || 'Unavailable'}
+                          </p>
+                        </td>
+                        <td className="py-4 px-4">
+                          <span
+                            className={`inline-block px-3 py-1 text-xs font-medium rounded-full ${
+                              isDone
+                                ? 'bg-green-100 text-green-700'
+                                : 'bg-blue-100 text-blue-700'
+                            }`}
+                          >
+                            {isDone ? 'Completed' : row.status || 'In Progress'}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
               </tbody>
             </table>
           </div>
         </div>
 
         <div className="bg-white rounded-2xl shadow-sm p-6">
-          <h3 style={{'marginBottom': '23px'}} className="text-lg font-semibold text-gray-900">Activity Feed</h3>
+          <h3 style={{ marginBottom: '23px' }} className="text-lg font-semibold text-gray-900">Activity Feed</h3>
           <div className="space-y-6 mt-2">
-            {projectData?.jobs?.filter(job => job.status === 'active').slice(0, 3).map((job) => {
-              const timeAgo = computeRelativeActivity(
-                job?.last_activity_at || job?.updated_at || job?.init_date,
-                nowMs
-              );
-              const activityType = job.status === 'completed' ? 'completed' : 'updated';
-              const worker = job.employed_worker_info?.[0] || job.potential_hire_info?.[0];
-              
-              return (
-                <div key={job.id} className="flex items-start gap-3 mt-2">
-                  <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${
-                    activityType === 'completed' ? 'bg-blue-500' : 'bg-green-500'
-                  }`}>
-                    {activityType === 'completed' ? (
-                      <CheckCircle size={20} className="text-white" />
-                    ) : (
-                      <FileText size={20} className="text-white" />
-                    )}
+            {recentActivityRows.length === 0 ? (
+              <p className="text-sm text-gray-500 text-center py-4">No recent activity</p>
+            ) : (
+              recentActivityRows.map((item) => {
+                const timeAgo = computeRelativeActivity(item.timestamp, nowMs);
+                return (
+                  <div key={item.id} className="flex items-start gap-3 mt-2">
+                    <div
+                      className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${
+                        item.isCompleted ? 'bg-blue-500' : 'bg-green-500'
+                      }`}
+                    >
+                      {item.isCompleted ? (
+                        <CheckCircle size={20} className="text-white" />
+                      ) : (
+                        <FileText size={20} className="text-white" />
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm text-gray-900">
+                        <span className="font-medium">{item.actor}</span>{' '}
+                        <span className="text-gray-500">{item.action}</span>
+                      </p>
+                      {item.title && (
+                        <p className="text-sm font-medium text-gray-900 mt-1">{item.title}</p>
+                      )}
+                      <p className="text-xs text-gray-500 mt-1">{timeAgo}</p>
+                    </div>
                   </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm text-gray-900">
-                      <span className="font-medium">{worker?.firstname || 'Team member'}</span>
-                      {' '}
-                      <span className="text-gray-500">{activityType} task</span>
-                    </p>
-                    <p className="text-sm font-medium text-gray-900 mt-1">{job.title}</p>
-                    <p className="text-xs text-gray-500 mt-1">{timeAgo}</p>
-                  </div>
-                </div>
-              );
-            })}
+                );
+              })
+            )}
           </div>
         </div>
-      </div>
-    </div>
-  );
-
-  const PlaceholderTab = ({ name }) => (
-    <div className="bg-white rounded-2xl shadow-sm p-12 flex items-center justify-center min-h-96">
-      <div className="text-center">
-        <p className="text-gray-500 text-lg">{name} content coming soon</p>
       </div>
     </div>
   );

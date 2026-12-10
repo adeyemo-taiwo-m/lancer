@@ -1,11 +1,20 @@
 
 
-const useAuth = () => {
-    //void function is not meant to have a return cos its void.
-    const setAuth = (value) => {
-        localStorage.setItem('AUTHDATA', JSON.stringify(value));
-    }
-  return setAuth;
-}
+const writeAuthData = (value) => {
+  if (!value || typeof value !== 'object') return;
+  localStorage.setItem('AUTHDATA', JSON.stringify(value));
+  if (value.access_jwt) {
+    localStorage.setItem('access_jwt', value.access_jwt);
+  }
+  if (value.refresh_jwt) {
+    localStorage.setItem('refresh_jwt', value.refresh_jwt);
+  }
+  if (value.user_id !== undefined && value.user_id !== null) {
+    localStorage.setItem('user_id', String(value.user_id));
+  }
+};
 
-export default useAuth
+const useAuth = () => writeAuthData;
+
+export { writeAuthData };
+export default useAuth;

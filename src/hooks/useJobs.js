@@ -1,19 +1,20 @@
-import React, { useEffect, useState } from 'react'
-import useAxiosGetRequest from './services/useAxiosGetRequest'
+import { useMemo } from 'react';
+import useAxiosGetRequest from './services/useAxiosGetRequest';
+import { extractProjectsFromResponses } from '../utils/api/projectAdapters';
 
 const useJobs = () => {
-    const {responseData, isLoading} = useAxiosGetRequest('jobs');
-    const [jobs, setJobs] = useState([]);
-    const [loading, setLoading] = useState(isLoading);
-    useEffect(()=>{
-        if(!responseData?.jobs){
-            setLoading(true);
-        }else{
-            setJobs(responseData?.jobs);
-            setLoading(false);
-        }
-    }, [responseData?.jobs])
-  return {jobs, loading}
-}
+  const { responseData, isLoading, errorMessage, refetch } =
+    useAxiosGetRequest('projects/summary_cards');
 
-export default useJobs
+  const jobs = useMemo(() => {
+    const projects = extractProjectsFromResponses(responseData, null);
+    return projects.map((p) => ({
+      ...p,
+      job_title: p.job_title || p.project_title || p.title,
+    }));
+  }, [responseData]);
+
+  return { jobs, loading: isLoading, errorMessage, refetch };
+};
+
+export default useJobs;

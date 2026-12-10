@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
-//import P2PChatComponent from '../Projects/IndividualChat'; // Adjust the import path as needed
+import useAxiosPrivate from '../../../Components/axios/useAxiosPrivate';
+import { extractProjectsFromResponses } from '../../../utils/api/projectAdapters';
 
 const AssociatedJobs = () => {
+    const axiosPrivate = useAxiosPrivate();
     // State to hold the project data and the loading status
     const [projects, setProjects] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -12,47 +14,29 @@ const AssociatedJobs = () => {
     const [selectedUser, setSelectedUser] = useState(null);
     const [clientId, setClientId] = useState(null);
 
-    // useEffect hook to run the fetch operation when the component mounts
     useEffect(() => {
         const fetchProjects = async () => {
-            // Placeholder for the real API endpoint and JWT token
-            const API_URL = import.meta.env.VITE_API_URL; // Replace with your actual endpoint
-            const token = localStorage.getItem('access_jwt'); // Replace with the user's actual JWT token
-
             try {
-                const response = await fetch(`${API_URL}/api/projects`, {
-                    method: 'GET',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': `Bearer ${token}` // Pass the JWT for authentication
-                    },
-                });
+                const response = await axiosPrivate.get('projects/summary_cards');
+                const data = response?.data || {};
+                const list = extractProjectsFromResponses(data, null);
 
-                if (!response.ok) {
-                    throw new Error(`HTTP error! status: ${response.status}`);
-                }
-
-                const data = await response.json();
-                
-                if (data.well_received) {
-                    // Assuming the data structure is as you provided
-                    const projectKey = Object.keys(data.projects[0])[0];
-                    const project = data.projects[0][projectKey];
-                    setProjects([project]); // Store the single project in an array for consistent rendering
-                    setClientId(project.client_id); // Set the client ID for chat
-                } else {
-                    setError('Failed to fetch projects.');
+                if (list.length > 0) {
+                    setProjects(list);
+                    setClientId(list[0]?.client_id ?? list[0]?.lead_id ?? null);
+                } else if (data.well_received === false) {
+                    setError(data.error_message || 'Failed to fetch projects.');
                 }
             } catch (err) {
                 console.error("Error fetching projects:", err);
-                setError('Could not fetch projects. Please check your network connection.');
+                setError(err?.response?.data?.error_message || 'Could not fetch projects. Please check your network connection.');
             } finally {
-                setLoading(false); // Set loading to false once the fetch is complete
+                setLoading(false);
             }
         };
 
         fetchProjects();
-    }, []); // The empty array [] ensures this effect runs only once, like componentDidMount
+    }, [axiosPrivate]);
 
     // Open chat with selected user
     const openChat = (user, userType) => {

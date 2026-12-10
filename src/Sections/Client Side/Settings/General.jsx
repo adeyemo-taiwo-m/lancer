@@ -1,31 +1,32 @@
-import React, { useState, useEffect } from 'react';
-import { useSelector } from 'react-redux';
+import React, { useState, useEffect, useCallback } from 'react';
 import { User, Bell, Lock, CreditCard, Globe, Shield, HelpCircle, ChevronRight } from 'lucide-react';
+import { toast } from 'react-toastify';
 import useAxiosGetRequest from '../../../hooks/services/useAxiosGetRequest';
+import useAxiosPrivate from '../../../Components/axios/useAxiosPrivate';
 import ChangePasswordSection from '../../../Components/Security/ChangePasswordSection';
 
 const GeneralSettings = () => {
-  
-  
+  const axiosPrivate = useAxiosPrivate();
   const [profileName, setProfileName] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [activeTab, setActiveTab] = useState('profile');
   const [formData, setFormData] = useState({
-    fullname: '',
+    fullName: '',
     email: '',
     phone: '',
     location: '',
     bio: ''
   });
 
-  const {responseData, isLoading} = useAxiosGetRequest('profile');
+  const { responseData, isLoading, refetch } = useAxiosGetRequest('profile_setup');
   const populateFormData = (data) => {
+    if (!data) return;
     setFormData({
       fullName: `${data.firstname || ''} ${data.lastname || ''}`.trim(),
-      email: data.email || '',
+      email: data.email || data.contact_email || '',
       phone: data.phone || '',
-      location: data.location || '',
-      bio: data.bio || ''
+      location: data.location || [data.state, data.country].filter(Boolean).join(', ') || '',
+      bio: data.profile_bio || data.bio || data.description || ''
     });
   };
 
@@ -40,19 +41,37 @@ const GeneralSettings = () => {
   const handleSave = async () => {
     setIsSaving(true);
     try {
-      const token = localStorage.getItem('access_jwt');
-      const API_URL = import.meta.env.VITE_API_URL;
-      
-      // Simulate API call
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      
-      // Add your actual save logic here
-      console.log('Saving profile data:', formData);
-      
-      alert('Settings saved successfully!');
+      const nameParts = formData.fullName.trim().split(/\s+/).filter(Boolean);
+      const firstname = nameParts[0] || '';
+      const lastname = nameParts.slice(1).join(' ');
+      const locationParts = formData.location.split(',').map((s) => s.trim()).filter(Boolean);
+
+      const payload = {
+        ...(firstname ? { firstname } : {}),
+        ...(lastname ? { lastname } : {}),
+        ...(formData.email.trim() ? { email: formData.email.trim(), contact_email: formData.email.trim() } : {}),
+        ...(formData.bio.trim() ? { profile_bio: formData.bio.trim(), description: formData.bio.trim() } : {}),
+        ...(locationParts.length >= 2
+          ? { state: locationParts[0], country: locationParts.slice(1).join(', ') }
+          : locationParts.length === 1
+          ? { address: locationParts[0] }
+          : {}),
+      };
+
+      const response = await axiosPrivate.put('profile_setup', payload);
+      if (response?.data?.well_received === false) {
+        throw new Error(response.data.error_message || response.data.message || 'Failed to save profile settings.');
+      }
+
+      toast.success(response?.data?.message || 'Profile settings saved successfully.');
+      refetch();
     } catch (error) {
-      console.error('Error saving settings:', error);
-      alert('Failed to save settings. Please try again.');
+      const msg =
+        error?.response?.data?.error_message ||
+        error?.response?.data?.message ||
+        error?.message ||
+        'Failed to save settings. Please try again.';
+      toast.error(msg);
     } finally {
       setIsSaving(false);
     }
@@ -64,27 +83,30 @@ const GeneralSettings = () => {
     }
   };
 
-  const getInitials = () => {
+  const getInitials = useCallback(() => {
     if (responseData?.profile_data) {
-      const {firstname, lastname} = responseData.profile_data;
-      return `${firstname.charAt(0)}${lastname.charAt(0)}`.toUpperCase();
-    }else{
-      return 'AK';
+      const { firstname, lastname } = responseData.profile_data;
+      const first = firstname?.charAt(0) || '';
+      const last = lastname?.charAt(0) || '';
+      return `${first}${last}`.toUpperCase() || 'U';
     }
- 
-  };
+    return 'U';
+  }, [responseData?.profile_data]);
 
-  useEffect(()=>{
+  useEffect(() => {
     setProfileName(getInitials());
-  }, [responseData?.profile_data])
+    if (responseData?.profile_data) {
+      populateFormData(responseData.profile_data);
+    }
+  }, [getInitials, responseData?.profile_data]);
 
   const settingsTabs = [
-    { id: 'profile', label: 'Profile Settings', icon: User },
-    { id: 'notifications', label: 'Notification Preferences', icon: Bell },
-    { id: 'security', label: 'Security', icon: Lock },
-    { id: 'billing', label: 'Billing', icon: CreditCard },
-    { id: 'preferences', label: 'Preferences', icon: Globe },
-    { id: 'account', label: 'Account', icon: Shield }
+    { id: 'profile', label: 'Profile Settings', icon: User, available: true },
+    { id: 'security', label: 'Security', icon: Lock, available: true },
+    { id: 'notifications', label: 'Notification Preferences', icon: Bell, available: false },
+    { id: 'billing', label: 'Billing', icon: CreditCard, available: false },
+    { id: 'preferences', label: 'Preferences', icon: Globe, available: false },
+    { id: 'account', label: 'Account', icon: Shield, available: false }
   ];
 
   if (isLoading) {
@@ -120,15 +142,21 @@ const GeneralSettings = () => {
                     return (
                       <button
                         key={tab.id}
+                        type="button"
                         onClick={() => setActiveTab(tab.id)}
-                        className={`w-full flex items-center px-3 py-3 rounded-lg text-sm font-medium transition-all duration-200 ${
+                        className={`w-full flex items-center px-3 py-3 rounded-lg text-sm font-medium transition-all duration-200 cursor-pointer ${
                           activeTab === tab.id
                             ? 'bg-blue-50 text-blue-700'
                             : 'text-gray-700 hover:bg-gray-50'
                         }`}
                       >
-                        <Icon size={18} className="mr-3" />
-                        <span className="flex-1 text-left">{tab.label}</span>
+                        <Icon size={18} className="mr-3 flex-shrink-0" />
+                        <span className="flex-1 text-left truncate">{tab.label}</span>
+                        {!tab.available && (
+                          <span className="mr-2 px-2 py-0.5 text-[10px] font-medium rounded-full bg-gray-100 text-gray-500">
+                            Soon
+                          </span>
+                        )}
                         <ChevronRight size={16} className={`${activeTab === tab.id ? 'text-blue-700' : 'text-gray-400'}`} />
                       </button>
                     );
@@ -182,7 +210,7 @@ const GeneralSettings = () => {
                           type="text"
                           id="fullName"
                           name="fullName"
-                          value={formData.fullname}
+                          value={formData.fullName}
                           onChange={handleInputChange}
                           className="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                           placeholder="Enter your full name"
@@ -287,22 +315,24 @@ const GeneralSettings = () => {
               {/* Security Tab */}
               {activeTab === 'security' && <ChangePasswordSection />}
 
-              {/* Other Tabs - Placeholder Content */}
+              {/* Gated Upcoming Tabs */}
               {activeTab !== 'profile' && activeTab !== 'security' && (
                 <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-8">
-                  <div className="text-center py-12">
-                    <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                      {activeTab === 'notifications' && <Bell size={24} className="text-gray-400" />}
-                      {activeTab === 'security' && <Lock size={24} className="text-gray-400" />}
-                      {activeTab === 'billing' && <CreditCard size={24} className="text-gray-400" />}
-                      {activeTab === 'preferences' && <Globe size={24} className="text-gray-400" />}
-                      {activeTab === 'account' && <Shield size={24} className="text-gray-400" />}
+                  <div className="text-center py-12 max-w-md mx-auto">
+                    <div className="w-16 h-16 bg-blue-50 rounded-full flex items-center justify-center mx-auto mb-4">
+                      {activeTab === 'notifications' && <Bell size={24} className="text-blue-600" />}
+                      {activeTab === 'billing' && <CreditCard size={24} className="text-blue-600" />}
+                      {activeTab === 'preferences' && <Globe size={24} className="text-blue-600" />}
+                      {activeTab === 'account' && <Shield size={24} className="text-blue-600" />}
                     </div>
+                    <span className="inline-block px-3 py-1 rounded-full bg-gray-100 text-gray-600 text-xs font-medium mb-3">
+                      Coming Soon
+                    </span>
                     <h3 className="text-lg font-semibold text-gray-900 mb-2">
                       {settingsTabs.find(t => t.id === activeTab)?.label}
                     </h3>
-                    <p className="text-gray-600">
-                      This section is under construction. Check back soon!
+                    <p className="text-sm text-gray-600">
+                      Workspace controls for this section are not yet enabled in your environment.
                     </p>
                   </div>
                 </div>

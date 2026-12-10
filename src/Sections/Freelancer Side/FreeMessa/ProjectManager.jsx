@@ -45,12 +45,12 @@ const JobsProjectManagerChat = ({
   // State for dynamic recipient ID fetched from jobs data
   const [dynamicRecipientId, setDynamicRecipientId] = useState(null);
 
-  // Fetch jobs to get the project manager tag
+  // Fetch associated projects to resolve the project manager tag
   const fetchJobs = async () => {
     try {
       const token = localStorage.getItem('access_jwt');
-      const Base_api = API_URL ;
-      const response = await fetch(`${Base_api}/api/jobs`, {
+      const Base_api = API_URL;
+      const response = await fetch(`${Base_api}/api/projects/summary_cards`, {
         headers: {
           Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json',
@@ -60,21 +60,29 @@ const JobsProjectManagerChat = ({
         throw new Error(`HTTP error! status: ${response.status}`);
       }
       const data = await response.json();
-      if (data.well_received && data.jobs && data.jobs.length > 0) {
-        // Find a job with a project manager tag
-        const targetJob = data.jobs.find(job => job.project_manager);
-        if (targetJob) {
-          // Set the recipient ID directly from the project_manager tag
-          setDynamicRecipientId(targetJob.project_manager);
+      const list = Array.isArray(data?.summary_card)
+        ? data.summary_card
+        : Array.isArray(data?.projects)
+        ? data.projects
+        : [];
+      if (list.length > 0) {
+        const targetProject =
+          list.find((p) => p?.project_manager || p?.agent_stack?.length) || list[0];
+        const pmTag =
+          targetProject?.project_manager ||
+          targetProject?.agent_stack?.[0] ||
+          (targetProject?.id ? `project_manager_${targetProject.id}` : null);
+        if (pmTag) {
+          setDynamicRecipientId(pmTag);
         } else {
-          setSocketError('No project manager found for your jobs.');
+          setSocketError('No project manager found for your projects.');
         }
       } else {
-        setSocketError('No jobs found. Cannot initialize project manager chat.');
+        setSocketError('No projects found. Cannot initialize project manager chat.');
       }
     } catch (err) {
-      console.error('Error fetching jobs:', err);
-      setSocketError('Failed to load job data. Please try again.');
+      console.error('Error fetching projects:', err);
+      setSocketError('Failed to load project data. Please try again.');
     }
   };
 
@@ -101,12 +109,15 @@ const JobsProjectManagerChat = ({
       const authToken = localStorage.getItem('access_jwt') || localStorage.getItem('access_token');
       if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
 
-      const response = await fetch(`${API_URL}/api/chat?${queryParams}`, {
-        method: 'GET',
-        headers: headers,
-        mode: 'cors',
-        credentials: 'include'
-      });
+      const response = await fetch(
+        `${API_URL}/api/message/${encodeURIComponent(dynamicRecipientId)}?window_days=30`,
+        {
+          method: 'GET',
+          headers: headers,
+          mode: 'cors',
+          credentials: 'include'
+        }
+      );
       let chatData;
       try { chatData = await response.json(); } catch (jsonError) {
         console.error('JSON parsing error:', jsonError);
@@ -117,8 +128,13 @@ const JobsProjectManagerChat = ({
         if (response.status === 401) setSocketError('Authentication failed. Please sign in again.');
         else throw new Error(errorMsg);
       }
-      if (chatData.message_history && Array.isArray(chatData.message_history)) {
-        const formattedMessages = chatData.message_history.map((msg, index) => ({
+      const history = Array.isArray(chatData?.messages)
+        ? chatData.messages
+        : Array.isArray(chatData?.message_history)
+        ? chatData.message_history
+        : [];
+      if (history.length > 0) {
+        const formattedMessages = history.map((msg, index) => ({
           id: msg.id || `history-${index}`,
           type: msg.sender_tag === 'ai' ? 'ai' : 'user',
           content: msg.message_content,

@@ -89,13 +89,21 @@ const Signin = () => {
     try {
       const response = await axiosInstance.post('login', formData);
       if (response.status === 200) {
-        const { role } = response.data || {};
-        const primaryRole = Array.isArray(role) ? role[0] : role;
+        const rawCategory = response.data?.user_category ?? response.data?.role;
+        const categories = Array.isArray(rawCategory)
+          ? rawCategory.map((c) => String(c || '').trim().toLowerCase())
+          : rawCategory
+          ? [String(rawCategory).trim().toLowerCase()]
+          : [];
+        const isFreelancerOnly =
+          categories.includes('freelancer') &&
+          !categories.some((c) =>
+            ['organization', 'client', 'employee', 'admin', 'project_lead', 'p-lead'].includes(c)
+          );
         setAuth(response.data);
-        const defaultDashboard =
-          primaryRole === 'freelancer'
-            ? '/freelancer-dashboard'
-            : '/client-dashboard';
+        const defaultDashboard = isFreelancerOnly
+          ? '/freelancer-dashboard'
+          : '/client-dashboard';
         navigate(redirectUrl || defaultDashboard, { replace: true });
       }
     } catch (error) {
@@ -110,11 +118,6 @@ const Signin = () => {
     } finally {
       setIsLoading(false);
     }
-  };
-
-  const handleGoogleSignIn = () => {
-    console.log('Google sign-in initiated');
-    // This would typically involve redirecting to a Google OAuth flow
   };
 
   useEffect(()=> {
@@ -237,15 +240,15 @@ const Signin = () => {
             </div>
           </div>
 
-          {/* Google Sign In Button */}
+          {/* Google Sign In Button (gated until OAuth backend support is available) */}
           <div className="mt-4 sm:mt-6">
             <button
               type="button"
-              onClick={handleGoogleSignIn}
-              className="w-full flex justify-center items-center py-2 px-4 border border-gray-300 rounded-md shadow-sm bg-white text-xs sm:text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
-              disabled={isLoading}
+              disabled
+              title="Google sign-in is coming soon"
+              className="w-full flex justify-center items-center py-2 px-4 border border-gray-200 rounded-md shadow-sm bg-gray-50 text-xs sm:text-sm font-medium text-gray-400 cursor-not-allowed"
             >
-              <svg className="h-4 w-4 sm:h-5 sm:w-5 mr-2" viewBox="0 0 24 24">
+              <svg className="h-4 w-4 sm:h-5 sm:w-5 mr-2 opacity-60" viewBox="0 0 24 24">
                 <g transform="matrix(1, 0, 0, 1, 27.009001, -39.238998)">
                   <path fill="#4285F4" d="M -3.264 51.509 C -3.264 50.719 -3.334 49.969 -3.454 49.239 L -14.754 49.239 L -14.754 53.749 L -8.284 53.749 C -8.574 55.229 -9.424 56.479 -10.684 57.329 L -10.684 60.329 L -6.824 60.329 C -4.564 58.239 -3.264 55.159 -3.264 51.509 Z" />
                   <path fill="#34A853" d="M -14.754 63.239 C -11.514 63.239 -8.804 62.159 -6.824 60.329 L -10.684 57.329 C -11.764 58.049 -13.134 58.489 -14.754 58.489 C -17.884 58.489 -20.534 56.379 -21.484 53.529 L -25.464 53.529 L -25.464 56.619 C -23.494 60.539 -19.444 63.239 -14.754 63.239 Z" />
@@ -253,7 +256,7 @@ const Signin = () => {
                   <path fill="#EA4335" d="M -14.754 43.989 C -12.984 43.989 -11.404 44.599 -10.154 45.789 L -6.734 42.369 C -8.804 40.429 -11.514 39.239 -14.754 39.239 C -19.444 39.239 -23.494 41.939 -25.464 45.859 L -21.484 48.949 C -20.534 46.099 -17.884 43.989 -14.754 43.989 Z" />
                 </g>
               </svg>
-              Continue with Google
+              Continue with Google (Coming soon)
             </button>
           </div>
 

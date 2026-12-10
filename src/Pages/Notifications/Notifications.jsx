@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { Mail, CheckCircle, Info, XCircle } from 'lucide-react';
+import { Mail, CheckCircle, Info } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { isSocketConnected } from '../../Components/socket';
+import { socket, isSocketConnected } from '../../Components/socket';
+import useAxiosPrivate from '../../Components/axios/useAxiosPrivate';
 
 const Notifications = () => {
   const navigate = useNavigate();
+  const axiosPrivate = useAxiosPrivate();
   
   // State to hold the notifications data fetched from the API
   const [notifications, setNotifications] = useState([]);
@@ -31,40 +33,22 @@ const Notifications = () => {
     // Define an asynchronous function to fetch the data
     const fetchNotifications = async () => {
       try {
-        // Retrieve the JWT from a secure location
-        const token = localStorage.getItem('access_jwt');
-
-        if (!token) {
-          setError('Authentication token not found.');
-          setLoading(false);
-          return;
-        }
-        
-        const API_URL = import.meta.env.VITE_API_URL;
-        const response = await fetch(`${API_URL}/api/notifications`, {
-          method: 'GET',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
-          },
-        });
-
-        if (!response.ok) {
-          throw new Error(`Error: ${response.status} ${response.statusText}`);
-        }
-
-        const data = await response.json();
+        setLoading(true);
+        setError(null);
+        const response = await axiosPrivate.get('notifications');
+        const data = response.data || {};
+        const list = Array.isArray(data.notifications) ? data.notifications : [];
         
         // Transform the notifications to add missing properties with defaults
-        const transformedNotifications = data.notifications.map(notification => ({
+        const transformedNotifications = list.map((notification) => ({
           ...notification,
-          read: false, // Default all notifications as unread since API doesn't provide this
-          time: 'Just now' // Default time since API doesn't provide this
+          read: Boolean(notification.is_read ?? notification.read ?? false),
+          time: notification.created_at || notification.createdAt || notification.time || 'Just now',
         }));
         
         setNotifications(transformedNotifications);
       } catch (err) {
-        setError(err.message);
+        setError(err?.response?.data?.error_message || err?.response?.data?.message || err.message || 'Failed to load notifications');
       } finally {
         setLoading(false);
       }
@@ -72,55 +56,46 @@ const Notifications = () => {
 
     // Set up socket event listeners
     const setupSocketListeners = () => {
+      if (!socket) return null;
+
       // Event handler functions
       const handleConnect = () => {
-        console.log('Socket connected in Notifications:', socket.id);
         setSocketConnected(true);
       };
 
       const handleDisconnect = () => {
-        console.log('Socket disconnected in Notifications');
         setSocketConnected(false);
       };
 
-      const handleConnectError = (error) => {
-        console.error('Socket connection error in Notifications:', error);
+      const handleConnectError = () => {
         setSocketConnected(false);
       };
 
       // Listen for real-time notifications
       const handleClientNotification = (newNotification) => {
-        console.log('Received real-time notification:', newNotification);
-        
-        // Transform the new notification to match our data structure
         const transformedNotification = {
           ...newNotification,
-          read: false,
-          time: 'Just now'
+          read: Boolean(newNotification?.is_read ?? false),
+          time: newNotification?.created_at || newNotification?.createdAt || 'Just now',
         };
 
-        // Add the new notification to the beginning of the list
-        setNotifications(prevNotifications => [transformedNotification, ...prevNotifications]);
+        setNotifications((prevNotifications) => [transformedNotification, ...prevNotifications]);
         
-        // Optional: Show browser notification for better UX
-        if (Notification.permission === 'granted') {
+        if ('Notification' in window && Notification.permission === 'granted') {
           new Notification(getNotificationTitle(newNotification.type), {
             body: newNotification.message,
-            icon: '/favicon.ico' // Adjust path as needed
+            icon: '/favicon.ico',
           });
         }
       };
 
-      // Add event listeners
       socket.on('connect', handleConnect);
       socket.on('disconnect', handleDisconnect);
       socket.on('connect_error', handleConnectError);
       socket.on('client_notification', handleClientNotification);
 
-      // Set initial connection state based on current socket status
-      setSocketConnected(socket.connected);
+      setSocketConnected(Boolean(socket.connected));
 
-      // Return cleanup function
       return () => {
         socket.off('connect', handleConnect);
         socket.off('disconnect', handleDisconnect);
@@ -129,26 +104,20 @@ const Notifications = () => {
       };
     };
 
-    // Initial API fetch
     fetchNotifications();
 
-    // Set up socket listeners (socket is already connected via socket.js)
     const cleanupSocket = setupSocketListeners();
 
-    // Request browser notification permission
     if ('Notification' in window && Notification.permission === 'default') {
       Notification.requestPermission();
     }
 
-    // Cleanup function - only remove event listeners, don't disconnect socket
     return () => {
       if (cleanupSocket) {
         cleanupSocket();
       }
-      // Note: We don't disconnect the socket here since it's managed globally
-      // and might be used by other components
     };
-  }, []);
+  }, [axiosPrivate]);
 
   // Helper function to get the correct icon and color based on notification type
   const getNotificationIcon = (type) => {

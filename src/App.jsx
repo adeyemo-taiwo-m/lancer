@@ -6,6 +6,7 @@ import { ToastContainer } from "react-toastify";
 
 import Signup from './Components/New users/Signup';
 import Signin from './Components/Platform Users/signin';
+import ForgotPassword from './Components/Platform Users/ForgotPassword';
 import Landhome from './Components/Landing Page/home';
 import Setup from './Pages/Setup/Setup';
 import ProtectedRoute from './utils/AuthGuard/ProtectedRoute';
@@ -72,6 +73,8 @@ const App = () => {
                         <Route path="/" element={<Landhome />} />
                         <Route path="/signup" element={<Signup />} />
                         <Route path="/login" element={<Signin />} />
+                        <Route path="/signin" element={<Navigate to="/login" replace />} />
+                        <Route path="/forgot-password" element={<ForgotPassword />} />
 
                         {/* Auth-Only Route (Profile Setup) */}
                         <Route element={<ProtectedRoute />}>

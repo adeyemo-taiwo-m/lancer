@@ -39,12 +39,10 @@ const ProjectManager = ({
 
   const { userJoined } = useChatJoined(userId);
   const dispatch = useDispatch();
-  const queryParams = new URLSearchParams({
-    chat_type: chat_type,
-    own_id: userId,
-    recipient_id: projectId
-  });
-  const { responseData, isLoading } = useAxiosGetRequest(`chat?${queryParams.toString()}`);
+  const pmFeedUrl = projectId
+    ? `message/${encodeURIComponent(projectId)}?window_days=30&project_id=${encodeURIComponent(projectId)}`
+    : null;
+  const { responseData, isLoading } = useAxiosGetRequest(pmFeedUrl);
 
   const clearLoadingStates = () => {
     setIsTyping(false);
@@ -55,13 +53,19 @@ const ProjectManager = ({
 
 
   useEffect(() => {
-    const formattedMessages = responseData?.message_history;
-    formattedMessages?.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
-    setMessages(msg => {
-      if (msg?.length > 0) return msg;
+    const raw = Array.isArray(responseData?.messages)
+      ? responseData.messages
+      : Array.isArray(responseData?.message_history)
+      ? responseData.message_history
+      : [];
+    const formattedMessages = [...raw].sort(
+      (a, b) => new Date(a.timestamp) - new Date(b.timestamp)
+    );
+    setMessages((msg) => {
+      if (msg?.length > 0 && formattedMessages.length === 0) return msg;
       return formattedMessages;
     });
-  }, [responseData?.message_history])
+  }, [responseData]);
 
   useEffect(() => {
     const socket = initializeSocket();

@@ -1,180 +1,204 @@
-import  { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { MessageSquare, Trash2, UserPlus } from 'lucide-react';
+import { useParams } from 'react-router-dom';
 import Modal from '../../../utils/modal/modal';
 import useAxiosPrivate from '../../../Components/axios/useAxiosPrivate';
 import TableComponent from '../../../utils/table/TableComponent';
 import Pagination from '../../../utils/components/pagination';
 import usePost from '../../../hooks/services/usePost';
 import { toast } from 'react-toastify';
-import { data } from 'react-router-dom';
+import { extractProjectTeams } from '../../../utils/api/projectAdapters';
 
-const EMPLOYEE_URL = 'employees/view';
-const ADD_EMPLOYEE_URL = 'projects';
+const EMPLOYEE_URL = 'employee';
 const TeamManagementDashboard = ({ project = null }) => {
+  const { id: routeId } = useParams();
+  const projectId = project?.id ?? project?.project_id ?? routeId ?? sessionStorage.getItem('PROJECT_ID');
+
+  const [teams, setTeams] = useState([]);
   const [teamMembers, setTeamMembers] = useState([]);
   const [potentialHires, setPotentialHires] = useState([]);
-  const [projectData, setProjectData] = useState(null);
   const [error, setError] = useState(null);
+  const [isLoadingTeams, setIsLoadingTeams] = useState(false);
   const [employeeModal, setEmployeeModal] = useState(false);
   const [employeeRecords, setEmployeeRecords] = useState([]);
   const [loadingEmployees, setLoadingEmployees] = useState(false);
-  const [isLoading, setisLoading] = useState(false);
-  const [jobProp, setJobProp] = useState(0);
-  const [assignedJobs, setAssignedJobs] = useState([{title: '--select project--', id: 0, value: ''}]);
+  const [selectedTeamId, setSelectedTeamId] = useState('');
+  const [assignedTeams, setAssignedTeams] = useState([{ title: '--select team--', id: 0, value: '' }]);
   const [metaData, setMetaData] = useState({
     total: 0,
     page: 1,
-    per_page: 1,
-  })
+    per_page: 10,
+  });
   const request = useAxiosPrivate();
-  const {postData, loading, error: postError, success, data} = usePost();
+  const { postData, loading, success, data } = usePost();
 
-  useEffect(() => {
-    if (project) {
-      setProjectData(project);
-      setError(null);
-      processProjectData(project);
-
-    } else {
+  const fetchTeams = useCallback(async () => {
+    if (!projectId) {
       setError('No project data provided');
-    }
-  }, [project]);
-
-  useEffect(()=>{
-    getEmployees();
-  }, [employeeModal])
-
-  useEffect(()=>{
-    if(success){
-      toast.success(data.message);
-      setEmployeeModal(false);
-      setAssignedJobs([{title: '--select project--', id: 0, value: ''}])
-    }
-  }, [success])
-
-  const getAvailableJobs = ()=>{
-      const mappedJobs = project.jobs?.map((j)=>{
-        return {title: j.job_title, id: j.id, value: j.id};
-      })
-    
-      setAssignedJobs((prevData)=>{
-        return [...prevData, ...mappedJobs]
-      });
-      
-  }
-  const getActiveUser =(isActive) =>{
-    if(isActive === false) return 'InActive';
-    return 'Active';
-  }
-
-  const handleAddMember = (member) =>{
-    if(Number(jobProp) === 0){
-      toast.error('User needs to be added to project');
       return;
     }
-    const payload = {employee_id: member.user_id, project_id: project.id, job_id: Number(jobProp)};
-    postData(`${ADD_EMPLOYEE_URL}/${project.id}/employees`, payload);
-  }
-
-  const handleChange = (e)=>{
-    e.preventDefault();
-    const value = e?.target?.value;
-    setJobProp(value)
-  }
-
-  const columns = [
-    {columnLabel: 'Name', render: (row)=><span className='text-sm'> {`${row.firstname} ${row.lastname} `} </span> , id: 1},
-    {columnLabel: 'Role', render: (row)=> <span className='text-sm'> {row.employee_role} </span> , id: 2},
-    {columnLabel: 'Email', render: (row)=> <span className='text-sm'> {row.email} </span> , id: 3},
-    {columnLabel: 'Active User', render: (row)=> <span className={`${getActiveUser(row.is_active) === 'InActive' ? 'text-red-500' : 'text-green-500'} text-sm`}> 
-      {getActiveUser(row.is_active)} 
-    </span> , id: 4},
-    {columnLabel: 'Add to', render: (row)=> {
-      return <select onChange={handleChange} className='border border-gray-300 p-2 rounded-lg'>
-        {[...new Set(assignedJobs)].map((a, index)=>{
-          return <option key={index} 
-          name={a.title} id={a.id} 
-          value={a.value}>{a.title}</option>
-        })}
-      </select>
-    }, id: 5},
-    {columnLabel: '', render: (row)=> <span className='text-sm hover:font-semibold cursor-pointer' onClick={()=>handleAddMember(row)} > Add </span> , id: 6},
-
-  ]
-
-
-  const handlePagination= (page) =>{
-    // setMetaData((prevData)=>{
-    //   return {...prevData, page}
-    // })
-  }
-
-  const handlePageSize = (per_page)=>{
-    // setMetaData((prevData)=>{
-    //   return {...prevData, per_page}
-    // })
-  }
-
-
-  const getEmployees = async()=>{
-    setLoadingEmployees(true);
-    const response = await request.get(EMPLOYEE_URL);
+    setIsLoadingTeams(true);
+    setError(null);
     try {
-      if(response.status === 200 || response.status === 201){
-        const {total, per_page, page, employees} = response.data
-        setEmployeeRecords(employees);
-        setMetaData((prev)=>{
-          return{...prev, per_page, page, total}
-        });
+      const response = await request.get(`projects/${projectId}/teams`);
+      const extracted = extractProjectTeams(response?.data);
+      setTeams(extracted.teams);
+      setTeamMembers(extracted.members);
+      setPotentialHires(extracted.potentialHires);
+      if (extracted.unassignedEmployees.length > 0) {
+        setEmployeeRecords(extracted.unassignedEmployees);
       }
-    } catch (error) {
-      
-    } finally{
+    } catch (err) {
+      if (project) {
+        const fallback = extractProjectTeams({ teams_data: { teams: project.teams || project.jobs || [] } });
+        setTeams(fallback.teams);
+        setTeamMembers(fallback.members);
+        setPotentialHires(fallback.potentialHires);
+      } else {
+        setError(
+          err?.response?.data?.error_message ||
+            err?.message ||
+            'Failed to load project teams.'
+        );
+      }
+    } finally {
+      setIsLoadingTeams(false);
+    }
+  }, [projectId, project, request]);
+
+  useEffect(() => {
+    fetchTeams();
+  }, [fetchTeams]);
+
+  const getEmployees = useCallback(async (page = 1, perPage = 10) => {
+    setLoadingEmployees(true);
+    try {
+      const response = await request.get(`${EMPLOYEE_URL}?page=${page}&per_page=${perPage}`);
+      if (response.status === 200 || response.status === 201) {
+        const { total = 0, per_page = perPage, page: currentPage = page, employees = [] } =
+          response.data || {};
+        setEmployeeRecords(Array.isArray(employees) ? employees : []);
+        setMetaData({ per_page, page: currentPage, total });
+      }
+    } catch (err) {
+      toast.error(
+        err?.response?.data?.error_message ||
+          err?.message ||
+          'Failed to fetch organization employees.'
+      );
+    } finally {
       setLoadingEmployees(false);
     }
-  }
+  }, [request]);
 
-  const processProjectData = (data) => {
-    if (!data || !data.jobs) return;
+  useEffect(() => {
+    if (employeeModal) {
+      getEmployees(metaData.page, metaData.per_page);
+    }
+  }, [employeeModal, getEmployees, metaData.page, metaData.per_page]);
 
-    // Extract employed workers (current team members)
-    const employed = [];
-    const potential = [];
-    const jobTitleArray = [];
+  useEffect(() => {
+    if (success) {
+      if (data?.message) toast.success(data.message);
+      setEmployeeModal(false);
+      setAssignedTeams([{ title: '--select team--', id: 0, value: '' }]);
+      fetchTeams();
+    }
+  }, [success, data?.message, fetchTeams]);
 
-    data.jobs.forEach((job) => {
-      // Add employed workers with job info
-      job.employed_worker_info?.forEach(worker => {
-        employed.push(worker);
-      });
+  const getAvailableTeams = () => {
+    const source = teams.length > 0 ? teams : project?.teams || project?.jobs || [];
+    const mapped = source.map((t) => ({
+      title: t.team_name || t.name || t.job_title || t.title || `Team ${t.id}`,
+      id: t.id ?? t.team_id,
+      value: t.id ?? t.team_id,
+    }));
+    setAssignedTeams([{ title: '--select team--', id: 0, value: '' }, ...mapped]);
+  };
 
-      // Add potential hires with job info
-      job.potential_hire_info?.forEach(hire => {
-        const existingHire = potential.find(h => h.id === hire.id);
-        if (!existingHire) {
-          potential.push({
-            ...hire,
-            jobTitle: job.title,
-            matchScore: hire.expertise_score ? Math.round(hire.expertise_score * 10) : 85
-          });
-        }
-      });
-    });
-    
-    setTeamMembers(employed);
-    setPotentialHires(potential);
+  const getActiveUser = (isActive) => {
+    if (isActive === false) return 'Offline';
+    if (isActive === true) return 'Online';
+    return 'Active';
+  };
+
+  const handleAddMember = (member) => {
+    if (!selectedTeamId || Number(selectedTeamId) === 0) {
+      toast.error('Please select a team before adding this member.');
+      return;
+    }
+    const payload = {
+      action: 'add_employee',
+      employee_id: member.user_id ?? member.id,
+      team_id: Number(selectedTeamId),
+    };
+    postData(`projects/${projectId}/teams`, payload);
+  };
+
+  const handleChange = (e) => {
+    e.preventDefault();
+    setSelectedTeamId(e?.target?.value || '');
+  };
+
+  const columns = [
+    { columnLabel: 'Name', render: (row) => <span className='text-sm'> {`${row.firstname || ''} ${row.lastname || ''}`.trim()} </span>, id: 1 },
+    { columnLabel: 'Role', render: (row) => <span className='text-sm'> {row.employee_role || row.position || 'Member'} </span>, id: 2 },
+    { columnLabel: 'Email', render: (row) => <span className='text-sm'> {row.email} </span>, id: 3 },
+    {
+      columnLabel: 'Status',
+      render: (row) => {
+        const status = getActiveUser(row.is_online ?? row.is_active);
+        return (
+          <span className={`${status === 'Offline' ? 'text-gray-500' : 'text-green-600'} text-sm`}>
+            {status}
+          </span>
+        );
+      },
+      id: 4,
+    },
+    {
+      columnLabel: 'Add to',
+      render: () => (
+        <select onChange={handleChange} value={selectedTeamId} className='border border-gray-300 p-2 rounded-lg'>
+          {assignedTeams.map((a, index) => (
+            <option key={a.id || index} value={a.value}>
+              {a.title}
+            </option>
+          ))}
+        </select>
+      ),
+      id: 5,
+    },
+    {
+      columnLabel: '',
+      render: (row) => (
+        <span className='text-sm text-blue-600 hover:font-semibold cursor-pointer' onClick={() => handleAddMember(row)}>
+          Add
+        </span>
+      ),
+      id: 6,
+    },
+  ];
+
+  const handlePagination = (page) => {
+    getEmployees(page, metaData.per_page);
+  };
+
+  const handlePageSize = (per_page) => {
+    getEmployees(1, per_page);
   };
 
   const getInitials = (firstname, lastname) => {
     const first = firstname?.[0]?.toUpperCase() || '';
     const last = lastname?.[0]?.toUpperCase() || '';
-    return `${first}${last}`;
+    return `${first}${last}` || 'U';
   };
 
-  const handleEmployeeCloseModal = (open)=>{
-    setEmployeeModal((p)=> p !== open);
-    setAssignedJobs([{title: '--select job--', id: 0, value: ''}]);
-  }
+  const handleEmployeeCloseModal = (open) => {
+    setEmployeeModal((p) => p !== open);
+    setAssignedTeams([{ title: '--select team--', id: 0, value: '' }]);
+    setSelectedTeamId('');
+  };
 
   const getSkillTags = (skill) => {
     const skillMap = {
@@ -187,31 +211,24 @@ const TeamManagementDashboard = ({ project = null }) => {
     return skillMap[skill?.toLowerCase()] || ['Design', 'Marketing', 'Strategy'];
   };
 
-  const handleAddToTeam = (hire) => {
- 
-    // Add your logic here
-  };
+  const handleAddToTeam = () => {};
+  const handleInvite = () => {};
+  const handleMessage = () => {};
+  const handleDelete = () => {};
 
-  const handleInvite = (hire) => {
-   
-    // Add your logic here
-  };
-
-  const handleMessage = (member) => {
-   
-    // Add your logic here
-  };
-
-  const handleDelete = (member) => {
-   
-    // Add your logic here
-  };
-
-  if (error || !projectData) {
+  if (isLoadingTeams) {
     return (
-      <div className="flex items-center justify-center w-full h-full bg-gray-50">
+      <div className="flex items-center justify-center w-full h-full bg-gray-50 py-12">
+        <p className="text-gray-500">Loading project teams...</p>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="flex items-center justify-center w-full h-full bg-gray-50 py-12">
         <div className="text-center">
-          <p className="text-red-600 mb-4">{error || 'Project not found'}</p>
+          <p className="text-red-600 mb-4">{error}</p>
         </div>
       </div>
     );
@@ -226,10 +243,14 @@ const TeamManagementDashboard = ({ project = null }) => {
           <div>
           
           </div>
-          <button className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 text-white text-sm font-semibold rounded-lg hover:bg-blue-700 transition-colors" onClick={()=>{
-            setEmployeeModal(true);
-            getAvailableJobs();
-            } } >
+          <button
+            type="button"
+            className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 text-white text-sm font-semibold rounded-lg hover:bg-blue-700 transition-colors cursor-pointer"
+            onClick={() => {
+              setEmployeeModal(true);
+              getAvailableTeams();
+            }}
+          >
             <UserPlus size={18} />
             Add Employee
           </button>
@@ -254,7 +275,7 @@ const TeamManagementDashboard = ({ project = null }) => {
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
                 {teamMembers.length > 0 ? (
-                  teamMembers.map((member, index) => (
+                  teamMembers.map((member) => (
                     <tr key={member.id} className="hover:bg-gray-50 transition-colors">
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div className="flex items-center gap-3">

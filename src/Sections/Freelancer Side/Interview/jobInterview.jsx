@@ -124,12 +124,15 @@ const JobInterview = () => {
         };
 
         console.log('📡 Making API request to initialize interview...');
-        const response = await fetch(`${API_URL}/api/chat?${queryParams}`, {
-          method: 'GET',
-          headers: headers,
-          mode: 'cors',
-          credentials: 'include'
-        });
+        const response = await fetch(
+          `${API_URL}/api/message/${encodeURIComponent(recipient_id)}?window_days=30`,
+          {
+            method: 'GET',
+            headers: headers,
+            mode: 'cors',
+            credentials: 'include'
+          }
+        );
 
         console.log('📥 API response status:', response.status);
         const chatData = await response.json();

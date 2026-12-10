@@ -79,10 +79,32 @@ const OrgProjectLeadAnalytics = ({
   }, [analytics, taskDist]);
 
   // Milestones summary — explicitly achieved/completed ONLY (on-track is NOT completed, PRD 14.6 & 14.12)
-  const milestones = useMemo(
-    () => (Array.isArray(project?.milestones) ? project.milestones : []),
-    [project?.milestones]
-  );
+  // Merge analytics.milestone_analytics with project.milestones so task_completion_percent, goals, and ids stay aligned
+  const milestones = useMemo(() => {
+    const overviewMilestones = Array.isArray(project?.milestones) ? project.milestones : [];
+    const analyticsMilestones = Array.isArray(analytics?.milestone_analytics)
+      ? analytics.milestone_analytics
+      : [];
+
+    if (analyticsMilestones.length === 0) return overviewMilestones;
+    if (overviewMilestones.length === 0) return analyticsMilestones;
+
+    return analyticsMilestones.map((am, idx) => {
+      const match =
+        overviewMilestones.find(
+          (om) =>
+            (am?.id !== undefined && om?.id === am.id) ||
+            (am?.title && (om?.milestone_title === am.title || om?.title === am.title))
+        ) || overviewMilestones[idx];
+      return {
+        ...(match || {}),
+        ...am,
+        id: am?.id ?? match?.id ?? idx,
+        milestone_title: am?.milestone_title || am?.title || match?.milestone_title || match?.title,
+        goals: match?.goals || am?.goals || match?.team_goals || am?.team_goals || [],
+      };
+    });
+  }, [project?.milestones, analytics?.milestone_analytics]);
 
   const milestoneStats = useMemo(() => {
     const total = milestones.length;
@@ -111,13 +133,38 @@ const OrgProjectLeadAnalytics = ({
     return { total, completed, attentionCount, nextUp };
   }, [milestones]);
 
-  // Teams list (supports both `teams` and legacy `jobs` keys)
+  // Teams list — merge period-scoped analytics.teams_breakdown / team_comparisons with overview project.teams
   const teams = useMemo(() => {
-    if (Array.isArray(analytics?.team_comparisons)) return analytics.team_comparisons;
-    if (Array.isArray(project?.teams)) return project.teams;
-    if (Array.isArray(project?.jobs)) return project.jobs;
-    return [];
-  }, [analytics?.team_comparisons, project?.teams, project?.jobs]);
+    const breakdown = Array.isArray(analytics?.team_comparisons)
+      ? analytics.team_comparisons
+      : Array.isArray(analytics?.teams_breakdown)
+      ? analytics.teams_breakdown
+      : [];
+    const overviewTeams = Array.isArray(project?.teams)
+      ? project.teams
+      : Array.isArray(project?.jobs)
+      ? project.jobs
+      : [];
+
+    if (breakdown.length === 0) return overviewTeams;
+    if (overviewTeams.length === 0) return breakdown;
+
+    return breakdown.map((bt, idx) => {
+      const match = overviewTeams.find(
+        (ot) =>
+          (bt?.team_id !== undefined && (ot?.team_id === bt.team_id || ot?.id === bt.team_id)) ||
+          (bt?.id !== undefined && (ot?.id === bt.id || ot?.team_id === bt.id))
+      );
+      return {
+        ...(match || {}),
+        ...bt,
+        id: bt?.team_id ?? bt?.id ?? match?.team_id ?? match?.id ?? idx,
+        worker_count: bt?.worker_count ?? match?.worker_count,
+        workers: bt?.workers ?? match?.workers,
+        lead_name: bt?.lead_name ?? match?.lead_name,
+      };
+    });
+  }, [analytics?.team_comparisons, analytics?.teams_breakdown, project?.teams, project?.jobs]);
 
   // Objective health (strictly backend-precomputed, PRD 14.4)
   const healthState =
@@ -165,8 +212,11 @@ const OrgProjectLeadAnalytics = ({
     ? analytics.first_pass_sample_size
     : reviewSampleSize;
 
-  const reviewBreakdown = analytics?.review_breakdown || {};
-  const reviewSubmitted = isFiniteNumber(reviewBreakdown?.submitted)
+  const reviewBreakdown =
+    analytics?.deliverable_review_status || analytics?.review_breakdown || {};
+  const reviewSubmitted = isFiniteNumber(reviewBreakdown?.pending_review)
+    ? reviewBreakdown.pending_review
+    : isFiniteNumber(reviewBreakdown?.submitted)
     ? reviewBreakdown.submitted
     : taskDist.counts.submitted;
   const reviewApproved = isFiniteNumber(reviewBreakdown?.approved)
@@ -180,7 +230,9 @@ const OrgProjectLeadAnalytics = ({
   )
     ? reviewBreakdown.independent_entries_total
     : null;
-  const dependencyBlockers = isFiniteNumber(analytics?.dependency_blockers_count)
+  const dependencyBlockers = isFiniteNumber(analytics?.dependency_blocked_count)
+    ? analytics.dependency_blocked_count
+    : isFiniteNumber(analytics?.dependency_blockers_count)
     ? analytics.dependency_blockers_count
     : null;
 
@@ -585,6 +637,8 @@ const OrgProjectLeadAnalytics = ({
                         `Team ${idx + 1}`;
                       const membersCount = isFiniteNumber(tAnalytics?.team_size)
                         ? tAnalytics.team_size
+                        : isFiniteNumber(team?.worker_count)
+                        ? team.worker_count
                         : Array.isArray(team?.employed_worker_info)
                         ? team.employed_worker_info.length
                         : Array.isArray(team?.workers)
@@ -704,8 +758,12 @@ const OrgProjectLeadAnalytics = ({
                       const mTimeBar = computeObjectiveTimeBar(mSchedule, nowMs);
                       const mTaskPct = isFiniteNumber(mAnalytics?.task_completion_percent)
                         ? mAnalytics.task_completion_percent
+                        : isFiniteNumber(m?.task_completion_percent)
+                        ? m.task_completion_percent
                         : isFiniteNumber(mAnalytics?.completion_percent)
                         ? mAnalytics.completion_percent
+                        : isFiniteNumber(m?.completion_percent)
+                        ? m.completion_percent
                         : null;
                       const mHealth = mAnalytics?.health_state ?? m?.health_state ?? null;
                       const childGoals =

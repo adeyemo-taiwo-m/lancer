@@ -37,13 +37,13 @@ const P2PChatComponent = ({
   const currentFile = useContext(PickerContext);
   const { selectedFile } = currentFile;
   const { userJoined } = useChatJoined(ownId);
-  const queryParams = new URLSearchParams({
-    chat_type: chatType,
-    own_id: ownId,
-    recipient_id: recipientId
-  });
+  const messageEndpoint = recipientId
+    ? `message/${encodeURIComponent(recipientId)}?window_days=30${
+        chatType === 'group' ? '&group=true' : ''
+      }`
+    : null;
 
-  const { responseData, isLoading } = useAxiosGetRequest(`chat?${queryParams.toString()}`);
+  const { responseData, isLoading } = useAxiosGetRequest(messageEndpoint);
 
   // Scroll to bottom of messages
   const scrollToBottom = () => {
@@ -51,13 +51,18 @@ const P2PChatComponent = ({
   };
 
   useEffect(() => {
-
-    //filter the message history should incase there is no fileData or message content 
-    const filterData = responseData?.message_history?.filter((msg_his) => (msg_his?.message_content !== null || msg_his?.file_data !== null)) || [];
-    setMessages(currentMessages =>
+    const rawHistory = Array.isArray(responseData?.messages)
+      ? responseData.messages
+      : Array.isArray(responseData?.message_history)
+      ? responseData.message_history
+      : [];
+    const filterData = rawHistory.filter(
+      (msg_his) => msg_his?.message_content !== null || msg_his?.file_data !== null
+    );
+    setMessages((currentMessages) =>
       mergeHistoryWithPendingMessages(filterData, currentMessages)
     );
-  }, [responseData?.message_history])
+  }, [responseData]);
 
   useEffect(() => {
     const socketInstance = initializeSocket();
