@@ -17,7 +17,12 @@ import ProjectSettings from './Settings';
 import MessagesComponent from './MessagesComponent';
 import useAxiosGetRequest from '../../../hooks/services/useAxiosGetRequest';
 import { useNavigate, useParams } from 'react-router-dom';
-import { extractProjectOverview } from '../../../utils/api/projectAdapters';
+import {
+  extractProjectItems,
+  extractProjectOverview,
+  extractProjectsFromResponses,
+  extractProjectTeams,
+} from '../../../utils/api/projectAdapters';
 import {
   computeObjectiveTimeBar,
   computeRelativeActivity,
@@ -26,6 +31,7 @@ import {
   formatCurrency,
   formatPercent,
   formatShortDate,
+  getHealthMeta,
   isFiniteNumber,
   resolveSchedule,
   useLiveServerClock,
@@ -33,17 +39,128 @@ import {
 
 const FullProjectDashboard = () => {
   const [activeTab, setActiveTab] = useState('overview');
-  const [projectData, setProjectData] = useState(null);
   const [messagesUnread, setMessagesUnread] = useState(0);
   const { id: routeId } = useParams();
   const id = routeId || sessionStorage.getItem('PROJECT_ID');
   const { responseData, errorMessage, isLoading, refetch } = useAxiosGetRequest(
     id ? `projects/${id}/overview` : null
   );
+  const { responseData: summaryCardsResponse } = useAxiosGetRequest(
+    id ? 'projects/summary_cards' : null
+  );
+  const { responseData: teamsResponse } = useAxiosGetRequest(
+    id ? `projects/${id}/teams` : null
+  );
+  const { responseData: itemsResponse } = useAxiosGetRequest(
+    id ? `projects/${id}/items` : null
+  );
   const navigate = useNavigate();
 
   const chatQuery = id ? `chat?scope=project&project_id=${encodeURIComponent(id)}` : null;
   const { responseData: chatListResponse } = useAxiosGetRequest(chatQuery);
+
+  const projectData = useMemo(() => {
+    const overviewNormalized = responseData
+      ? extractProjectOverview(responseData, id)
+      : null;
+
+    const summaryCard = id
+      ? extractProjectsFromResponses(summaryCardsResponse, null).find(
+          (p) => String(p?.id ?? p?.project_id) === String(id)
+        ) || null
+      : null;
+
+    const extractedTeams = teamsResponse ? extractProjectTeams(teamsResponse) : null;
+    const extractedItems = itemsResponse ? extractProjectItems(itemsResponse) : null;
+
+    if (!overviewNormalized && !summaryCard && !extractedTeams && !extractedItems) {
+      return null;
+    }
+
+    const base = overviewNormalized || summaryCard || { id, project_id: id, analytics: {} };
+    const resolvedTitle =
+      base.project_title && base.project_title !== 'Untitled Project'
+        ? base.project_title
+        : summaryCard?.project_title && summaryCard.project_title !== 'Untitled Project'
+        ? summaryCard.project_title
+        : base.project_title || 'Untitled Project';
+
+    const resolvedTeams =
+      Array.isArray(base.teams) && base.teams.length > 0
+        ? base.teams
+        : extractedTeams?.teams?.length > 0
+        ? extractedTeams.teams
+        : summaryCard?.teams || [];
+
+    const resolvedMembers =
+      Array.isArray(base.members) && base.members.length > 0
+        ? base.members
+        : extractedTeams?.members?.length > 0
+        ? extractedTeams.members
+        : summaryCard?.members || [];
+
+    const resolvedRecentTasks =
+      Array.isArray(base.recent_tasks) && base.recent_tasks.length > 0
+        ? base.recent_tasks
+        : extractedItems?.items || [];
+
+    const resolvedTasks =
+      Array.isArray(base.tasks) && base.tasks.length > 0
+        ? base.tasks
+        : extractedItems?.tasks || [];
+
+    const baseSchedule = base.schedule || {};
+    const cardSchedule = summaryCard?.schedule || {};
+    const resolvedSchedule = {
+      ...cardSchedule,
+      ...baseSchedule,
+      start_at: baseSchedule.start_at ?? cardSchedule.start_at ?? null,
+      due_at: baseSchedule.due_at ?? cardSchedule.due_at ?? null,
+      completed_at: baseSchedule.completed_at ?? cardSchedule.completed_at ?? null,
+      is_completed: baseSchedule.is_completed ?? cardSchedule.is_completed ?? false,
+      server_now: baseSchedule.server_now ?? cardSchedule.server_now ?? null,
+    };
+
+    const mergedAnalytics = {
+      ...(summaryCard?.analytics || {}),
+      ...(base.analytics || {}),
+      ...(!base.analytics?.task_status_counts && extractedItems?.summaryCounts
+        ? { task_status_counts: extractedItems.summaryCounts }
+        : {}),
+      ...(base.analytics?.total_tasks === undefined && extractedItems?.total > 0
+        ? { total_tasks: extractedItems.total }
+        : {}),
+    };
+
+    return {
+      ...summaryCard,
+      ...base,
+      id: base.id ?? summaryCard?.id ?? id,
+      project_id: base.project_id ?? summaryCard?.project_id ?? id,
+      project_title: resolvedTitle,
+      title: resolvedTitle,
+      budget: base.budget ?? summaryCard?.budget ?? null,
+      status: base.status || summaryCard?.status || '',
+      schedule: resolvedSchedule,
+      teams: resolvedTeams,
+      jobs: resolvedTeams,
+      members: resolvedMembers,
+      tasks: resolvedTasks,
+      recent_tasks: resolvedRecentTasks,
+      analytics: mergedAnalytics,
+      member_count:
+        base.member_count ??
+        (extractedTeams?.members?.length > 0 ? extractedTeams.members.length : null) ??
+        summaryCard?.member_count ??
+        null,
+      position:
+        base.position ??
+        extractedTeams?.position ??
+        extractedItems?.position ??
+        summaryCard?.position ??
+        null,
+    };
+  }, [responseData, summaryCardsResponse, teamsResponse, itemsResponse, id]);
 
   const projectSchedule = useMemo(() => resolveSchedule(projectData), [projectData]);
   const nowMs = useLiveServerClock(
@@ -59,11 +176,14 @@ const FullProjectDashboard = () => {
   );
   const teamMember = useMemo(
     () =>
-      deduplicateMembers(
-        projectData?.members?.length
-          ? projectData.members
-          : projectData?.teams || projectData?.jobs
-      ),
+      deduplicateMembers([
+        ...(Array.isArray(projectData?.members) ? projectData.members : []),
+        ...(Array.isArray(projectData?.teams)
+          ? projectData.teams
+          : Array.isArray(projectData?.jobs)
+          ? projectData.jobs
+          : []),
+      ]),
     [projectData?.members, projectData?.teams, projectData?.jobs]
   );
   const distinctMemberCount = isFiniteNumber(projectData?.analytics?.team_size)
@@ -71,15 +191,6 @@ const FullProjectDashboard = () => {
     : isFiniteNumber(projectData?.member_count)
     ? projectData.member_count
     : teamMember.length;
-
-  useEffect(() => {
-    if (responseData) {
-      const normalized = extractProjectOverview(responseData, id);
-      if (normalized) {
-        setProjectData(normalized);
-      }
-    }
-  }, [responseData, id]);
 
   useEffect(() => {
     if (isFiniteNumber(projectData?.unread_messages)) {
@@ -98,7 +209,7 @@ const FullProjectDashboard = () => {
 
   const goBack = () => navigate(-1);
 
-  if (isLoading) {
+  if (isLoading && !projectData) {
     return (
       <div className="flex items-center justify-center w-full h-full bg-gray-50">
         <div className="text-center">
@@ -156,11 +267,17 @@ const FullProjectDashboard = () => {
         title: task?.title || task?.item_title || task?.entry_title || task?.task_title || task?.task || 'Untitled Task',
         assignee:
           task?.assignee_name ||
+          task?.assignee_full_name ||
           task?.assignee ||
           task?.submitter?.name ||
+          task?.worker?.full_name ||
+          task?.worker?.name ||
           (task?.worker?.firstname
             ? `${task.worker.firstname} ${task.worker.lastname || ''}`.trim()
-            : 'Unassigned'),
+            : task?.assigned_to?.full_name ||
+              (task?.assigned_to?.firstname
+                ? `${task.assigned_to.firstname} ${task.assigned_to.lastname || ''}`.trim()
+                : 'Unassigned')),
         dueAt: resolveSchedule(task)?.due_at || task?.due_at || task?.due_date || task?.reviewed_at || task?.submission_time || null,
         status: task?.status || 'to-do',
       }));
@@ -285,7 +402,7 @@ const FullProjectDashboard = () => {
                   key={index}
                   className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-400 to-purple-500 flex items-center justify-center text-white font-medium text-xs border-2 border-white"
                 >
-                {member.firstname?.[0]?.toUpperCase()}
+                {(member.firstname?.[0] || member.full_name?.[0] || member.name?.[0] || member.email?.[0] || '?').toUpperCase()}
                </div>
             ))}
           </div>
@@ -428,11 +545,19 @@ const FullProjectDashboard = () => {
               <ArrowLeft className='text-[#6B7280]' size={20} />
             </button>
           <div className="flex items-center gap-2 mb-4">
-            <h1 className="text-2xl font-bold text-gray-900">{projectData?.project_title}</h1>
+            <h1 className="text-2xl font-bold text-gray-900">{projectData?.project_title || 'Untitled Project'}</h1>
             <div className="flex justify-between items-center">
                 <div className="flex items-center gap-2 px-3 py-1.5 bg-blue-50 text-blue-600 text-sm font-medium rounded-full">
                 <Clock size={16} />
-                <small>In Progress</small>
+                <small>
+                  {(() => {
+                    const meta = getHealthMeta(
+                      projectData?.analytics?.health_state || projectData?.status
+                    );
+                    if (meta.key !== 'unavailable') return meta.label;
+                    return projectData?.status || 'In Progress';
+                  })()}
+                </small>
               </div>
             </div>
           </div>
