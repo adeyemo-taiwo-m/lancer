@@ -9,9 +9,9 @@
 | Phase | Workstream | Status | Primary Reference |
 | :---- | :---- | :---- | :---- |
 | Phase 1 | Analytics Pages (from Figma) | `[x] Done` | Figma + [PRD.md](./PRD.md) Ch. 14 + [DESIGN.md](./DESIGN.md) |
-| Phase 2 | Password Method & Password UX | `[~] UI & Validation Done` (Awaiting change/reset API endpoints) | [PRD.md](./PRD.md) Ch. 4.1, 4.3 |
+| Phase 2 | Password Method & Password UX | `[~] Change Password Wired` (Awaiting forgot/reset API endpoints) | [PRD.md](./PRD.md) Ch. 4.1, 4.3 |
 | Phase 3 | Metrics & Analytics Calculation Audit | `[x] Done` | [PRD.md](./PRD.md) Ch. 14 + [METRICS_FORMULAS.md](./METRICS_FORMULAS.md) |
-| Phase 4 | Remaining Simple Fixes & Unfinished Items | `[~] 4.1 Done` (4.2 Pending) | [ARCHITECTURE.md](./ARCHITECTURE.md) |
+| Phase 4 | Remaining Simple Fixes & Unfinished Items | `[x] Done` | [ARCHITECTURE.md](./ARCHITECTURE.md) |
 
 ---
 
@@ -115,21 +115,22 @@
   - Removed hardcoded `95/100` score (renders `taskMetaData.score ?? '--'`), fixed `broder` → `border`, and mapped dot status colors across all 6 canonical PRD Task states.
 
 ### 4.2 Unfinished Placeholders & UI Polish
-- [ ] **Fix `General.jsx` profile form field mismatch & real save (`src/Sections/Client Side/Settings/General.jsx`)**
-  - `formData.fullname` (line 13, 184) vs `fullName` (line 23, 183) mismatch prevents populating/editing Full Name.
-  - Replace simulated `setTimeout` + `alert()` in `handleSave` (lines 45–55) with real profile update API call + `react-toastify`.
-  - Wire or cleanly gate remaining `"under construction"` tabs (`notifications`, `billing`, `preferences`, `account`).
-- [ ] **Update `TaskManagement.jsx` status badges to all 6 canonical PRD Task states (`src/Sections/Client Side/Projects/TaskManagement.jsx`)**
-  - Currently only maps `completed`, `in_progress`, `pending`, default `Not Started`. Add canonical `to-do`, `in-progress`, `blocked`, `submitted`, `completed`, `returned` badges.
-- [ ] **Remove hardcoded mock rows & placeholder text**
-  - `src/Sections/Freelancer Side/DashboardView/DashboardView.jsx` (lines 170–189): remove/replace mock project rows (`"Mobile App Beta Test"`, `"API Documentation Review"`, `"E-commerce Opertions"`).
-  - `src/Sections/Client Side/Projects/ProjectDashboard.jsx` (lines 68–70): remove developer placeholder text `"Using actual chart library in production"` in `EmptyProjectsState`.
-  - `src/Sections/Jobs/MessagesLevel.jsx` (line 430): replace mock channel banner when real-time channel is wired.
-- [ ] **Fix minor CSS & Redux hygiene**
-  - `src/index.css` line 112: define `--paragraph-color` in `:root` or remove unused `.text-paragraph` utility.
-  - `src/store/slices/messengerSlice.js` line 7: fix JS bitwise expression `type: 'ai' | 'human'` (evaluates to `0` in JS) and consider moving `socket.emit` side effects out of reducer.
-  - `src/Components/New users/Signup.jsx` & `signin.jsx`: confirm whether `handleGoogleSignIn` stub (`console.log`) should be wired to OAuth or hidden until supported.
-  - `.gitignore` line 33: confirm whether to remove `Docs/` so `docs/` is tracked in Git.
+- [x] **Fix `General.jsx` profile form field mismatch & real save (`src/Sections/Client Side/Settings/General.jsx`, `src/Components/Security/ChangePasswordSection.jsx`)**
+  - Fixed `formData.fullname` → `formData.fullName` mismatch and auto-populated profile fields from `GET /api/profile_setup`.
+  - Replaced simulated `setTimeout` + `alert()` in `handleSave` with real `PUT /api/profile_setup` + `react-toastify`.
+  - Wired `ChangePasswordSection` to `POST /api/change_password` (`{ old_password, new_password }`) for both Client and Freelancer Security settings.
+  - Cleanly gated upcoming tabs (`notifications`, `billing`, `preferences`, `account`) with `"Coming Soon"` badges.
+- [x] **Update `TaskManagement.jsx` status badges to all 6 canonical PRD Task states (`src/Sections/Client Side/Projects/TaskManagement.jsx`)**
+  - Mapped all 6 canonical PRD states (`to-do`, `in-progress`, `blocked`, `submitted`, `completed`, `returned`) and wired unified `GET/POST /api/projects/{id}/items`.
+- [x] **Remove hardcoded mock rows & placeholder text**
+  - `src/Sections/Freelancer Side/DashboardView/DashboardView.jsx`: removed hardcoded `sampleProjects` mock rows and wired `GET /api/projects/summary_cards`, `GET /api/dashboard`, and `GET /api/notifications`.
+  - `src/Sections/Client Side/Projects/ProjectDashboard.jsx` & `src/Pages/DashboardClient/ProjectReport.jsx`: replaced `"Using actual chart library in production"` placeholder copy with user-facing empty states.
+  - `src/Sections/Jobs/MessagesLevel.jsx`: replaced mock channel banner text with clean workspace channel copy.
+- [x] **Fix minor CSS & Redux hygiene**
+  - `src/index.css`: defined `--paragraph-color: #4B5563` in `:root`.
+  - `src/store/slices/messengerSlice.js`: fixed bitwise expression `type: 'ai' | 'human'` → `type: 'human'` and added null-safe `socket` guard.
+  - `src/Components/New users/Signup.jsx` & `signin.jsx`: removed `console.log` OAuth stubs and cleanly gated Google sign-in buttons as disabled `(Coming soon)`.
+  - `.gitignore`: verified `Docs/` exclusion is already absent and `docs/` is tracked in Git.
 
 ---
 
@@ -141,3 +142,5 @@
 | 2026-12-09 | Phase 2 (Password Method & Password UX) | Built `passwordValidation.js`, `PasswordInput.jsx`, and `ChangePasswordSection.jsx`; updated `Signup.jsx`, `signin.jsx`, `SecuritySettings.jsx`, and `General.jsx` Security tab. | ESLint + `npm run build` passed |
 | 2026-12-09 | Phase 3 (Complete Metrics Calculation Audit & PM Formulas Doc) | Extended `metrics.js`; refactored `ProjectReport`, `ProjectDashboard`, `dateformatterSlice`, `Projects`, `FullJobsDashboard`, `JobDashboard`, `DashboardView`, `TaskManager`; added `docs/METRICS_FORMULAS.md`. | Node formula checks, ESLint + `npm run build` passed |
 | 2026-12-09 | Phase 4.1 (High-Impact Simple Fixes) | Fixed `Signup.jsx` `AUTHDATA` sync, `socket.js` `clientSocket` bug, `axios.js` env URL, `useAxiosPrivate.js` interceptors, `Logout.jsx`/`DashboardNavbar.jsx` full teardown, `DashboardCL.jsx` initials/nav/notifications + `App.jsx` routes, `Projects.jsx` group chat ID, and `TableComponent.jsx` score/status. | ESLint + `npm run build` passed |
+| 2026-12-10 | Backend OpenAPI v2 Alignment + Analytics Key Fixes | Migrated deprecated `/api/projects`, `/api/profile`, `/api/employees/*`, `/api/files`, `/api/task` calls to OpenAPI v2 endpoints (`/api/dashboard`, `/api/projects/summary_cards`, `/api/projects/:id/{overview,items,teams}`, `/api/profile_setup`, `/api/employee`, `/api/documents`, `/api/analytics`), stabilized axios interceptors, and mapped `project_header`, `deliverable_review_status`, `teams_breakdown`, `milestone_analytics`, and `dependency_blocked_count`. | ESLint + `npm run build` passed |
+| 2026-12-10 | Phase 4.2 (Placeholders, Real Save & Hygiene) | Wired real `PUT /api/profile_setup` & `POST /api/change_password` in Settings, gated upcoming tabs, removed mock rows & developer placeholder copy (`DashboardView`, `ProjectDashboard`, `ProjectReport`, `MessagesLevel`), defined `--paragraph-color`, fixed `messengerSlice` bitwise `type` bug, and gated Google OAuth stubs. | ESLint + `npm run build` passed |
