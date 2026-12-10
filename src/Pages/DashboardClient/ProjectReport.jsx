@@ -1,12 +1,11 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
-import axios from 'axios';
-import { Calendar, DollarSign, Bot, ArrowRight, Briefcase, CheckCircle, Sparkles, X, Mail, Bell, Smartphone} from 'lucide-react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { Calendar, DollarSign, Bot, ArrowRight, Briefcase, CheckCircle, Sparkles, X, Mail, Bell, AlertCircle, RefreshCw } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { socket } from '../../Components/socket';
 import AISidebarChat from '../../Sections/Client Side/Client Assistant/SideAsssistant';
 import useAxiosGetRequest from '../../hooks/services/useAxiosGetRequest';
 import useProfile from '../../hooks/useProfile';
-import { ASSISTANT_ID, PROJECTMANAGER_ID } from '../../utils/chat/chatConstant';
+import { ASSISTANT_ID } from '../../utils/chat/chatConstant';
 import usePost from '../../hooks/services/usePost';
 import Modal from '../../utils/modal/modal';
 import { toast } from 'react-toastify';
@@ -15,6 +14,10 @@ import useZone from '../../utils/file/useZone';
 import useAxiosPrivate from '../../Components/axios/useAxiosPrivate';
 import TableComponent from '../../utils/table/TableComponent';
 import Pagination from '../../utils/components/pagination';
+import {
+  extractDashboardContext,
+  extractProjectsFromResponses,
+} from '../../utils/api/projectAdapters';
 import {
   computeObjectiveTimeBar,
   computeRelativeActivity,
@@ -29,9 +32,7 @@ import {
   useLiveServerClock,
 } from '../../utils/analytics/metrics';
 
-// divic18682@preparmy.com
-const INVITE_URL = 'employees/invite';
-const EMPLOYEE_URL = 'employees/view';
+const EMPLOYEE_URL = 'employee';
 const DynamicDashboard = () => {
   const [notifications, setNotifications] = useState([]);
   const [aiAssistanceList, setAiAssistantList] = useState([{ id: 1, agentName: 'Client Assistant', agentType: ASSISTANT_ID }]);
@@ -43,30 +44,69 @@ const DynamicDashboard = () => {
   const [loadingEmployees, setLoadingEmployees] = useState(false);
   const [employeeRecords, setEmployeeRecords] = useState([]);
   const formRef = useRef(null);
-  const {file, handleSetFile} = useZone();
+  const { file, handleSetFile } = useZone();
   const [inviteTeamMember, setInviteTeamMember] = useState({
     email: '',
     firstname: '',
     lastname: '',
     role: ''
-  })
+  });
 
   const [metaData, setMetaData] = useState({
     total: 0,
     page: 1,
-    per_page: 1,
-  })
+    per_page: 10,
+  });
 
   const navigate = useNavigate();
-  const {postData, loading, success} = usePost();
+  const { postData, loading, success } = usePost();
 
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [showFAB, setShowFAB] = useState(true);
   const [fabTimeout, setFabTimeout] = useState(null);
   const { profileData } = useProfile();
   const request = useAxiosPrivate();
-  const { responseData: projectsData, isLoading } = useAxiosGetRequest('projects');
-  const nowMs = useLiveServerClock(projectsData?.server_now);
+
+  const {
+    responseData: dashboardResponse,
+    errorMessage: dashboardError,
+    isLoading: isDashboardLoading,
+    refetch: refetchDashboard,
+  } = useAxiosGetRequest('dashboard');
+
+  const {
+    responseData: summaryCardsResponse,
+    errorMessage: summaryCardsError,
+    isLoading: isSummaryLoading,
+    refetch: refetchSummaryCards,
+  } = useAxiosGetRequest('projects/summary_cards');
+
+  const {
+    responseData: notificationsResponse,
+  } = useAxiosGetRequest('notifications?per_page=5');
+
+  const projectList = useMemo(
+    () => extractProjectsFromResponses(summaryCardsResponse, dashboardResponse),
+    [summaryCardsResponse, dashboardResponse]
+  );
+
+  const dashboardContext = useMemo(
+    () => extractDashboardContext(dashboardResponse, summaryCardsResponse),
+    [dashboardResponse, summaryCardsResponse]
+  );
+
+  const isLoading =
+    (isDashboardLoading || isSummaryLoading) &&
+    !dashboardResponse &&
+    !summaryCardsResponse;
+
+  const hasFatalError =
+    !isLoading &&
+    !dashboardResponse &&
+    !summaryCardsResponse &&
+    Boolean(dashboardError?.message || summaryCardsError?.message);
+
+  const nowMs = useLiveServerClock(dashboardContext.serverNow);
 
   // --- NOTIFICATION HELPERS ---
   const getNotificationConfig = (type) => {
@@ -87,25 +127,13 @@ const DynamicDashboard = () => {
   // --- HELPERS (PRD Chapter 14 compliant) ---
   const getTimeAgo = (dateInput) => computeRelativeActivity(dateInput, nowMs);
 
-  const createNewProject = () => {
-    setIsChatOpen(true);
-  };
-
   const viewAllProjects = () => {
     navigate('projects');
   };
 
-  const handleChatAction = (action) => {
-    if (action === 'start') {
-      createNewProject();
-    } else if (action === 'demo') {
-      console.log('Watch demo clicked');
-    }
-  };
-
   // Portfolio aggregates derived strictly from recorded backend fields & PRD Ch. 14 rules
   const portfolioSummary = useMemo(() => {
-    const list = Array.isArray(projectsData?.projects) ? projectsData.projects : [];
+    const list = projectList;
     const seenIds = new Set();
     let activeCount = 0;
     let completedCount = 0;
@@ -144,21 +172,39 @@ const DynamicDashboard = () => {
 
     // Sort open projects with valid deadlines earliest-first (keeping overdue work at top per PRD 14.7)
     deadlineItems.sort((a, b) => a.dueMs - b.dueMs);
-    const { total: allocatedBudget } = sumAllocatedBudget(list);
+    const { total: computedBudget } = sumAllocatedBudget(list);
+
+    const serverSummary = dashboardContext.summary;
+    const activeProjectsCount =
+      list.length > 0
+        ? activeCount
+        : serverSummary.activeProjects ?? activeCount;
+    const completedProjectsCount =
+      list.length > 0
+        ? completedCount
+        : serverSummary.completedProjects ?? completedCount;
+    const resolvedBudget =
+      computedBudget !== null
+        ? computedBudget
+        : serverSummary.allocatedBudget ?? null;
+    const computedDeadlinesCount = deadlineItems.filter(
+      (p) =>
+        p.healthKey === 'at-risk' ||
+        p.healthKey === 'overdue' ||
+        Number.isFinite(p.dueMs)
+    ).length;
 
     return {
-      activeProjects: activeCount,
-      completedProjects: completedCount,
-      allocatedBudget,
-      upcomingDeadlineCount: deadlineItems.filter(
-        (p) =>
-          p.healthKey === 'at-risk' ||
-          p.healthKey === 'overdue' ||
-          Number.isFinite(p.dueMs)
-      ).length,
+      activeProjects: activeProjectsCount,
+      completedProjects: completedProjectsCount,
+      allocatedBudget: resolvedBudget,
+      upcomingDeadlineCount:
+        deadlineItems.length > 0
+          ? computedDeadlinesCount
+          : serverSummary.upcomingDeadlinesCount ?? computedDeadlinesCount,
       deadlineProjects: deadlineItems,
     };
-  }, [projectsData?.projects]);
+  }, [projectList, dashboardContext.summary]);
 
   const {
     activeProjects,
@@ -175,122 +221,137 @@ const DynamicDashboard = () => {
 
   const handleInvite = (e) => {
     e.preventDefault();
-    if(multipleInvite){
-      if(file.length === 0){
-        toast.error('A csv file must be uploaded.')
-      }else{
-        postData(INVITE_URL, {'file': file[0]})
+    if (multipleInvite) {
+      if (!file || file.length === 0) {
+        toast.error('A csv file must be uploaded.');
+      } else {
+        const formData = new FormData();
+        formData.append('file', file[0]);
+        postData(EMPLOYEE_URL, formData);
       }
-    }else{
-      const email = inviteTeamMember['email']
-      const firstname = inviteTeamMember['firstname']
-      const lastname = inviteTeamMember['lastname']
-      const role = inviteTeamMember['role']
-      if(!email || !firstname || !lastname || !role){
-        toast.error('All fields must be filled.')
+    } else {
+      const { email, firstname, lastname, role } = inviteTeamMember;
+      if (!email || !firstname || !lastname || !role) {
+        toast.error('All fields must be filled.');
         return;
-      }else{
-        postData(INVITE_URL, inviteTeamMember);
       }
+      postData(EMPLOYEE_URL, { employees: [inviteTeamMember] });
     }
-  }
+  };
 
-  const handleCloseInvite = (open)=> {
-    setInviteTeam(p => p != open);
-  }
+  const handleCloseInvite = (open) => {
+    setInviteTeam((p) => p !== open);
+  };
 
-  const closeViewEmployeeModal = (open)=>{
-    setViewEmployee(e => e !== open);
-  }
-  // this function must accept parameter for pagination
-  const getEmployees = async()=>{
+  const closeViewEmployeeModal = (open) => {
+    setViewEmployee((e) => e !== open);
+  };
+
+  const getEmployees = useCallback(async (page = 1, perPage = 10) => {
     setLoadingEmployees(true);
-    const response = await request.get(EMPLOYEE_URL);
     try {
-      if(response.status === 200 || response.status === 201){
-        const {total, per_page, page, employees} = response.data
-        setEmployeeRecords(employees);
-        const meta = {page, per_page, total};
-        setMetaData((prev)=>{
-          return{...prev, meta}
+      const response = await request.get(`${EMPLOYEE_URL}?page=${page}&per_page=${perPage}`);
+      if (response.status === 200 || response.status === 201) {
+        const { total = 0, per_page = perPage, page: currentPage = page, employees = [] } =
+          response.data || {};
+        setEmployeeRecords(Array.isArray(employees) ? employees : []);
+        setMetaData({
+          page: currentPage,
+          per_page,
+          total,
         });
       }
     } catch (error) {
-      
-    } finally{
+      toast.error(
+        error?.response?.data?.error_message ||
+          error?.response?.data?.message ||
+          'Failed to fetch employee records.'
+      );
+    } finally {
       setLoadingEmployees(false);
     }
-  }
+  }, [request]);
 
-  const getActiveUser =(isActive) =>{
-    if(isActive === false) return 'InActive';
+  const getActiveUser = (isActive) => {
+    if (isActive === false) return 'Offline';
+    if (isActive === true) return 'Online';
     return 'Active';
-  }
+  };
 
   const columns = [
-    {columnLabel: 'Name', render: (row)=><span className='text-sm'> {`${row.firstname} ${row.lastname} `} </span> , id: 1},
-    {columnLabel: 'Role', render: (row)=> <span className='text-sm'> {row.employee_role} </span> , id: 2},
-    {columnLabel: 'Email', render: (row)=> <span className='text-sm'> {row.email} </span> , id: 3},
-    {columnLabel: 'Active User', render: (row)=> <span className={`${getActiveUser(row.is_active) === 'InActive' ? 'text-red-500' : 'text-green-500'} text-sm`}> 
-      {getActiveUser(row.is_active)} 
-    </span> , id: 4},
+    { columnLabel: 'Name', render: (row) => <span className='text-sm'> {`${row.firstname || ''} ${row.lastname || ''}`.trim()} </span>, id: 1 },
+    { columnLabel: 'Role', render: (row) => <span className='text-sm'> {row.employee_role || row.position || 'Member'} </span>, id: 2 },
+    { columnLabel: 'Email', render: (row) => <span className='text-sm'> {row.email} </span>, id: 3 },
+    {
+      columnLabel: 'Status',
+      render: (row) => {
+        const status = getActiveUser(row.is_online ?? row.is_active);
+        return (
+          <span className={`${status === 'Offline' ? 'text-gray-500' : 'text-green-600'} text-sm`}>
+            {status}
+          </span>
+        );
+      },
+      id: 4,
+    },
+  ];
 
-  ]
+  const handlePagination = (page) => {
+    getEmployees(page, metaData.per_page);
+  };
 
-  const handlePagination= (page) =>{
-    // setMetaData((prevData)=>{
-    //   return {...prevData, page}
-    // })
-  }
+  const handlePageSize = (per_page) => {
+    getEmployees(1, per_page);
+  };
 
-  const handlePageSize = (per_page)=>{
-    // setMetaData((prevData)=>{
-    //   return {...prevData, per_page}
-    // })
-  }
-
-  useEffect(()=>{
-    if(success){
+  useEffect(() => {
+    if (success) {
       setInviteTeam(false);
-      formRef.current.reset();
+      formRef.current?.reset();
     }
-  }, [success])
+  }, [success]);
 
-  useEffect(()=>{
-    getEmployees();
-  }, [viewEmployee])
+  useEffect(() => {
+    if (viewEmployee) {
+      getEmployees(metaData.page, metaData.per_page);
+    }
+  }, [viewEmployee, getEmployees, metaData.page, metaData.per_page]);
 
   useEffect(() => {
     const agentStacks = new Map();
-    projectsData?.projects?.forEach((project, index) => {
-      const agent = { id: index, agentName: `Project Manger ${index + 1}`, agentType: project?.agent_stack?.[0] };
+    projectList.forEach((project, index) => {
+      const agent = {
+        id: index,
+        agentName: `Project Manager ${index + 1}`,
+        agentType: project?.agent_stack?.[0],
+      };
       agentStacks.set(index, agent);
     });
 
     setAiAssistantList((prevList) => {
-      const agents    = [...agentStacks.values()];
+      const agents = [...agentStacks.values()];
       const newAgents = agents.filter(
         (agent) => !prevList.some((p) => p.agentName === agent.agentName)
       );
       return [...prevList, ...newAgents];
     });
-  }, [projectsData?.projects]);
+  }, [projectList]);
 
-  const fetchNotifications = async () => {
-    try {
-      const res = await axios.get(`${apiUrl}/api/notifications`, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      const data = res.data;
-      const transformed = (data.notifications || []).slice(0, 5).map(n => ({
+  useEffect(() => {
+    const incoming =
+      Array.isArray(notificationsResponse?.notifications) &&
+      notificationsResponse.notifications.length > 0
+        ? notificationsResponse.notifications
+        : dashboardContext.recentActivity;
+
+    if (Array.isArray(incoming) && incoming.length > 0) {
+      const transformed = incoming.slice(0, 5).map((n) => ({
         ...n,
-        time: n.time || 'Just now'
+        time: n.created_at || n.createdAt || n.time || 'Just now',
       }));
       setNotifications(transformed);
-    } catch (e) {
-      console.error("Error fetching notifications", e);
     }
-  };
+  }, [notificationsResponse, dashboardContext.recentActivity]);
 
   useEffect(() => {
     const handleClientNotification = (newNotification) => {
@@ -330,8 +391,7 @@ const DynamicDashboard = () => {
     );
   }
 
-  const firstName    = profileData?.firstname;
-  const userInitials = firstName?.charAt(0).toUpperCase();
+  const firstName = profileData?.firstname;
 
   return (
     <div className="w-full h-full bg-gray-50 third-font flex overflow-hidden">
@@ -419,7 +479,32 @@ const DynamicDashboard = () => {
                 </div>
               </div>
 
-              {projectsData?.projects?.length === 0 ? (
+              {hasFatalError ? (
+                <div className="bg-white rounded-xl p-10 shadow-sm border border-red-100 text-center max-w-lg mx-auto my-8">
+                  <AlertCircle className="w-10 h-10 text-red-500 mx-auto mb-3" />
+                  <h2 className="text-lg font-semibold text-gray-900 mb-2">
+                    Unable to load dashboard data
+                  </h2>
+                  <p className="text-sm text-gray-600 mb-6">
+                    {dashboardError?.response?.data?.error_message ||
+                      summaryCardsError?.response?.data?.error_message ||
+                      dashboardError?.message ||
+                      summaryCardsError?.message ||
+                      'We could not fetch your projects from the server.'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      refetchDashboard();
+                      refetchSummaryCards();
+                    }}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#2255D7] text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors cursor-pointer"
+                  >
+                    <RefreshCw size={16} />
+                    Retry
+                  </button>
+                </div>
+              ) : projectList.length === 0 ? (
                 /* Empty UI */
                 <div className="p-16 shadow-sm border third-font h-[70vh] flex items-center justify-center border-gray-100">
                   <div className="flex flex-col items-center justify-center text-center max-w-md mx-auto">
@@ -499,12 +584,25 @@ const DynamicDashboard = () => {
                       </div>
 
                       <div className="space-y-0">
-                        {projectsData && projectsData?.projects?.slice(0, 2).map((projectObj, index) => {
+                        {projectList.slice(0, 2).map((projectObj, index) => {
                           const schedule = resolveSchedule(projectObj);
                           const timeBar = computeObjectiveTimeBar(schedule, nowMs);
                           const dueDateLabel = formatShortDate(schedule?.due_at, true) || 'Unavailable';
-                          const { projects: projectsList } = projectsData;
-                          const isLast = index === projectsList.slice(0, 2).length - 1;
+                          const isLast = index === projectList.slice(0, 2).length - 1;
+                          const statusNorm = String(projectObj?.status || '').toLowerCase();
+                          const healthKey = normalizeHealthState(
+                            projectObj?.analytics?.health_state ?? projectObj?.health_state
+                          );
+                          const statusBadge =
+                            statusNorm === 'completed' || statusNorm === 'achieved' || healthKey === 'completed'
+                              ? { label: 'Completed', cls: 'bg-green-500' }
+                              : healthKey === 'overdue' || statusNorm === 'overdue'
+                              ? { label: 'Overdue', cls: 'bg-red-600' }
+                              : healthKey === 'at-risk' || statusNorm === 'at-risk'
+                              ? { label: 'At Risk', cls: 'bg-amber-500' }
+                              : statusNorm === 'ongoing' || statusNorm === 'in-progress' || statusNorm === 'in_progress' || statusNorm === 'on-track' || statusNorm === 'active'
+                              ? { label: 'In Progress', cls: 'bg-blue-600' }
+                              : { label: projectObj?.status || 'Pending', cls: 'bg-gray-500' };
 
                           return (
                             <div
@@ -514,11 +612,8 @@ const DynamicDashboard = () => {
                             >
                               <div className="flex items-center justify-between mb-3">
                                 <h3 className="font-semibold text-gray-900">{projectObj.project_title}</h3>
-                                <span className={`text-xs font-semibold px-3 py-1 rounded-full text-white ${projectObj.status === 'ongoing' ? 'bg-blue-600' :
-                                  projectObj.status === 'completed' ? 'bg-green-500' : 'bg-gray-500'
-                                  }`}>
-                                  {projectObj.status === 'ongoing' ? 'In Progress' :
-                                    projectObj.status === 'completed' ? 'Completed' : 'Pending'}
+                                <span className={`text-xs font-semibold px-3 py-1 rounded-full text-white ${statusBadge.cls}`}>
+                                  {statusBadge.label}
                                 </span>
                               </div>
 
@@ -567,7 +662,7 @@ const DynamicDashboard = () => {
                                 <div className="flex-1 min-w-0">
                                   <p className="text-sm font-medium text-gray-900 line-clamp-2">{config.title}</p>
                                   <p className="text-sm text-gray-600 line-clamp-1">{notification.message}</p>
-                                  <p className="text-xs text-gray-500 mt-1">{getTimeAgo(notification.createdAt || new Date())}</p>
+                                  <p className="text-xs text-gray-500 mt-1">{getTimeAgo(notification.created_at || notification.createdAt || notification.time || new Date())}</p>
                                 </div>
                               </div>
                             );
@@ -575,7 +670,11 @@ const DynamicDashboard = () => {
                         ) : (
                           <p className="text-sm text-gray-500 text-center py-8">No recent activity</p>
                         )}
-                        <button className="w-full text-center py-3 text-blue-600 hover:text-blue-700 font-medium flex items-center justify-center gap-2 mt-2">
+                        <button
+                          type="button"
+                          onClick={() => navigate('/client-dashboard/notifications')}
+                          className="w-full text-center py-3 text-blue-600 hover:text-blue-700 font-medium flex items-center justify-center gap-2 mt-2 cursor-pointer"
+                        >
                           View all activity <ArrowRight size={16} />
                         </button>
                       </div>
@@ -612,7 +711,8 @@ const DynamicDashboard = () => {
                               <div className="flex-1 min-w-0 mr-4">
                                 <h3 className="font-semibold text-gray-900 truncate">{project.project_title}</h3>
                                 <p className="text-sm text-gray-500 truncate">
-                                  {project.jobs?.length || 0} {project.jobs?.length === 1 ? 'team' : 'teams'}
+                                  {project.team_count ?? project.jobs?.length ?? 0}{' '}
+                                  {(project.team_count ?? project.jobs?.length ?? 0) === 1 ? 'team' : 'teams'}
                                 </p>
                               </div>
                               <div className={`text-right font-semibold px-3 py-1 rounded-lg whitespace-nowrap text-xs ${colorClass}`}>
@@ -624,7 +724,11 @@ const DynamicDashboard = () => {
                       </div>
                     )}
 
-                    <button className="w-full text-center py-3 text-blue-600 hover:text-blue-700 font-medium flex items-center justify-center gap-2 mt-4 border-t pt-4">
+                    <button
+                      type="button"
+                      onClick={viewAllProjects}
+                      className="w-full text-center py-3 text-blue-600 hover:text-blue-700 font-medium flex items-center justify-center gap-2 mt-4 border-t pt-4 cursor-pointer"
+                    >
                       View all deadlines <ArrowRight size={16} />
                     </button>
                   </div>

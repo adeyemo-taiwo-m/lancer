@@ -1,4 +1,4 @@
-import  { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { 
   Search, 
   Filter, 
@@ -10,27 +10,22 @@ import {
   ShoppingCart,
   Utensils,
   Briefcase,
-  Calendar,
-  DollarSign,
   Clock,
   CheckCircle,
   AlertCircle,
   Plus,
   ChevronRight,
-  FileText,
-  Star,
   Bot,
   X,
   Sparkles,
   ChevronDown,
-  ArrowLeft, // Ensure this is imported
+  RefreshCw,
 } from 'lucide-react';
 import AISidebarChat from '../Client Assistant/SideAsssistant';
 import ProjectManagerSidebar from '../Client Assistant/SidePMAgent';
 import { useNavigate } from 'react-router-dom';
 import useAxiosGetRequest from '../../../hooks/services/useAxiosGetRequest';
-import { removeFileTransferHandlers } from '../../../Components/socket';
-import FullProjectDashboard from './Projects';
+import { extractProjectsFromResponses } from '../../../utils/api/projectAdapters';
 import {
   computeRelativeActivity,
   computeTaskCompletion,
@@ -108,25 +103,33 @@ const ProjectDashboard = () => {
   const [fabTimeout, setFabTimeout] = useState(null);
   const [selectedAssistant, setSelectedAssistant] = useState('client');
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const {responseData, isLoading} = useAxiosGetRequest('projects');
+  const { responseData, errorMessage, isLoading, refetch } =
+    useAxiosGetRequest('projects/summary_cards');
   const navigate = useNavigate();
   const nowMs = useLiveServerClock(responseData?.server_now);
 
   const toggleChat = () => setIsChatOpen(prev => !prev);
 
   const onSelectProject = (projectObj)=>{
-    const id = projectObj.id;
+    const id = projectObj?.id ?? projectObj?.project_id;
+    if (!id) return;
     sessionStorage.setItem('PROJECT_ID', id);
-    navigate(`/client-dashboard/projects/${id}`)
-  }
+    navigate(`/client-dashboard/projects/${id}`);
+  };
 
   // Normalize projects strictly from backend data & PRD Ch. 14 helpers (no fabricated budget or client-side risk rules)
   const normalizedProjects = useMemo(() => {
-    const rawList = Array.isArray(responseData?.projects) ? responseData.projects : [];
+    const rawList = extractProjectsFromResponses(responseData, null);
     return rawList.map((project) => {
       const taskStats = computeTaskCompletion(project?.analytics, project?.tasks);
       const schedule = resolveSchedule(project);
-      const teamMembers = deduplicateMembers(project?.teams || project?.jobs);
+      const teamMembers = deduplicateMembers(
+        project?.members?.length ? project.members : project?.teams || project?.jobs
+      );
+      const memberCount =
+        project?.member_count ??
+        project?.analytics?.team_size ??
+        teamMembers.length;
       const healthKey = normalizeHealthState(
         project?.analytics?.health_state ?? project?.health_state
       );
@@ -137,6 +140,7 @@ const ProjectDashboard = () => {
         title: project?.project_title || project?.title || 'Untitled Project',
         companyName: project?.workspace_name || project?.companyName || '',
         teamMembers,
+        memberCount,
         taskStats,
         schedule,
         dueDateLabel: formatShortDate(schedule?.due_at, true) || 'Unavailable',
@@ -146,7 +150,7 @@ const ProjectDashboard = () => {
         lastActivityLabel: computeRelativeActivity(lastActivityTs, nowMs),
       };
     });
-  }, [responseData?.projects, nowMs]);
+  }, [responseData, nowMs]);
 
   useEffect(() => {
     setProjectsData(normalizedProjects);
@@ -174,7 +178,13 @@ const ProjectDashboard = () => {
     if (activeTab === 'in_progress') {
       filtered = filtered.filter((p) => {
         const s = String(p.status || '').toLowerCase();
-        return s === 'in_progress' || s === 'in-progress' || s === 'ongoing' || s === 'active';
+        return (
+          s === 'in_progress' ||
+          s === 'in-progress' ||
+          s === 'ongoing' ||
+          s === 'active' ||
+          s === 'on-track'
+        );
       });
     } else if (activeTab === 'completed') {
       filtered = filtered.filter((p) => {
@@ -308,7 +318,7 @@ const ProjectDashboard = () => {
                 </div>
               </div>
               <div className="flex-shrink-0">
-                {getStatusBadge(project.status)}
+                {getStatusBadge(project)}
               </div>
             </div>
 
@@ -338,8 +348,8 @@ const ProjectDashboard = () => {
                   )}
                 </div>
                 <span className="text-[10px] sm:text-xs text-gray-600 truncate">
-                  {project?.teamMembers?.length || 0}{' '}
-                  {project?.teamMembers?.length === 1 ? 'member' : 'members'}
+                  {project?.memberCount || 0}{' '}
+                  {(project?.memberCount || 0) === 1 ? 'member' : 'members'}
                 </span>
               </div>
               <span className="text-[10px] sm:text-xs text-gray-500 whitespace-nowrap flex-shrink-0">
@@ -449,9 +459,10 @@ const ProjectDashboard = () => {
                   </p>
                 </td>
                 <td className="px-6 py-4 text-center">
-                  <button 
-                    // onClick={() => onSelectProject(project.rawProject)}
-                    className="inline-flex items-center justify-center text-blue-600 hover:text-blue-700 transition-colors"
+                  <button
+                    type="button"
+                    onClick={() => onSelectProject(project)}
+                    className="inline-flex items-center justify-center text-blue-600 hover:text-blue-700 transition-colors cursor-pointer"
                   >
                     <ChevronRight size={20} />
                   </button>
@@ -520,9 +531,10 @@ const ProjectDashboard = () => {
               </div>
             </div>
 
-            <button 
-              // onClick={() => onSelectProject(project.rawProject)}
-              className="w-full px-4 py-2 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition-colors text-sm"
+            <button
+              type="button"
+              onClick={() => onSelectProject(project)}
+              className="w-full px-4 py-2 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition-colors text-sm cursor-pointer"
             >
               View Details
             </button>
@@ -549,7 +561,29 @@ const ProjectDashboard = () => {
       {/* Main Dashboard Content */}
       <div className="flex-1 flex flex-col overflow-hidden pt-10">
         
-        {projectsData?.length === 0 ? (
+        {!responseData && errorMessage?.message ? (
+          <div className="flex-1 flex items-center justify-center p-6">
+            <div className="bg-white rounded-xl p-8 shadow-sm border border-red-100 text-center max-w-md w-full">
+              <AlertCircle className="w-10 h-10 text-red-500 mx-auto mb-3" />
+              <h2 className="text-lg font-semibold text-gray-900 mb-2">
+                Unable to load projects
+              </h2>
+              <p className="text-sm text-gray-600 mb-6">
+                {errorMessage?.response?.data?.error_message ||
+                  errorMessage?.message ||
+                  'Failed to load project summary cards.'}
+              </p>
+              <button
+                type="button"
+                onClick={refetch}
+                className="inline-flex items-center gap-2 px-5 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors cursor-pointer"
+              >
+                <RefreshCw size={16} />
+                Retry
+              </button>
+            </div>
+          </div>
+        ) : projectsData?.length === 0 ? (
            // MODIFIED: Passed onBack so empty state can also go back
            <EmptyProjectsState 
              onOpenSidebar={() => setIsChatOpen(true)} 

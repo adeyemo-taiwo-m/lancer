@@ -1,16 +1,17 @@
-import React, { useEffect, useState } from 'react'
-import useAxiosGetRequest from './services/useAxiosGetRequest'
+import { useMemo } from 'react';
+import useAxiosGetRequest from './services/useAxiosGetRequest';
+import { extractProjectsFromResponses } from '../utils/api/projectAdapters';
 
 const useProject = () => {
-    const [projects, setProjects] = useState([]);
-    const [loading, setLoading] = useState(false);
-    const {responseData, isLoading} = useAxiosGetRequest('projects');
+  const { responseData, isLoading, errorMessage, refetch } =
+    useAxiosGetRequest('projects/summary_cards');
 
-    useEffect(()=>{
-        setProjects(responseData?.projects);
-        setLoading(isLoading);
-    }, [responseData?.projects])
-  return {projects, loading}
-}
+  const projects = useMemo(
+    () => extractProjectsFromResponses(responseData, null),
+    [responseData]
+  );
 
-export default useProject
+  return { projects, loading: isLoading, errorMessage, refetch };
+};
+
+export default useProject;
