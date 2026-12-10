@@ -89,13 +89,21 @@ const Signin = () => {
     try {
       const response = await axiosInstance.post('login', formData);
       if (response.status === 200) {
-        const { role } = response.data || {};
-        const primaryRole = Array.isArray(role) ? role[0] : role;
+        const rawCategory = response.data?.user_category ?? response.data?.role;
+        const categories = Array.isArray(rawCategory)
+          ? rawCategory.map((c) => String(c || '').trim().toLowerCase())
+          : rawCategory
+          ? [String(rawCategory).trim().toLowerCase()]
+          : [];
+        const isFreelancerOnly =
+          categories.includes('freelancer') &&
+          !categories.some((c) =>
+            ['organization', 'client', 'employee', 'admin', 'project_lead', 'p-lead'].includes(c)
+          );
         setAuth(response.data);
-        const defaultDashboard =
-          primaryRole === 'freelancer'
-            ? '/freelancer-dashboard'
-            : '/client-dashboard';
+        const defaultDashboard = isFreelancerOnly
+          ? '/freelancer-dashboard'
+          : '/client-dashboard';
         navigate(redirectUrl || defaultDashboard, { replace: true });
       }
     } catch (error) {

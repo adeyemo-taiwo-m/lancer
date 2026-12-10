@@ -1,14 +1,18 @@
 
 
-const useGetAuth = () => {
-    const getAuth = ()=>{
-      const authToken = localStorage.getItem('AUTHDATA');
-      if(authToken){
-        return JSON.parse(authToken)
-      }
-      return {};
+const readAuthData = () => {
+  try {
+    const authToken = localStorage.getItem('AUTHDATA');
+    if (authToken) {
+      return JSON.parse(authToken) || {};
     }
-  return getAuth;
-}
+  } catch {
+    return {};
+  }
+  return {};
+};
 
-export default useGetAuth
+const useGetAuth = () => readAuthData;
+
+export { readAuthData };
+export default useGetAuth;
