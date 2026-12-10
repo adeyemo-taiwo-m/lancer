@@ -239,7 +239,7 @@ const AIAssistantChat = ({
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 15000);
       
-      const response = await fetch(`${API_URL}/api/chat?${queryParams}`, {
+      const response = await fetch(`${API_URL}/api/message/client_assistant?window_days=30`, {
         method: 'GET',
         headers: headers,
         mode: 'cors',
@@ -270,10 +270,15 @@ const AIAssistantChat = ({
         throw new Error(chatData.error_message || `HTTP ${response.status}: Failed to initialize chat`);
       }
 
-      if (chat_type === 'client_assistant' && chatData.message_history && Array.isArray(chatData.message_history)) {
+      const history = Array.isArray(chatData?.messages)
+        ? chatData.messages
+        : Array.isArray(chatData?.message_history)
+        ? chatData.message_history
+        : [];
+      if (chat_type === 'client_assistant' && history.length > 0) {
         const currentUserId = own_id || localStorage.getItem('user_id');
         
-        const formattedMessages = chatData.message_history.map((msg, index) => {
+        const formattedMessages = history.map((msg, index) => {
           const { type: messageType, sender: senderName } = determineMessageType({
             sender_id: msg.sender_id,
             recipient_id: msg.recipient_id,

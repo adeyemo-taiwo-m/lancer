@@ -216,10 +216,13 @@ const ProjectManagerSidebar = ({
       const authToken = localStorage.getItem('access_jwt') || localStorage.getItem('access_token');
       if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
 
-      const response = await fetch(`${API_URL}/api/chat?${queryParams}`, {
-        method: 'GET',
-        headers: headers,
-      });
+      const response = await fetch(
+        `${API_URL}/api/message/${encodeURIComponent(recipientId)}?window_days=30`,
+        {
+          method: 'GET',
+          headers: headers,
+        }
+      );
 
       let chatData = await response.json();
 
@@ -227,11 +230,16 @@ const ProjectManagerSidebar = ({
         throw new Error(chatData.error_message || `Failed to initialize chat`);
       }
 
-      if (chatData.message_history && Array.isArray(chatData.message_history)) {
+      const history = Array.isArray(chatData?.messages)
+        ? chatData.messages
+        : Array.isArray(chatData?.message_history)
+        ? chatData.message_history
+        : [];
+      if (history.length > 0) {
         const currentUserId = own_id || localStorage.getItem('user_id');
         processedMessageIds.current.clear();
 
-        const formattedMessages = chatData.message_history.map((msg) => {
+        const formattedMessages = history.map((msg) => {
           const { type: messageType, sender: senderName } = determineMessageType({
             sender_id: msg.sender_id,
             recipient_id: msg.recipient_id,

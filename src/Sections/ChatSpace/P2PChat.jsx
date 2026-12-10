@@ -39,28 +39,27 @@ const useP2PChat = (recipientId) => {
 
     try {
       const Base_api = API_URL;
-      const response = await fetch(`${Base_api}/api/chat?chat_type=human&own_id=${currentUserId}&recipient_id=${recipientId}`, {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('access_jwt')}`,
-        },
-      });
+      const response = await fetch(
+        `${Base_api}/api/message/${encodeURIComponent(recipientId)}?window_days=30`,
+        {
+          method: 'GET',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${localStorage.getItem('access_jwt')}`,
+          },
+        }
+      );
 
       if (response.ok) {
         const data = await response.json();
-        
-        // Handle successful response - expecting message_history
-        if (data.message_history && Array.isArray(data.message_history)) {
-          setMessages(currentMessages =>
-            mergeHistoryWithPendingMessages(data.message_history, currentMessages)
-          );
-        } else {
-          // If no message history or empty array, start with empty messages
-          setMessages(currentMessages =>
-            mergeHistoryWithPendingMessages([], currentMessages)
-          );
-        }
+        const history = Array.isArray(data?.messages)
+          ? data.messages
+          : Array.isArray(data?.message_history)
+          ? data.message_history
+          : [];
+        setMessages((currentMessages) =>
+          mergeHistoryWithPendingMessages(history, currentMessages)
+        );
         hasFetchedHistory.current = true;
       } else {
         // Handle error response

@@ -144,7 +144,7 @@ const Interview = ({ chat_type = 'platform_interviewer' }) => {
         headers['Authorization'] = `Bearer ${authToken}`;
       }
 
-      const response = await fetch(`${API_URL}/api/chat?${queryParams}`, {
+      const response = await fetch(`${API_URL}/api/message/platform_interviewer?window_days=30`, {
         method: 'GET',
         headers: headers,
         mode: 'cors',

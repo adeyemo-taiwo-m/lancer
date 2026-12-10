@@ -39,12 +39,12 @@ const P2PChatComponent = ({
   const dispatch = useDispatch();
   const getAuth = useGetAuth();
   const {user_id} = getAuth();
-  const [serchQueryParams, setSearchQueryParama] = useSearchParams({
-    chat_type: chatType,
-    own_id: ownId,
-    recipient_id: recipientId
-  });
-  const {responseData, isLoading, errorMessage} = useAxiosGetRequest(`chat?${serchQueryParams.toString()}`);
+  const messageFeedUrl = recipientId
+    ? `message/${encodeURIComponent(recipientId)}?window_days=30${
+        String(chatType || '').includes('group') ? '&group=true' : ''
+      }`
+    : null;
+  const { responseData, isLoading, errorMessage } = useAxiosGetRequest(messageFeedUrl);
   const {selectedFile, onFileReset} = picker;
 
   
@@ -62,16 +62,20 @@ const P2PChatComponent = ({
     scrollToBottom();
   }, [messages]);
 
-  useEffect(()=>{
-    setMessages(prevM => {
-      if(prevM?.length > 0) return prevM;
-      return responseData?.message_history;
-   })
-   if(chatType.includes('group')){
-    setGroupChat(true);
-   }
-
-  }, [responseData?.message_history])
+  useEffect(() => {
+    const history = Array.isArray(responseData?.messages)
+      ? responseData.messages
+      : Array.isArray(responseData?.message_history)
+      ? responseData.message_history
+      : [];
+    setMessages((prevM) => {
+      if (prevM?.length > 0 && history.length === 0) return prevM;
+      return history;
+    });
+    if (String(chatType || '').includes('group')) {
+      setGroupChat(true);
+    }
+  }, [responseData, chatType]);
 
   const getUserFirstName =(username) =>{
     const user = username.split(' ');

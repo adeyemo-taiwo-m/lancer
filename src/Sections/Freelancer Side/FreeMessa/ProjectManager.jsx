@@ -109,12 +109,15 @@ const JobsProjectManagerChat = ({
       const authToken = localStorage.getItem('access_jwt') || localStorage.getItem('access_token');
       if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
 
-      const response = await fetch(`${API_URL}/api/chat?${queryParams}`, {
-        method: 'GET',
-        headers: headers,
-        mode: 'cors',
-        credentials: 'include'
-      });
+      const response = await fetch(
+        `${API_URL}/api/message/${encodeURIComponent(dynamicRecipientId)}?window_days=30`,
+        {
+          method: 'GET',
+          headers: headers,
+          mode: 'cors',
+          credentials: 'include'
+        }
+      );
       let chatData;
       try { chatData = await response.json(); } catch (jsonError) {
         console.error('JSON parsing error:', jsonError);
@@ -125,8 +128,13 @@ const JobsProjectManagerChat = ({
         if (response.status === 401) setSocketError('Authentication failed. Please sign in again.');
         else throw new Error(errorMsg);
       }
-      if (chatData.message_history && Array.isArray(chatData.message_history)) {
-        const formattedMessages = chatData.message_history.map((msg, index) => ({
+      const history = Array.isArray(chatData?.messages)
+        ? chatData.messages
+        : Array.isArray(chatData?.message_history)
+        ? chatData.message_history
+        : [];
+      if (history.length > 0) {
+        const formattedMessages = history.map((msg, index) => ({
           id: msg.id || `history-${index}`,
           type: msg.sender_tag === 'ai' ? 'ai' : 'user',
           content: msg.message_content,

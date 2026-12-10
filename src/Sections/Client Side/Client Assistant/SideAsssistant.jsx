@@ -51,16 +51,13 @@ const AISidebarChat = ({
   const [activeForm, setActiveForm] = useState(null);
 
 
-  const [searchParams, setSearchParams] = useSearchParams({
-    // chat_type: 'client_assistant',
-    chat_type: `${assistantName === 'Client Assistant'
-      ? ASSISTANT_ID : PROJECTMANAGER_ID}`,
-    own_id: user_id,
-    recipient_id: `${assistantName === 'Client Assistant'
-      ? ASSISTANT_ID : assistantName}`
-  });
-  const queryParams = searchParams.toString();
-  const { responseData: chatQuery, isLoading: chatLoading } = useAxiosGetRequest(`chat?${queryParams}`);
+  const targetRecipientId =
+    assistantName === 'Client Assistant' ? ASSISTANT_ID : assistantName;
+  const { responseData: chatQuery, isLoading: chatLoading } = useAxiosGetRequest(
+    targetRecipientId
+      ? `message/${encodeURIComponent(targetRecipientId)}?window_days=30`
+      : null
+  );
 
 
   // Initialize MessageProcessor
@@ -80,24 +77,27 @@ const AISidebarChat = ({
   }, [responseData?.profile_data]);
 
   const initializeChat = useCallback(() => {
-    let msg = [];
-    let messageContent;
-    chatQuery?.message_history?.forEach((cht) => {
+    const history = Array.isArray(chatQuery?.messages)
+      ? chatQuery.messages
+      : Array.isArray(chatQuery?.message_history)
+      ? chatQuery.message_history
+      : [];
+    const msg = [];
+    history.forEach((rawMsg) => {
+      const cht = { ...rawMsg };
       if (cht?.message_content?.includes('client_MESSAGE')) {
-        messageContent = cht?.message_content?.split('-> ')[1];
-        cht.message_content = messageContent;
+        cht.message_content = cht.message_content.split('-> ')[1];
       }
       msg.push(cht);
-      const filteredMessages = msg.filter((m) => (m?.message_content !== null || m?.file_data !== null));
-      setMessages(filteredMessages);
-    })
-
-    setMessages(prev => {
-      if (prev.length > 0) return prev;
-      return msg || [];
     });
-  }
-  )
+    const filteredMessages = msg.filter(
+      (m) => m?.message_content !== null || m?.file_data !== null
+    );
+    setMessages((prev) => {
+      if (prev.length > 0 && filteredMessages.length === 0) return prev;
+      return filteredMessages;
+    });
+  }, [chatQuery]);
 
   const downloadFileFromUrl = (fileName, fileUrl) => {
     const a = document.createElement('a');
@@ -112,7 +112,7 @@ const AISidebarChat = ({
   useEffect(() => {
     fetchUserProfile();
     initializeChat();
-  }, [responseData?.profile_data, chatQuery?.message_history]);
+  }, [fetchUserProfile, initializeChat]);
 
   useEffect(() => {
     const scrollIntoView = () => {

@@ -123,7 +123,7 @@ const AIAssistantChat = ({
         headers['Authorization'] = `Bearer ${authToken}`;
       }
       
-      const response = await fetch(`${API_URL}/api/chat?${queryParams}`, {
+      const response = await fetch(`${API_URL}/api/message/client_assistant?window_days=30`, {
         method: 'GET',
         headers: headers,
         mode: 'cors',
@@ -142,8 +142,13 @@ const AIAssistantChat = ({
         localStorage.setItem('user_id', authoritativeUserId);
       }
 
-      if (chatData.message_history && Array.isArray(chatData.message_history)) {
-        const formattedMessages = chatData.message_history.map((msg, index) => {
+      const history = Array.isArray(chatData?.messages)
+        ? chatData.messages
+        : Array.isArray(chatData?.message_history)
+        ? chatData.message_history
+        : [];
+      if (history.length > 0) {
+        const formattedMessages = history.map((msg, index) => {
           const senderStr = String(msg.sender_id);
           const isUserMessage = senderStr === authoritativeUserId;
 
