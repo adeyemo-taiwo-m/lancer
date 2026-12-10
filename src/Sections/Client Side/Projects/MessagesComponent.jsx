@@ -1,379 +1,426 @@
-import React, { useState, useEffect, Suspense, lazy } from 'react';
-import { 
-  Plus, 
-  Search, 
-  Phone, 
-  Video, 
-  MoreVertical,
-  Send,
-  Paperclip,
-  Smile,
-  Hash,
-  User, // Added User icon for generic avatar fallback
-  Users // 
+import React, { useState, useEffect, useMemo, Suspense, lazy } from 'react';
+import {
+  Plus,
+  Search,
+  Hash,
+  User,
 } from 'lucide-react';
+import { useParams } from 'react-router-dom';
 import useGetAuth from '../../../utils/useGetAuth';
+import useAxiosGetRequest from '../../../hooks/services/useAxiosGetRequest';
 import { PickerContext } from '../../../utils/contexts/pickerContext';
 import useFilePicker from '../../../hooks/useFilePicker';
+import { extractProjectTeams } from '../../../utils/api/projectAdapters';
+import { getInitials } from '../../../utils/analytics/metrics';
 
 // Lazy load chat components
 const GroupChat = lazy(() => import('./GroupChatMessage'));
 const ProjectManager = lazy(() => import('./ProjectManager'));
-const DirectMessageChat = lazy(() => import('./DirectMessageChat')); 
+const DirectMessageChat = lazy(() => import('./DirectMessageChat'));
 
 const MessagesComponent = ({ project }) => {
-    const [projectData, setProjectData] = useState(null);
-    const [error, setError] = useState(null);
-    const [activeTab, setActiveTab] = useState('all');
-    const [selectedConversation, setSelectedConversation] = useState(null);
-    const [messageInput, setMessageInput] = useState('');
-    const [searchQuery, setSearchQuery] = useState('');
-    const [conversations, setConversations] = useState([]);
-    const [isLoadingProjectInfo, setIsLoadingProjectInfo] = useState(true);
-    
-    const getAuth = useGetAuth();
-    const {user_id} = getAuth();
-    const pickerOption  = useFilePicker();
-    const groupPicker = useFilePicker();
-    const pmPicker = useFilePicker();
+  const { id: routeId } = useParams();
+  const projectId = project?.id ?? project?.project_id ?? routeId ?? sessionStorage.getItem('PROJECT_ID');
 
-  useEffect(() => {
-    if (project) {
-      setProjectData(project);
-      setError(null);
-      processMessagesData(project);
-    } else {
-      setError('No project data provided');
-    }
-  }, [project]);
+  const [activeTab, setActiveTab] = useState('all');
+  const [selectedConversation, setSelectedConversation] = useState(null);
+  const [searchQuery, setSearchQuery] = useState('');
 
-  const processMessagesData = (data) => {
-    if (!data || !data.jobs) return;
+  const getAuth = useGetAuth();
+  const { user_id } = getAuth();
+  const pickerOption = useFilePicker();
+  const groupPicker = useFilePicker();
+  const pmPicker = useFilePicker();
 
-    const conversationsData = [
-      {
-        id: 'general',
-        type: 'channel',
-        name: 'General',
-        icon: '#',
-        isGroupChat: true,
-        isProjectManager: false,
-        lastMessage: "Team collaboration space...",
-        timestamp: '10:45 AM',
-        unreadCount: 3,
-        messages: []
-      },
-      {
-        id: 'project-manager-ai',
-        type: 'channel',
-        name: 'Project Manager AI',
-        icon: '#',
-        isGroupChat: false,
-        isProjectManager: true,
-        lastMessage: "Alex: Let's review the latest for review",
-        timestamp: 'Yesterday',
-        unreadCount: 0,
-        messages: []
-      }
-    ];
+  const { responseData: chatListResponse } = useAxiosGetRequest(
+    projectId ? `chat?scope=project&project_id=${encodeURIComponent(projectId)}` : null
+  );
+  const { responseData: teamsResponse } = useAxiosGetRequest(
+    projectId ? `projects/${projectId}/teams` : null
+  );
 
-    const workers = [];
+  const conversations = useMemo(() => {
+    const channelList = [];
+    const seenChannelIds = new Set();
 
-    // Helper function to add a worker/potential hire to the list
-    const addWorker = (worker, isPotential = false) => {
-        // Prevent duplicates based on ID
-        if (workers.some(w => w.id === worker.id)) return;
+    const backendConvs = Array.isArray(chatListResponse?.conversations)
+      ? chatListResponse.conversations
+      : [];
 
-        workers.push({
-            id: worker.id,
-            type: 'direct',
-            name: `${worker.firstname} ${worker.lastname}`,
-            avatar: `${worker.firstname[0]}${worker.lastname[0]}`,
-            isGroupChat: false,
-            isProjectManager: false,
-            // REQUIRED PROPS FOR DirectMessageChat
-            recipientName: `${worker.firstname} ${worker.lastname}`,
-            // NEW FLAG
-            isPotentialHire: isPotential,
-            // Mock data
-            lastMessage: isPotential ? `Potential Hire for ${worker.skill}` : 'Can you review the support guidelines?',
-            timestamp: worker.id % 2 === 0 ? 'Yesterday' : 'Monday',
-            unreadCount: worker.id % 3 === 0 ? 1 : 0,
-            messages: [
-                { id: 1, sender: `${worker.firstname} ${worker.lastname}`, avatar: `${worker.firstname[0]}${worker.lastname[0]}`, message: 'Hello, I received the interview request.', timestamp: '...', isOwn: false },
-                { id: 2, sender: 'You', avatar: 'YO', message: 'I see you are interested!', timestamp: '...', isOwn: true }
-            ]
-        });
+    backendConvs.forEach((conv, idx) => {
+      if (!conv || typeof conv !== 'object') return;
+      const recipientId =
+        conv.recipient_id ??
+        conv.conversation_id ??
+        conv.channel_id ??
+        conv.room_id ??
+        conv.id ??
+        null;
+      const rawType = String(conv.chat_type || conv.type || '').toLowerCase();
+      const isPm =
+        rawType === 'project_manager' ||
+        rawType === 'ai' ||
+        String(recipientId || '').startsWith('project_manager_');
+      const isGroup =
+        !isPm &&
+        (conv.is_group === true ||
+          rawType === 'group' ||
+          rawType === 'channel' ||
+          rawType === 'team' ||
+          rawType === 'project' ||
+          String(recipientId || '').startsWith('group_chat_'));
+
+      if (!isPm && !isGroup) return;
+      const key = String(recipientId ?? conv.name ?? idx);
+      if (seenChannelIds.has(key)) return;
+      seenChannelIds.add(key);
+
+      channelList.push({
+        id: key,
+        recipientId,
+        type: 'channel',
+        name:
+          conv.name ||
+          conv.title ||
+          conv.channel_name ||
+          (isPm ? 'Project Manager AI' : 'Project Channel'),
+        icon: '#',
+        isGroupChat: isGroup,
+        isProjectManager: isPm,
+        lastMessage:
+          conv.last_message?.message_content ||
+          conv.last_message ||
+          conv.preview ||
+          (isPm ? 'AI project assistant' : 'Team collaboration space'),
+        timestamp: conv.updated_at || conv.last_message_at || '',
+        unreadCount: Number(conv.unread_count ?? conv.unread ?? 0) || 0,
+      });
+    });
+
+    const hasGroupChannel = channelList.some((c) => c.isGroupChat);
+    const hasPmChannel = channelList.some((c) => c.isProjectManager);
+
+    if (!hasGroupChannel && projectId) {
+      channelList.unshift({
+        id: project?.group_chat || 'general',
+        recipientId: project?.group_chat || null,
+        type: 'channel',
+        name: 'General',
+        icon: '#',
+        isGroupChat: true,
+        isProjectManager: false,
+        lastMessage: 'Team collaboration space...',
+        timestamp: '',
+        unreadCount: 0,
+      });
     }
 
-    data.jobs?.forEach(job => {
-        // 1. Add Employed Workers (Existing Logic)
-        job.employed_worker_info?.forEach(worker => {
-            addWorker(worker, false);
-        });
-        
-        // 2. Add Potential Hires (NEW LOGIC)
-        job.potential_hire_info?.forEach(worker => {
-            addWorker(worker, true);
-        });
-    });
+    if (!hasPmChannel && projectId) {
+      channelList.push({
+        id: 'project-manager-ai',
+        recipientId: `project_manager_${projectId}`,
+        type: 'channel',
+        name: 'Project Manager AI',
+        icon: '#',
+        isGroupChat: false,
+        isProjectManager: true,
+        lastMessage: 'Ask the Project Manager AI for updates',
+        timestamp: '',
+        unreadCount: 0,
+      });
+    }
 
-    // Combine channels and worker DMs
-    setConversations([...conversationsData, ...workers]);
-    if ([...conversationsData, ...workers].length > 0) {
-      setSelectedConversation(conversationsData[0]); // Select 'General' by default
-    }
-  };
+    const workers = [];
+    const seenWorkerIds = new Set();
 
-  const handleSendMessage = () => {
-    
-    // Static mock message logic is now largely redundant for dynamic chats
-    if (!messageInput.trim() || !selectedConversation || selectedConversation.type !== 'direct') return;
+    const addWorker = (worker, isPotential = false) => {
+      if (!worker || typeof worker !== 'object') return;
+      const wid = worker.user_id ?? worker.id;
+      if (wid === undefined || wid === null) return;
+      if (user_id !== undefined && user_id !== null && String(wid) === String(user_id)) {
+        return;
+      }
+      if (seenWorkerIds.has(String(wid))) return;
+      seenWorkerIds.add(String(wid));
 
-    const newMessage = {
-      id: Date.now(),
-      sender: 'You',
-      avatar: 'YO',
-      message: messageInput,
-      timestamp: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }),
-      isOwn: true
-    };
+      const fullName =
+        `${worker.firstname || ''} ${worker.lastname || worker.surname || ''}`.trim() ||
+        worker.full_name ||
+        worker.name ||
+        worker.email ||
+        `Member ${wid}`;
+      const avatar = getInitials(worker.firstname, worker.lastname || worker.surname, fullName);
 
-    // This part is only for the *mock* messages display, the actual
-    // DirectMessageChat component will handle real sending via its own props/internal state.
-    const updatedConversations = conversations.map(conv => {
-      if (conv.id === selectedConversation.id) {
-        return {
-          ...conv,
-          messages: [...conv.messages, newMessage],
-          lastMessage: messageInput,
-          timestamp: 'Just now'
-        };
-      }
-      return conv;
-    });
+      workers.push({
+        id: wid,
+        type: 'direct',
+        name: fullName,
+        avatar,
+        isGroupChat: false,
+        isProjectManager: false,
+        recipientName: fullName,
+        isPotentialHire: isPotential,
+        lastMessage: isPotential
+          ? `Candidate${worker.skill ? ` · ${worker.skill}` : ''}`
+          : worker.employee_role || worker.role || worker.team_name || 'Direct message',
+        timestamp: '',
+        unreadCount: 0,
+      });
+    };
 
-    setConversations(updatedConversations);
-    // Update selected conversation state only if it's the static DM view
-    if (selectedConversation.messages) {
-      setSelectedConversation({
-        ...selectedConversation,
-        messages: [...selectedConversation.messages, newMessage]
-      });
-    }
-    setMessageInput('');
-  };
+    const teamExtract = teamsResponse
+      ? extractProjectTeams(teamsResponse)
+      : { members: [], potentialHires: [], teams: [] };
 
-  const handleKeyPress = (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      handleSendMessage();
-    }
-  };
+    teamExtract.members.forEach((m) => addWorker(m, false));
+    teamExtract.potentialHires.forEach((h) => addWorker(h, true));
 
-  const filteredConversations = conversations.filter(conv => {
-    if (activeTab === 'channels') return conv.type === 'channel';
-    if (activeTab === 'direct') return conv.type === 'direct';
-    if (searchQuery) {
-      return conv.name.toLowerCase().includes(searchQuery.toLowerCase());
-    }
-    return true;
-  });
+    const projectMembers = Array.isArray(project?.members) ? project.members : [];
+    projectMembers.forEach((m) => addWorker(m, false));
 
-  if (error || !projectData) {
-    return (
-      <div className="space-y-6">
-        <div className="text-center py-12 bg-white rounded-lg shadow-sm">
-          <p className="text-gray-500">{error || 'No messages available'}</p>
-        </div>
-      </div>
-    );
-  }
+    const projectTeams = Array.isArray(project?.teams)
+      ? project.teams
+      : Array.isArray(project?.jobs)
+      ? project.jobs
+      : [];
+    projectTeams.forEach((job) => {
+      (job?.employed_worker_info || []).forEach((w) => addWorker(w, false));
+      (job?.workers || []).forEach((w) => addWorker(w, false));
+      (job?.members || []).forEach((w) => addWorker(w, false));
+      if (job?.team_lead_profile) addWorker(job.team_lead_profile, false);
+      if (job?.team_lead) addWorker(job.team_lead, false);
+      (job?.potential_hire_info || []).forEach((w) => addWorker(w, true));
+    });
 
-  return (
-    <div className="space-y-6 pt-5">
-      <div className="bg-white rounded-xl shadow-sm overflow-y-scroll" style={{ height: '600px' }}>
-        <div className="flex h-full">
-          {/* Left Sidebar */}
-          <div className="w-80 border-r border-gray-200 flex flex-col">
-            <div className="p-4 border-b border-gray-200">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-lg font-semibold text-gray-900">Team Messages</h2>
-                <button className="p-2 hover:bg-gray-100 rounded-lg transition-colors">
-                  <Plus size={20} className="text-gray-600" />
-                </button>
-              </div>
+    backendConvs.forEach((conv) => {
+      if (!conv || typeof conv !== 'object') return;
+      const rawType = String(conv.chat_type || conv.type || '').toLowerCase();
+      const rid = conv.recipient_id ?? conv.peer_id ?? conv.user_id ?? conv.id;
+      if (
+        conv.is_group ||
+        rawType === 'group' ||
+        rawType === 'channel' ||
+        rawType === 'project_manager' ||
+        rawType === 'ai' ||
+        !rid ||
+        String(rid).startsWith('group_chat_') ||
+        String(rid).startsWith('project_manager_')
+      ) {
+        return;
+      }
+      if (user_id !== undefined && user_id !== null && String(rid) === String(user_id)) {
+        return;
+      }
+      if (seenWorkerIds.has(String(rid))) return;
+      seenWorkerIds.add(String(rid));
+      const name = conv.name || conv.recipient_name || conv.title || `Member ${rid}`;
+      workers.push({
+        id: rid,
+        type: 'direct',
+        name,
+        avatar: getInitials('', '', name),
+        isGroupChat: false,
+        isProjectManager: false,
+        recipientName: name,
+        isPotentialHire: false,
+        lastMessage: conv.last_message?.message_content || conv.last_message || 'Direct message',
+        timestamp: conv.updated_at || '',
+        unreadCount: Number(conv.unread_count ?? conv.unread ?? 0) || 0,
+      });
+    });
 
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={16} />
-                <input
-                  type="text"
-                  placeholder="Search conversation"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
-                />
-              </div>
-            </div>
+    return [...channelList, ...workers];
+  }, [chatListResponse, teamsResponse, project, projectId, user_id]);
 
-            <div className="flex items-center gap-1 px-4 py-2 border-b border-gray-200">
-              {['all', 'channels', 'direct'].map(tab => (
-                <button
-                  key={tab}
-                  onClick={() => setActiveTab(tab)}
-                  className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-colors ${
-                    activeTab === tab
-                      ? 'bg-blue-50 text-blue-600'
-                      : 'text-gray-600 hover:bg-gray-50'
-                  }`}
-                >
-                  {tab.charAt(0).toUpperCase() + tab.slice(1)}
-                </button>
-              ))}
-            </div>
+  useEffect(() => {
+    if (conversations.length === 0) return;
+    setSelectedConversation((prev) => {
+      if (prev && conversations.some((c) => String(c.id) === String(prev.id))) {
+        return prev;
+      }
+      return conversations[0];
+    });
+  }, [conversations]);
 
-            <div className="flex-1 overflow-y-auto">
-              {filteredConversations.map((conv) => (
-                <button
-                  key={conv.id}
-                  onClick={() => setSelectedConversation(conv)}
-                  className={`w-full flex items-start gap-3 p-4 hover:bg-gray-50 transition-colors text-left ${
-                    selectedConversation?.id === conv.id ? 'bg-blue-50' : ''
-                  }`}
-                >
-                  {conv.type === 'channel' ? (
-                    <div className="w-10 h-10 rounded-lg bg-purple-100 flex items-center justify-center flex-shrink-0">
-                      <Hash size={20} className="text-purple-600" />
-                    </div>
-                  ) : (
+  const filteredConversations = conversations.filter((conv) => {
+    if (activeTab === 'channels' && conv.type !== 'channel') return false;
+    if (activeTab === 'direct' && conv.type !== 'direct') return false;
+    if (searchQuery) {
+      return conv.name.toLowerCase().includes(searchQuery.toLowerCase());
+    }
+    return true;
+  });
+
+  if (!projectId) {
+    return (
+      <div className="space-y-6">
+        <div className="text-center py-12 bg-white rounded-lg shadow-sm">
+          <p className="text-gray-500">No project data provided</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6 pt-5">
+      <div className="bg-white rounded-xl shadow-sm overflow-y-scroll" style={{ height: '600px' }}>
+        <div className="flex h-full">
+          {/* Left Sidebar */}
+          <div className="w-80 border-r border-gray-200 flex flex-col">
+            <div className="p-4 border-b border-gray-200">
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-lg font-semibold text-gray-900">Team Messages</h2>
+                <button className="p-2 hover:bg-gray-100 rounded-lg transition-colors">
+                  <Plus size={20} className="text-gray-600" />
+                </button>
+              </div>
+
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={16} />
+                <input
+                  type="text"
+                  placeholder="Search conversation"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full pl-9 pr-3 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1 px-4 py-2 border-b border-gray-200">
+              {['all', 'channels', 'direct'].map(tab => (
+                <button
+                  key={tab}
+                  onClick={() => setActiveTab(tab)}
+                  className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-colors ${
+                    activeTab === tab
+                      ? 'bg-blue-50 text-blue-600'
+                      : 'text-gray-600 hover:bg-gray-50'
+                  }`}
+                >
+                  {tab.charAt(0).toUpperCase() + tab.slice(1)}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex-1 overflow-y-auto">
+              {filteredConversations.map((conv) => (
+                <button
+                  key={conv.id}
+                  onClick={() => setSelectedConversation(conv)}
+                  className={`w-full flex items-start gap-3 p-4 hover:bg-gray-50 transition-colors text-left ${
+                    selectedConversation?.id === conv.id ? 'bg-blue-50' : ''
+                  }`}
+                >
+                  {conv.type === 'channel' ? (
+                    <div className="w-10 h-10 rounded-lg bg-purple-100 flex items-center justify-center flex-shrink-0">
+                      <Hash size={20} className="text-purple-600" />
+                    </div>
+                  ) : (
                         <div className={`w-10 h-10 rounded-full flex items-center justify-center text-white font-semibold text-sm flex-shrink-0 ${
                             conv.isPotentialHire ? 'bg-yellow-500' : 'bg-gradient-to-br from-blue-400 to-purple-500'
                         }`}>
                             {conv.avatar || <User size={20} />}
                         </div>
-                  )}
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between mb-1">
-                      <p className="text-sm font-semibold text-gray-900 truncate">
-                        {conv.name}
+                  )}
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between mb-1">
+                      <p className="text-sm font-semibold text-gray-900 truncate">
+                        {conv.name}
                         {conv.isPotentialHire && (
                             <span className="ml-2 px-2 py-0.5 text-xs font-medium text-yellow-800 bg-yellow-100 rounded-full">
                                 Potential
                             </span>
                         )}
-                      </p>
-                      <span className="text-xs text-gray-500 ml-2 flex-shrink-0">
-                        {conv.timestamp}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <p className="text-xs text-gray-600 truncate">
-                        {conv.lastMessage}
-                      </p>
-                      {conv.unreadCount > 0 && (
-                        <span className="ml-2 w-5 h-5 bg-blue-600 text-white text-xs font-bold rounded-full flex items-center justify-center flex-shrink-0">
-                          {conv.unreadCount}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
+                      </p>
+                      <span className="text-xs text-gray-500 ml-2 flex-shrink-0">
+                        {conv.timestamp}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs text-gray-600 truncate">
+                        {conv.lastMessage}
+                      </p>
+                      {conv.unreadCount > 0 && (
+                        <span className="ml-2 w-5 h-5 bg-blue-600 text-white text-xs font-bold rounded-full flex items-center justify-center flex-shrink-0">
+                          {conv.unreadCount}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
 
-          {/* Right Side - Chat Area */}
-          {selectedConversation ? (
-            selectedConversation.isGroupChat ? (
-              // Group Chat Component (Project Chat)
-              <div className="flex-1 flex flex-col">
-                {
-// isLoadingProjectInfo ? (
-//                   // Loading/Error UI (Simplified)
-//                   <div className="flex-1 flex items-center justify-center">
-//                     <div className="text-center">
-//                       {isLoadingProjectInfo ? (
-//                         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto mb-4"></div>
-//                       ) : null}
-//                       <p className="text-gray-600">{isLoadingProjectInfo ? 'Loading project information...' : 'No active projects found'}</p>
-//                     </div>
-//                   </div>
-//                 ) : 
-(
-                  <Suspense fallback=''>
+          {/* Right Side - Chat Area */}
+          {selectedConversation ? (
+            selectedConversation.isGroupChat ? (
+              // Group Chat Component (Project Chat)
+              <div className="flex-1 flex flex-col">
+                  <Suspense fallback=''>
                     <PickerContext.Provider value={groupPicker}>
-                    <GroupChat 
-                      userId={user_id}
-                      projectId={project?.id} 
-                      clientId={project?.client_id}
-                      className="h-full"
-                      chatOptionType={'client'}
-                      picker={groupPicker}
-                    />
+                      <GroupChat
+                        userId={user_id}
+                        projectId={projectId}
+                        clientId={project?.client_id ?? project?.lead_id ?? project?.owner_id ?? user_id}
+                        conversationRecipientId={selectedConversation.recipientId}
+                        className="h-full"
+                        chatOptionType={'client'}
+                        picker={groupPicker}
+                      />
                     </PickerContext.Provider>
-                  </Suspense>
-                )}
-              </div>
-            ) : selectedConversation.isProjectManager ? (
-              // Project Manager AI Component
-              <div className="flex-1 flex flex-col">
-                {!isLoadingProjectInfo  ? (
-                  // Loading/Error UI (Simplified)
-                  <div className="flex-1 flex items-center justify-center">
-                    <div className="text-center">
-                      <p className="text-gray-600">Loading Project Manager AI...</p>
-                    </div>
-                  </div>
-                ) : (
-                  <Suspense fallback=''>
+                  </Suspense>
+                </div>
+              ) : selectedConversation.isProjectManager ? (
+                <div className="flex-1 flex flex-col">
+                  <Suspense fallback=''>
                     <PickerContext.Provider value={pmPicker}>
-                        <ProjectManager 
-                          userId={user_id} 
-                          projectId={`project_manager_${(project?.id).toString()}`} 
-                          clientId={project?.client_id}
-                          chat_type="project_manager"
-                          assistantName="Project Manager AI"
-                          assistantAvatar="PM"
-                          className="h-full"
-                          picker={pmPicker}
-                        />
+                      <ProjectManager
+                        userId={user_id}
+                        projectId={selectedConversation.recipientId || `project_manager_${String(projectId)}`}
+                        clientId={project?.client_id ?? project?.lead_id ?? project?.owner_id ?? user_id}
+                        chat_type="project_manager"
+                        assistantName="Project Manager AI"
+                        assistantAvatar="PM"
+                        className="h-full"
+                        picker={pmPicker}
+                      />
                     </PickerContext.Provider>
-                  </Suspense>
-                )}
-              </div>
-            ) : (
-              // === DIRECT MESSAGE (P2P) COMPONENT (Dynamic) ===
-              <div className="flex-1 flex flex-col">
-                <Suspense fallback={
-                  <div className="flex-1 flex items-center justify-center">
-                    <div className="text-center">
-                      <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto mb-4"></div>
-                      <p className="text-gray-600">Loading direct chat with {selectedConversation.name}...</p>
-                    </div>
-                  </div>
-                }>
-                <PickerContext.Provider value={pickerOption}>
-                  <DirectMessageChat
-                    ownId={project?.client_id}
-                    recipientId={selectedConversation.id}
-                    recipientName={selectedConversation.recipientName}
-                    chatType="human" 
-                    className="h-full"
-                    picker={pickerOption}
-                  />
-                </PickerContext.Provider>
-                </Suspense>
-              </div>
-            )
-          ) : (
-            <div className="flex-1 flex items-center justify-center bg-gray-50">
-              <p className="text-gray-500">Select a conversation to start messaging</p>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
-  );
+                  </Suspense>
+                </div>
+              ) : (
+                <div className="flex-1 flex flex-col">
+                  <Suspense fallback={
+                    <div className="flex-1 flex items-center justify-center">
+                      <div className="text-center">
+                        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto mb-4"></div>
+                        <p className="text-gray-600">Loading direct chat with {selectedConversation.name}...</p>
+                      </div>
+                    </div>
+                  }>
+                    <PickerContext.Provider value={pickerOption}>
+                      <DirectMessageChat
+                        ownId={user_id}
+                        recipientId={selectedConversation.id}
+                        recipientName={selectedConversation.recipientName}
+                        chatType="human"
+                        className="h-full"
+                        picker={pickerOption}
+                      />
+                    </PickerContext.Provider>
+                  </Suspense>
+                </div>
+              )
+          ) : (
+            <div className="flex-1 flex items-center justify-center bg-gray-50">
+              <p className="text-gray-500">Select a conversation to start messaging</p>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
 };
 
 export default MessagesComponent;

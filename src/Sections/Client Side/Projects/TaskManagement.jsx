@@ -48,17 +48,30 @@ const TaskManagementComponent = ({ project }) => {
     const assigneeName =
       item?.assignee ||
       item?.assignee_name ||
+      item?.assignee_full_name ||
+      item?.submitter?.name ||
+      item?.worker?.full_name ||
+      item?.worker?.name ||
       (item?.worker?.firstname
         ? `${item.worker.firstname} ${item.worker.lastname || ''}`.trim()
-        : item?.assigned_to?.firstname
-        ? `${item.assigned_to.firstname} ${item.assigned_to.lastname || ''}`.trim()
-        : 'Unassigned');
+        : item?.assigned_to?.full_name ||
+          item?.assigned_to?.name ||
+          (item?.assigned_to?.firstname
+            ? `${item.assigned_to.firstname} ${item.assigned_to.lastname || ''}`.trim()
+            : 'Unassigned'));
+    const title =
+      item?.title ||
+      item?.item_title ||
+      item?.entry_title ||
+      item?.task_title ||
+      item?.task ||
+      'Untitled Task';
     return {
       ...item,
-      id: item?.id ?? idx,
-      task: item?.title || item?.task_title || item?.task || 'Untitled Task',
-      title: item?.title || item?.task_title || item?.task || 'Untitled Task',
-      task_objective: item?.description || item?.task_objective || '',
+      id: item?.id ?? item?.item_id ?? item?.task_id ?? idx,
+      task: title,
+      title,
+      task_objective: item?.description || item?.task_objective || item?.summary || '',
       assignee: assigneeName,
       status: item?.status || 'to-do',
     };
@@ -125,11 +138,23 @@ const TaskManagementComponent = ({ project }) => {
 
       if (itemsRes.status === 'fulfilled' && itemsRes.value?.data) {
         const extracted = extractProjectItems(itemsRes.value.data);
-        const normalized = extracted.items.map(normalizeTaskRow);
+        const sourceItems =
+          extracted.items.length > 0
+            ? extracted.items
+            : Array.isArray(project?.recent_tasks) && project.recent_tasks.length > 0
+            ? project.recent_tasks
+            : Array.isArray(project?.tasks)
+            ? project.tasks
+            : [];
+        const normalized = sourceItems.map(normalizeTaskRow);
         setTasks(normalized);
         setFilteredTasks(normalized);
-      } else if (Array.isArray(project?.tasks)) {
-        const fallback = project.tasks.map(normalizeTaskRow);
+      } else if (Array.isArray(project?.recent_tasks) || Array.isArray(project?.tasks)) {
+        const sourceItems =
+          Array.isArray(project?.recent_tasks) && project.recent_tasks.length > 0
+            ? project.recent_tasks
+            : project?.tasks || [];
+        const fallback = sourceItems.map(normalizeTaskRow);
         setTasks(fallback);
         setFilteredTasks(fallback);
       } else if (itemsRes.status === 'rejected') {
@@ -140,20 +165,38 @@ const TaskManagementComponent = ({ project }) => {
         );
       }
 
-      if (teamsRes.status === 'fulfilled' && teamsRes.value?.data) {
-        const { members } = extractProjectTeams(teamsRes.value.data);
-        setAssignees(
-          members.map((w) => ({
-            worker_id: w.user_id ?? w.id,
-            assignee: `${w.firstname || ''} ${w.lastname || ''}`.trim() || w.email || 'Member',
-            team_id: w.team_id ?? '',
-          }))
-        );
+      const teamSource =
+        teamsRes.status === 'fulfilled' && teamsRes.value?.data
+          ? extractProjectTeams(teamsRes.value.data)
+          : extractProjectTeams({
+              teams_data: {
+                teams: project?.teams || project?.jobs || [],
+                members: project?.members || [],
+              },
+            });
+
+      setAssignees(
+        teamSource.members.map((w) => ({
+          worker_id: w.user_id ?? w.id,
+          assignee:
+            `${w.firstname || ''} ${w.lastname || ''}`.trim() ||
+            w.full_name ||
+            w.name ||
+            w.email ||
+            'Member',
+          team_id: w.team_id ?? teamSource.teams?.[0]?.id ?? teamSource.teams?.[0]?.team_id ?? '',
+        }))
+      );
+      if (teamSource.teams.length === 1) {
+        const defaultTeamId = teamSource.teams[0]?.id ?? teamSource.teams[0]?.team_id ?? '';
+        if (defaultTeamId) {
+          setFormValue((prev) => (prev.team_id ? prev : { ...prev, team_id: defaultTeamId }));
+        }
       }
     } finally {
       setIsLoadingItems(false);
     }
-  }, [projectId, project?.tasks, request]);
+  }, [projectId, project?.tasks, project?.recent_tasks, project?.teams, project?.jobs, project?.members, request]);
 
   useEffect(() => {
     fetchProjectItems();

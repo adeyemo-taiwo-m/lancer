@@ -521,19 +521,45 @@ export function computeTaskDeadline(startAt, allowedDurationDays, explicitDueAt 
 export function deduplicateMembers(jobsOrTeams = []) {
   if (!Array.isArray(jobsOrTeams)) return [];
   const seen = new Map();
-  jobsOrTeams.forEach((team) => {
-    const roster = team?.employed_worker_info || team?.workers || [];
-    if (!Array.isArray(roster)) return;
-    roster.forEach((member) => {
-      if (!member) return;
-      const key =
-        member.id !== undefined && member.id !== null
-          ? String(member.id)
-          : `${member.email || ''}-${member.firstname || ''}-${member.lastname || ''}`;
-      if (!seen.has(key)) {
-        seen.set(key, member);
-      }
-    });
+  const addPerson = (member) => {
+    if (!member || typeof member !== 'object') return;
+    const key =
+      member.user_id !== undefined && member.user_id !== null
+        ? String(member.user_id)
+        : member.id !== undefined && member.id !== null
+        ? String(member.id)
+        : `${member.email || ''}-${member.firstname || member.full_name || member.name || ''}-${member.lastname || member.surname || ''}`;
+    if (!seen.has(key)) {
+      seen.set(key, member);
+    }
+  };
+
+  jobsOrTeams.forEach((entry) => {
+    if (!entry || typeof entry !== 'object') return;
+    const roster =
+      entry.employed_worker_info ||
+      entry.workers ||
+      entry.members ||
+      entry.team_members ||
+      entry.employees;
+    if (Array.isArray(roster)) {
+      roster.forEach(addPerson);
+      return;
+    }
+    const isTeamContainer =
+      entry.team_name !== undefined ||
+      entry.job_title !== undefined ||
+      entry.team_id !== undefined;
+    if (
+      !isTeamContainer &&
+      (entry.firstname !== undefined ||
+        entry.full_name !== undefined ||
+        entry.name !== undefined ||
+        entry.email !== undefined ||
+        entry.user_id !== undefined)
+    ) {
+      addPerson(entry);
+    }
   });
   return Array.from(seen.values());
 }

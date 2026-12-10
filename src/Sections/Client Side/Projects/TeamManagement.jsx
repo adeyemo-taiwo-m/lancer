@@ -42,15 +42,31 @@ const TeamManagementDashboard = ({ project = null }) => {
     try {
       const response = await request.get(`projects/${projectId}/teams`);
       const extracted = extractProjectTeams(response?.data);
-      setTeams(extracted.teams);
-      setTeamMembers(extracted.members);
-      setPotentialHires(extracted.potentialHires);
+      const fallback = project
+        ? extractProjectTeams({
+            teams_data: {
+              teams: project.teams || project.jobs || [],
+              members: project.members || [],
+            },
+          })
+        : { teams: [], members: [], potentialHires: [] };
+
+      setTeams(extracted.teams.length > 0 ? extracted.teams : fallback.teams);
+      setTeamMembers(extracted.members.length > 0 ? extracted.members : fallback.members);
+      setPotentialHires(
+        extracted.potentialHires.length > 0 ? extracted.potentialHires : fallback.potentialHires
+      );
       if (extracted.unassignedEmployees.length > 0) {
         setEmployeeRecords(extracted.unassignedEmployees);
       }
     } catch (err) {
       if (project) {
-        const fallback = extractProjectTeams({ teams_data: { teams: project.teams || project.jobs || [] } });
+        const fallback = extractProjectTeams({
+          teams_data: {
+            teams: project.teams || project.jobs || [],
+            members: project.members || [],
+          },
+        });
         setTeams(fallback.teams);
         setTeamMembers(fallback.members);
         setPotentialHires(fallback.potentialHires);
@@ -188,10 +204,14 @@ const TeamManagementDashboard = ({ project = null }) => {
     getEmployees(1, per_page);
   };
 
-  const getInitials = (firstname, lastname) => {
+  const getInitials = (firstname, lastname, fallbackName = '') => {
     const first = firstname?.[0]?.toUpperCase() || '';
     const last = lastname?.[0]?.toUpperCase() || '';
-    return `${first}${last}` || 'U';
+    if (first || last) return `${first}${last}`;
+    const parts = String(fallbackName || '').trim().split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return 'U';
   };
 
   const handleEmployeeCloseModal = (open) => {
@@ -280,17 +300,21 @@ const TeamManagementDashboard = ({ project = null }) => {
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div className="flex items-center gap-3">
                           <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-400 to-purple-500 flex items-center justify-center text-white font-semibold text-sm flex-shrink-0">
-                            {getInitials(member.firstname, member.lastname)}
+                            {getInitials(member.firstname, member.lastname, member.full_name || member.name || member.email)}
                           </div>
                           <div>
                             <p className="text-sm font-medium text-gray-900">
-                              {member.firstname} {member.lastname}
+                              {`${member.firstname || ''} ${member.lastname || ''}`.trim() ||
+                                member.full_name ||
+                                member.name ||
+                                member.email ||
+                                'Team Member'}
                             </p>
                           </div>
                         </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
-                        <p className="text-sm text-gray-700">{member.skill ?? member.employee_role }</p>
+                        <p className="text-sm text-gray-700">{member.skill ?? member.employee_role ?? member.role ?? 'Member'}</p>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <p className="text-sm text-gray-600">{member.email}</p>

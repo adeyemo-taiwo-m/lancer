@@ -13,14 +13,19 @@ import {
   mergeIncomingMessage
 } from '../../../utils/chat/messageIdentity';
 
-const GroupChat = ({ userId, projectId, clientId, className = '', picker }) => {
+import { extractProjectsFromResponses } from '../../../utils/api/projectAdapters';
+
+const GroupChat = ({ userId, projectId, clientId, conversationRecipientId = null, className = '', picker }) => {
   const [messages, setMessages] = useState([]);
   const [messageInput, setMessageInput] = useState('');
   const [projectData, setProjectData] = useState(null);
   const [error, setError] = useState(null);
   const [groupId, setGroupId] = useState('');
   const messagesEndRef = useRef(null);
-  const recipientId = projectId && clientId ? `group_chat_${projectId}_${clientId}` : null;
+  const recipientId =
+    conversationRecipientId ||
+    projectData?.group_chat ||
+    (projectId && clientId ? `group_chat_${projectId}_${clientId}` : null);
   const { responseData: profileResponse } = useAxiosGetRequest('profile_setup');
   const { responseData: projectResponse } = useAxiosGetRequest('projects/summary_cards');
   const groupMessageUrl = recipientId
@@ -126,10 +131,11 @@ const GroupChat = ({ userId, projectId, clientId, className = '', picker }) => {
 
 
   useEffect(() => {
-    if (!projectId || !clientId) {
-      setError('Missing project or client ID');
+    if (!projectId || (!clientId && !conversationRecipientId && !projectData?.group_chat)) {
+      setError('Missing project or channel ID');
       return;
     }
+    setError(null);
 
     const incomingHistory = Array.isArray(groupMessgeResponse?.messages)
       ? groupMessgeResponse.messages
@@ -140,15 +146,20 @@ const GroupChat = ({ userId, projectId, clientId, className = '', picker }) => {
       if (prev?.length > 0 && incomingHistory.length === 0) return prev;
       return incomingHistory;
     });
-    setProjectData(projectResponse?.summary_card || projectResponse?.projects);
-
-    projectResponse?.projects?.forEach((p)=>{
-      setGroupId(p.group_chat)
-    })
+    const matchedProject =
+      extractProjectsFromResponses(projectResponse, null).find(
+        (p) => String(p?.id ?? p?.project_id) === String(projectId)
+      ) || null;
+    if (matchedProject) {
+      setProjectData(matchedProject);
+      if (matchedProject.group_chat) {
+        setGroupId(matchedProject.group_chat);
+      }
+    }
 
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     
-  }, [profileResponse, projectResponse, groupMessgeResponse]);
+  }, [profileResponse, projectResponse, groupMessgeResponse, projectId, clientId, conversationRecipientId, projectData?.group_chat]);
 
   useEffect(() => {
     const socket = initializeSocket();
