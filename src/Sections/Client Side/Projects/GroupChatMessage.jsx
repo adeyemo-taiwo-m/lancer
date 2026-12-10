@@ -27,8 +27,8 @@ const GroupChat = ({ userId, projectId, clientId, className = '', picker }) => {
     own_id: null
   })
 
-  const {responseData: profileResponse} = useAxiosGetRequest('profile');
-  const {responseData: projectResponse } = useAxiosGetRequest('projects');
+  const {responseData: profileResponse} = useAxiosGetRequest('profile_setup');
+  const {responseData: projectResponse } = useAxiosGetRequest('projects/summary_cards');
   const queryParams = searchParams.toString();
   const {responseData: groupMessgeResponse} = useAxiosGetRequest(`chat?${queryParams}`);
   const {userJoined} = useChatJoined(recipientId);

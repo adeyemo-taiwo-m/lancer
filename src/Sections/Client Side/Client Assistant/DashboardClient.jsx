@@ -156,7 +156,7 @@ const AIAssistantChat = ({
       const authToken = localStorage.getItem('access_jwt') || localStorage.getItem('access_token');
       if (!authToken) return;
 
-      const response = await fetch(`${API_URL}/api/profile`, {
+      const response = await fetch(`${API_URL}/api/profile_setup`, {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',

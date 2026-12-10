@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { useSelector } from 'react-redux';
 import { User, Bell, Lock, CreditCard, Globe, Shield, HelpCircle, ChevronRight } from 'lucide-react';
+import useAxiosPrivate from '../../../Components/axios/useAxiosPrivate';
 
 const GeneralSettings = () => {
   const userData = useSelector(state => state.user.userData);
+  const axiosPrivate = useAxiosPrivate();
   
   const [profileData, setProfileData] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -22,30 +24,15 @@ const GeneralSettings = () => {
     const fetchProfileData = async () => {
       try {
         setIsLoading(true);
-        const token = localStorage.getItem('access_jwt');
-        const API_URL = import.meta.env.VITE_API_URL;
-        
-        const response = await fetch(`${API_URL}/api/profile`, {
-          method: 'GET',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`,
-          },
-          credentials: 'include',
-        });
+        const response = await axiosPrivate.get('profile_setup');
+        const data = response?.data || {};
+        const raw = Array.isArray(data) && data.length > 0
+          ? data[0]?.profile_data
+          : data?.profile_data;
 
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-
-        const data = await response.json();
-        
-        if (Array.isArray(data) && data.length > 0 && data[0].well_received) {
-          setProfileData(data[0].profile_data);
-          populateFormData(data[0].profile_data);
-        } else if (data.well_received) {
-          setProfileData(data.profile_data);
-          populateFormData(data.profile_data);
+        if (raw) {
+          setProfileData(raw);
+          populateFormData(raw);
         }
       } catch (error) {
         console.error('Error fetching profile data:', error);
@@ -65,7 +52,7 @@ const GeneralSettings = () => {
     };
 
     fetchProfileData();
-  }, [userData]);
+  }, [axiosPrivate, userData]);
 
   const populateFormData = (data) => {
     setFormData({

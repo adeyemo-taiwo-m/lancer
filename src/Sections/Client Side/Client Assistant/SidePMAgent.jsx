@@ -175,7 +175,7 @@ const ProjectManagerSidebar = ({
       const authToken = localStorage.getItem('access_jwt') || localStorage.getItem('access_token');
       if (!API_URL || !authToken) return;
 
-      const response = await fetch(`${API_URL}/api/profile`, {
+      const response = await fetch(`${API_URL}/api/profile_setup`, {
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${authToken}`

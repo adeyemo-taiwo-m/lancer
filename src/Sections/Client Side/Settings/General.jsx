@@ -1,5 +1,4 @@
-import React, { useState, useEffect } from 'react';
-import { useSelector } from 'react-redux';
+import React, { useState, useEffect, useCallback } from 'react';
 import { User, Bell, Lock, CreditCard, Globe, Shield, HelpCircle, ChevronRight } from 'lucide-react';
 import useAxiosGetRequest from '../../../hooks/services/useAxiosGetRequest';
 import ChangePasswordSection from '../../../Components/Security/ChangePasswordSection';
@@ -11,21 +10,22 @@ const GeneralSettings = () => {
   const [isSaving, setIsSaving] = useState(false);
   const [activeTab, setActiveTab] = useState('profile');
   const [formData, setFormData] = useState({
-    fullname: '',
+    fullName: '',
     email: '',
     phone: '',
     location: '',
     bio: ''
   });
 
-  const {responseData, isLoading} = useAxiosGetRequest('profile');
+  const { responseData, isLoading } = useAxiosGetRequest('profile_setup');
   const populateFormData = (data) => {
+    if (!data) return;
     setFormData({
       fullName: `${data.firstname || ''} ${data.lastname || ''}`.trim(),
-      email: data.email || '',
+      email: data.email || data.contact_email || '',
       phone: data.phone || '',
-      location: data.location || '',
-      bio: data.bio || ''
+      location: data.location || [data.state, data.country].filter(Boolean).join(', ') || '',
+      bio: data.profile_bio || data.bio || data.description || ''
     });
   };
 
@@ -64,19 +64,22 @@ const GeneralSettings = () => {
     }
   };
 
-  const getInitials = () => {
+  const getInitials = useCallback(() => {
     if (responseData?.profile_data) {
-      const {firstname, lastname} = responseData.profile_data;
-      return `${firstname.charAt(0)}${lastname.charAt(0)}`.toUpperCase();
-    }else{
-      return 'AK';
+      const { firstname, lastname } = responseData.profile_data;
+      const first = firstname?.charAt(0) || '';
+      const last = lastname?.charAt(0) || '';
+      return `${first}${last}`.toUpperCase() || 'U';
     }
- 
-  };
+    return 'U';
+  }, [responseData?.profile_data]);
 
-  useEffect(()=>{
+  useEffect(() => {
     setProfileName(getInitials());
-  }, [responseData?.profile_data])
+    if (responseData?.profile_data) {
+      populateFormData(responseData.profile_data);
+    }
+  }, [getInitials, responseData?.profile_data]);
 
   const settingsTabs = [
     { id: 'profile', label: 'Profile Settings', icon: User },
@@ -182,7 +185,7 @@ const GeneralSettings = () => {
                           type="text"
                           id="fullName"
                           name="fullName"
-                          value={formData.fullname}
+                          value={formData.fullName}
                           onChange={handleInputChange}
                           className="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                           placeholder="Enter your full name"

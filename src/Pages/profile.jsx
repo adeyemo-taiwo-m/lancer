@@ -3,24 +3,19 @@ import {
   MapPin, 
   Edit3, 
   Loader2, 
-  AlertCircle, 
   Building2, 
   Briefcase, 
-  Mail, 
   Globe,
   User,
   Star,
-  CheckCircle2
 } from 'lucide-react';
+import useAxiosPrivate from '../Components/axios/useAxiosPrivate';
+import { readAuthData } from '../utils/useGetAuth';
 
 // --- Helper Components ---
 
 const StarRating = ({ rating, maxRating = 10 }) => {
   if (!rating) return null;
-  // Convert 10-scale to 5-scale for visual simplicity, or keep 10. 
-  // Here we normalize to 5 stars for the UI, but display the real score.
-  const visualRating = (rating / maxRating) * 5; 
-  
   return (
     <div className="flex items-center bg-yellow-50 px-2 py-1 rounded-lg border border-yellow-100">
       <Star size={14} className="text-yellow-500 fill-current mr-1" />
@@ -51,77 +46,52 @@ const ProfilePage = () => {
   const [profileData, setProfileData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const axiosPrivate = useAxiosPrivate();
 
   useEffect(() => {
     const fetchProfile = async () => {
       try {
         setLoading(true);
-        // const accessToken = localStorage.getItem('access_jwt'); 
-        // Add auth headers here...
-        
-        const API_URL = import.meta.env.VITE_API_URL;
-        
-        // Mocking the fetch for demonstration since I can't actually hit your API
-        // In real code, uncomment the fetch below:
-        const response = await fetch(`${API_URL}/api/profile`, {
-             method: 'GET',
-             headers: {
-                 'Authorization': `Bearer ${localStorage.getItem('access_jwt')}`,
-                 'Content-Type': 'application/json'
-             }
-        });
-        
-        const data = await response.json();
+        setError('');
+        const response = await axiosPrivate.get('profile_setup');
+        const data = response?.data || {};
+        const auth = readAuthData();
+        const raw = data?.profile_data || (auth?.email ? auth : null);
 
-        if (!response.ok) throw new Error(data.error_message || 'Failed to fetch');
-
-        if (data.well_received && data.profile_data) {
-          const raw = data.profile_data;
-          
-          // Universal Data Mapper
-          // This maps BOTH Client and Freelancer fields to a single state object
+        if (raw) {
+          const firstname = raw.firstname || auth?.firstname || '';
+          const lastname = raw.lastname || auth?.lastname || '';
           const transformed = {
-            // Identity (Shared)
-            firstname: raw.firstname,
-            lastname: raw.lastname,
-            fullName: `${raw.firstname || ''} ${raw.lastname || ''}`.trim(),
-            email: raw.email,
-            username: raw.username,
-            
-            // Description (Shared - handles different naming conventions)
-            bio: raw.description || raw.bio || "No bio provided.",
-
-            // Client/Business Specifics
+            firstname,
+            lastname,
+            fullName: `${firstname} ${lastname}`.trim() || raw.username || 'Account',
+            email: raw.email || auth?.email || '',
+            username: raw.username || auth?.username || '',
+            bio: raw.profile_bio || raw.description || raw.bio || 'No bio provided.',
             companyName: raw.business_name || null,
             industry: raw.industry_category || null,
-            role: raw.operational_role || null, // e.g. "Director"
-            
-            // Freelancer Specifics
-            skill: raw.skill || null, // Single skill string from your earlier example
-            skills: Array.isArray(raw.skills) ? raw.skills : (raw.skill ? [raw.skill] : []), 
+            role: raw.operational_role || raw.employee_role || null,
+            skill: raw.skill || null,
+            skills: Array.isArray(raw.skills) ? raw.skills : raw.skill ? [raw.skill] : [],
             expertiseScore: raw.expertise_score || null,
-            maxScore: 10, // Defaulting to 10 based on earlier context
-
-            // Contact & Location (Shared)
-            contactEmail: raw.contact_email || raw.email, // Fallback to main email
+            maxScore: 10,
+            contactEmail: raw.contact_email || raw.email || auth?.email || '',
             website: raw.website_link || raw.portfolio_link || null,
             address: raw.address,
             location: [raw.state, raw.country].filter(Boolean).join(', '),
-            fullAddress: [raw.address, raw.state, raw.country].filter(Boolean).join(', ')
+            fullAddress: [raw.address, raw.state, raw.country].filter(Boolean).join(', '),
           };
-          
           setProfileData(transformed);
         }
       } catch (err) {
-        console.error(err);
-        setError('Failed to load profile data.');
+        setError(err?.response?.data?.error_message || err?.response?.data?.message || 'Failed to load profile data.');
       } finally {
         setLoading(false);
       }
     };
 
     fetchProfile();
-  }, []);
+  }, [axiosPrivate]);
 
   if (loading) return <div className="flex justify-center items-center min-h-screen bg-gray-50"><Loader2 className="animate-spin h-8 w-8 text-blue-600" /></div>;
   if (error) return <div className="p-8 text-center text-red-600">{error}</div>;

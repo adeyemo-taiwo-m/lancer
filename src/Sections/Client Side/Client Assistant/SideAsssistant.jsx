@@ -40,7 +40,7 @@ const AISidebarChat = ({
 
 
   const dispatch = useDispatch();
-  const { responseData, isLoading } = useAxiosGetRequest('profile');
+  const { responseData, isLoading } = useAxiosGetRequest('profile_setup');
   const getAuth = useGetAuth();
   const { user_id } = getAuth();
   const { userJoined } = useChatJoined(user_id);
@@ -71,9 +71,9 @@ const AISidebarChat = ({
   }, [assistantName, userName, user_id]);
 
   const fetchUserProfile = useCallback(() => {
-    const firstInitial = responseData?.profile_data?.firstname.charAt(0).toUpperCase();
-    const lastInitial = responseData?.profile_data?.lastname.charAt(0).toUpperCase();
-    if (firstInitial !== '' && lastInitial !== '') {
+    const firstInitial = responseData?.profile_data?.firstname?.charAt(0)?.toUpperCase() || '';
+    const lastInitial = responseData?.profile_data?.lastname?.charAt(0)?.toUpperCase() || '';
+    if (firstInitial !== '' || lastInitial !== '') {
       setUserAvatar(firstInitial + lastInitial || 'U');
       setSenderName(responseData?.profile_data?.firstname || 'You');
     }
