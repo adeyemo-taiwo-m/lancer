@@ -516,13 +516,13 @@ const DynamicDashboard = () => {
                       </div>
                     </div>
                     <div className='flex flex-col items-center justify-center gap-1'>
-                      <h2 className="text-sm font-normal text-[#6B7280] mb-2">Project activity chart would render here</h2>
-                      <p className="text-[#9CA3AF] text-xs">Using actual chart library in production</p>
+                      <h2 className="text-base font-semibold text-gray-800 mb-1">No projects yet</h2>
+                      <p className="text-gray-500 text-xs">Create a project to track milestones, teams, and delivery metrics.</p>
                       <button
                         onClick={() => setIsChatOpen(true)}
-                        className="text-[#2255d7] hover:text-blue-800 hover:underline p-2 text-sm font-bold transition-all mt-2"
+                        className="text-[#2255d7] hover:text-blue-800 hover:underline p-2 text-sm font-bold transition-all mt-2 cursor-pointer"
                       >
-                        Click here or the blue chat icon in the bottom right to setup project
+                        Start setting up a project with the assistant
                       </button>
                     </div>
                   </div>

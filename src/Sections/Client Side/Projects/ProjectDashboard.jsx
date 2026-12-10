@@ -67,11 +67,11 @@ const EmptyProjectsState = ({ onOpenSidebar }) => {
               </div>
             </div>
 
-            <p className="text-gray-500 text-sm md:text-base font-medium mb-2">
-              Space is empty. Project card would render here
+            <p className="text-gray-700 text-sm md:text-base font-medium mb-2">
+              No projects yet
             </p>
-            <p className="text-gray-400 text-xs sm:text-sm mb-6 md:mb-8">
-              Using actual chart library in production
+            <p className="text-gray-500 text-xs sm:text-sm mb-6 md:mb-8">
+              Start your first project to organize teams, milestones, and deliverables.
             </p>
 
             <button

@@ -427,7 +427,7 @@ const MessagesComponent = ({job}) => {
                   </p>
                   <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
                     <p className="text-sm text-blue-800">
-                      🚧 This is a mock channel for display purposes. Real-time functionality coming soon!
+                      This workspace channel is not yet active. Select a direct conversation or team channel to message your collaborators.
                     </p>
                   </div>
                 </div>
