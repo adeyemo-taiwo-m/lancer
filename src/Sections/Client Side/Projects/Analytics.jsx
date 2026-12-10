@@ -92,8 +92,11 @@ const AnalyticsComponent = ({ project, onViewDetails }) => {
 
   const preferTeamScope = initialAudience === 'team_lead' && Boolean(teamAnalyticsEndpoint);
 
+  // Load the project scope for every audience. Team analytics is preferred for
+  // Team Leads, but the project response is required as a safe fallback when
+  // the team analytics query fails on the backend.
   const { responseData: projectAnalyticsRes, isLoading: isProjectLoading } =
-    useAxiosGetRequest(!preferTeamScope ? projectAnalyticsEndpoint : null);
+    useAxiosGetRequest(projectAnalyticsEndpoint);
 
   const shouldFetchTeamScope =
     Boolean(teamAnalyticsEndpoint) &&
@@ -104,17 +107,19 @@ const AnalyticsComponent = ({ project, onViewDetails }) => {
   const { responseData: teamAnalyticsRes, isLoading: isTeamLoading } =
     useAxiosGetRequest(shouldFetchTeamScope ? teamAnalyticsEndpoint : null);
 
-  const activeResponse =
-    preferTeamScope || (shouldFetchTeamScope && hasAnalyticsMetrics(teamAnalyticsRes?.analytics))
-      ? teamAnalyticsRes || projectAnalyticsRes
-      : projectAnalyticsRes || teamAnalyticsRes;
+  const useTeamAnalytics = Boolean(
+    teamAnalyticsRes && hasAnalyticsMetrics(teamAnalyticsRes.analytics)
+  );
+  const activeResponse = useTeamAnalytics
+    ? teamAnalyticsRes
+    : projectAnalyticsRes || teamAnalyticsRes;
 
-  const activeEndpoint =
-    preferTeamScope || (shouldFetchTeamScope && hasAnalyticsMetrics(teamAnalyticsRes?.analytics))
-      ? teamAnalyticsEndpoint
-      : projectAnalyticsEndpoint;
+  const activeEndpoint = useTeamAnalytics
+    ? teamAnalyticsEndpoint
+    : projectAnalyticsEndpoint;
 
   const resolvedAudience = useMemo(() => {
+    if (initialAudience === 'team_lead') return initialAudience;
     const pos = activeResponse?.position ?? project?.position;
     if (pos) {
       return resolveAnalyticsAudience(
