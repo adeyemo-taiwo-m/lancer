@@ -596,3 +596,47 @@ export function formatCurrency(value, currencySymbol = '$') {
   return `${currencySymbol}${num.toLocaleString()}`;
 }
 
+/**
+ * Checks whether an analytics payload contains real computed metrics from /api/analytics
+ * rather than just empty scaffolding or fallback project metadata.
+ */
+export function hasAnalyticsMetrics(payload) {
+  if (!payload || typeof payload !== 'object') return false;
+  return Boolean(
+    payload.task_status_counts ||
+      payload.tasks_completed !== undefined ||
+      payload.total_tasks !== undefined ||
+      payload.on_time_delivery_rate !== undefined ||
+      payload.on_time_rate !== undefined ||
+      payload.deliverable_review_sla_hours !== undefined ||
+      payload.submission_quality_rate !== undefined ||
+      payload.worker_leaderboard ||
+      payload.worker_analytics ||
+      payload.team_comparisons ||
+      payload.teams_breakdown ||
+      payload.milestone_analytics ||
+      payload.goal_analytics ||
+      payload.weekly_activity ||
+      payload.personal
+  );
+}
+
+/**
+ * Extracts a human-readable message from an Axios/API error object without
+ * treating an empty `{}` initial hook state as an error.
+ */
+export function extractApiErrorMessage(err) {
+  if (!err || typeof err !== 'object') return null;
+  const data = err.response?.data;
+  if (data && typeof data === 'object') {
+    if (typeof data.message === 'string' && data.message.trim()) return data.message.trim();
+    if (typeof data.error_message === 'string' && data.error_message.trim()) {
+      return data.error_message.trim();
+    }
+    if (typeof data.error === 'string' && data.error.trim()) return data.error.trim();
+    if (typeof data.detail === 'string' && data.detail.trim()) return data.detail.trim();
+  }
+  if (typeof err.message === 'string' && err.message.trim()) return err.message.trim();
+  return null;
+}
+
