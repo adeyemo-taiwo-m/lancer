@@ -1,21 +1,75 @@
-import React, { useMemo } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { useParams } from 'react-router-dom';
 import useAxiosGetRequest from '../../hooks/services/useAxiosGetRequest';
 import RoleBasedAnalytics from '../../Components/Analytics/RoleBasedAnalytics';
+import {
+  extractApiErrorMessage,
+  hasAnalyticsMetrics,
+} from '../../utils/analytics/metrics';
 
 const AnalyticsComponent = ({ project = null, onViewDetails }) => {
   const { id: routeId } = useParams();
   const projectId =
     project?.project_id || project?.id || routeId || sessionStorage.getItem('JOB_ID');
-  const teamId = project?.team_id || null;
+  const teamId =
+    project?.team_id ??
+    project?.teams?.[0]?.team_id ??
+    project?.teams?.[0]?.id ??
+    null;
 
-  const analyticsEndpoint = teamId
+  const teamEndpoint = teamId
     ? `analytics?scope=team&team_id=${encodeURIComponent(teamId)}`
-    : projectId
+    : null;
+  const projectEndpoint = projectId
     ? `analytics?project_id=${encodeURIComponent(projectId)}`
     : null;
 
-  const { responseData, isLoading } = useAxiosGetRequest(analyticsEndpoint);
+  const {
+    responseData: teamRes,
+    errorMessage: teamError,
+    isLoading: isTeamLoading,
+    refetch: refetchTeam,
+  } = useAxiosGetRequest(teamEndpoint);
+
+  const teamErrorMsg = extractApiErrorMessage(teamError);
+  const teamHasMetrics = hasAnalyticsMetrics(teamRes?.analytics);
+
+  const shouldFetchProjectFallback =
+    Boolean(projectEndpoint) &&
+    (!teamEndpoint ||
+      (!isTeamLoading && (Boolean(teamErrorMsg) || (teamRes && !teamHasMetrics))));
+
+  const {
+    responseData: projectRes,
+    errorMessage: projectError,
+    isLoading: isProjectLoading,
+    refetch: refetchProject,
+  } = useAxiosGetRequest(shouldFetchProjectFallback ? projectEndpoint : null);
+
+  const projectErrorMsg = extractApiErrorMessage(projectError);
+  const projectHasMetrics = hasAnalyticsMetrics(projectRes?.analytics);
+
+  const responseData = teamHasMetrics
+    ? teamRes
+    : projectHasMetrics
+    ? projectRes
+    : teamRes || projectRes;
+
+  const activeEndpoint = teamHasMetrics
+    ? teamEndpoint
+    : projectHasMetrics
+    ? projectEndpoint
+    : teamEndpoint || projectEndpoint;
+
+  const activeErrorMsg =
+    teamHasMetrics || projectHasMetrics
+      ? null
+      : teamErrorMsg || projectErrorMsg || null;
+
+  const handleRetry = useCallback(() => {
+    if (teamEndpoint) refetchTeam();
+    if (shouldFetchProjectFallback) refetchProject();
+  }, [teamEndpoint, shouldFetchProjectFallback, refetchTeam, refetchProject]);
 
   const activeEntity = useMemo(() => {
     const backendAnalytics = responseData?.analytics;
@@ -37,7 +91,7 @@ const AnalyticsComponent = ({ project = null, onViewDetails }) => {
       <RoleBasedAnalytics
         entity={activeEntity}
         fallbackAudience="worker"
-        endpointBase={analyticsEndpoint}
+        endpointBase={activeEndpoint}
         extractEntity={(data) => {
           const payload = data?.analytics || data?.job || data?.project || data;
           return {
@@ -51,7 +105,9 @@ const AnalyticsComponent = ({ project = null, onViewDetails }) => {
           };
         }}
         onViewDetails={onViewDetails}
-        isLoading={isLoading}
+        isLoading={isTeamLoading || isProjectLoading}
+        error={activeErrorMsg}
+        onRetry={handleRetry}
       />
     </div>
   );

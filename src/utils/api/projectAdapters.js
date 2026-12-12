@@ -443,10 +443,11 @@ export const extractProjectOverview = (overviewResponse, fallbackId = null) => {
         lastname: w?.lastname ?? w?.surname ?? names.lastname,
       };
     });
+    const resolvedTid = t?.team_id ?? t?.id ?? t?.job_id ?? null;
     return {
       ...t,
-      id: t?.id ?? t?.team_id,
-      team_id: t?.team_id ?? t?.id,
+      id: t?.id ?? resolvedTid,
+      team_id: resolvedTid,
       lead_name: leadName || undefined,
       workers,
     };
@@ -519,11 +520,26 @@ export const extractProjectOverview = (overviewResponse, fallbackId = null) => {
     header.team_name ||
     'Untitled Project';
 
+  const resolvedTeamId =
+    raw.team_id ??
+    overviewResponse.team_id ??
+    teamHeader.team_id ??
+    (teamHeader.id !== undefined &&
+    teamHeader.id !== null &&
+    String(teamHeader.id) !== String(resolvedProjectId)
+      ? teamHeader.id
+      : null) ??
+    (normalizedTeams.length === 1
+      ? normalizedTeams[0]?.team_id ?? normalizedTeams[0]?.id ?? null
+      : null) ??
+    null;
+
   const merged = {
     ...raw,
     ...header,
     id: resolvedProjectId,
     project_id: resolvedProjectId,
+    ...(resolvedTeamId !== null ? { team_id: resolvedTeamId } : {}),
     project_title: resolvedTitle,
     title: resolvedTitle,
     workspace_name:
@@ -657,10 +673,10 @@ export const extractProjectItems = (itemsResponse) => {
 
 export const extractProjectTeams = (teamsResponse) => {
   if (!teamsResponse || typeof teamsResponse !== 'object') {
-    return { teams: [], members: [], unassignedEmployees: [], potentialHires: [], position: null };
+    return { teams: [], members: [], unassignedEmployees: [], potentialHires: [], position: null, teamId: null };
   }
 
-  const td = teamsResponse.teams_data ?? teamsResponse;
+  const td = teamsResponse.teams_data ?? teamsResponse.data ?? teamsResponse;
   let teams = Array.isArray(td)
     ? td
     : asArray(
@@ -670,15 +686,48 @@ export const extractProjectTeams = (teamsResponse) => {
           td.led_teams ||
           td.my_teams ||
           td.assigned_teams ||
-          td.team_streams
+          td.supervised_teams ||
+          td.active_teams ||
+          td.team_streams ||
+          td.records
       );
 
   if (teams.length === 0 && td && typeof td === 'object' && !Array.isArray(td)) {
-    const singular = td.team || td.my_team || td.led_team || td.active_team;
+    const singular =
+      td.team ||
+      td.my_team ||
+      td.led_team ||
+      td.active_team ||
+      td.team_header ||
+      td.team_summary ||
+      td.team_overview;
     if (singular && typeof singular === 'object') {
       teams = [singular];
+    } else if (
+      !td.project_title &&
+      (td.team_id !== undefined ||
+        td.team_name !== undefined ||
+        td.job_title !== undefined ||
+        td.team_lead_id !== undefined ||
+        td.lead_id !== undefined ||
+        td.team_lead !== undefined ||
+        td.team_lead_profile !== undefined)
+    ) {
+      teams = [td];
     }
   }
+
+  teams = teams
+    .filter((t) => t && typeof t === 'object')
+    .map((t) => {
+      const resolvedId = t.id ?? t.team_id ?? t.job_id ?? null;
+      const resolvedTeamId = t.team_id ?? t.id ?? t.job_id ?? null;
+      return {
+        ...t,
+        ...(resolvedId !== null ? { id: resolvedId } : {}),
+        ...(resolvedTeamId !== null ? { team_id: resolvedTeamId } : {}),
+      };
+    });
 
   const memberMap = new Map();
   const addMember = (m, teamMeta = null) => {
@@ -789,12 +838,22 @@ export const extractProjectTeams = (teamsResponse) => {
     td?.unassigned_employees || td?.available_employees || td?.organization_employees
   );
 
+  const members = Array.from(memberMap.values());
+  const fallbackTeamId =
+    teams[0]?.team_id ??
+    teams[0]?.id ??
+    td?.team_id ??
+    teamsResponse?.team_id ??
+    members.find((m) => m?.team_id !== null && m?.team_id !== undefined)?.team_id ??
+    null;
+
   return {
     teams,
-    members: Array.from(memberMap.values()),
+    members,
     unassignedEmployees,
     potentialHires,
     position: td?.position ?? teamsResponse.position ?? null,
+    teamId: fallbackTeamId,
   };
 };
 

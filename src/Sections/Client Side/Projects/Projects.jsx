@@ -137,6 +137,7 @@ const FullProjectDashboard = () => {
       ...base,
       id: base.id ?? summaryCard?.id ?? id,
       project_id: base.project_id ?? summaryCard?.project_id ?? id,
+      team_id: base.team_id ?? extractedTeams?.teamId ?? summaryCard?.team_id ?? null,
       project_title: resolvedTitle,
       title: resolvedTitle,
       budget: base.budget ?? summaryCard?.budget ?? null,

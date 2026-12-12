@@ -1,24 +1,14 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import RoleBasedAnalytics from '../../../Components/Analytics/RoleBasedAnalytics';
 import useAxiosGetRequest from '../../../hooks/services/useAxiosGetRequest';
 import useGetAuth from '../../../utils/useGetAuth';
-import { resolveAnalyticsAudience } from '../../../utils/analytics/metrics';
+import {
+  extractApiErrorMessage,
+  hasAnalyticsMetrics,
+  resolveAnalyticsAudience,
+} from '../../../utils/analytics/metrics';
 import { extractProjectTeams } from '../../../utils/api/projectAdapters';
-
-const hasAnalyticsMetrics = (payload) => {
-  if (!payload || typeof payload !== 'object') return false;
-  return Boolean(
-    payload.task_status_counts ||
-      payload.tasks_completed !== undefined ||
-      payload.total_tasks !== undefined ||
-      payload.worker_leaderboard ||
-      payload.team_comparisons ||
-      payload.teams_breakdown ||
-      payload.milestone_analytics ||
-      payload.goal_analytics
-  );
-};
 
 const AnalyticsComponent = ({ project, onViewDetails }) => {
   const { id: routeId } = useParams();
@@ -27,21 +17,27 @@ const AnalyticsComponent = ({ project, onViewDetails }) => {
   const authData = useMemo(() => getAuth(), [getAuth]);
   const userId = authData?.user_id ?? authData?.id;
 
-  const { responseData: teamsResponse } = useAxiosGetRequest(
+  const needsTeamsFetch = Boolean(
     projectId && (!project?.teams || project.teams.length === 0)
-      ? `projects/${projectId}/teams`
-      : null
+  );
+  const {
+    responseData: teamsResponse,
+    isLoading: isTeamsLoading,
+  } = useAxiosGetRequest(needsTeamsFetch ? `projects/${projectId}/teams` : null);
+
+  const isTeamsPending = needsTeamsFetch && !teamsResponse && isTeamsLoading;
+
+  const extractedTeamsData = useMemo(
+    () => (teamsResponse ? extractProjectTeams(teamsResponse) : null),
+    [teamsResponse]
   );
 
   const projectTeams = useMemo(() => {
     if (Array.isArray(project?.teams) && project.teams.length > 0) {
       return project.teams;
     }
-    if (teamsResponse) {
-      return extractProjectTeams(teamsResponse).teams;
-    }
-    return [];
-  }, [project?.teams, teamsResponse]);
+    return extractedTeamsData?.teams || [];
+  }, [project?.teams, extractedTeamsData]);
 
   const ledTeams = useMemo(() => {
     if (userId === undefined || userId === null) return [];
@@ -63,64 +59,165 @@ const AnalyticsComponent = ({ project, onViewDetails }) => {
   const initialAudience = useMemo(
     () =>
       resolveAnalyticsAudience(
-        { ...(project || {}), teams: projectTeams },
+        {
+          ...(project || {}),
+          teams: projectTeams,
+          position: project?.position ?? extractedTeamsData?.position,
+        },
         authData,
         'project_lead'
       ),
-    [project, projectTeams, authData]
+    [project, projectTeams, extractedTeamsData?.position, authData]
   );
 
   const activeTeam = useMemo(() => {
     const pool = ledTeams.length > 0 ? ledTeams : projectTeams;
     if (pool.length === 0) return null;
     if (selectedTeamId) {
-      const match = pool.find((t) => String(t?.id ?? t?.team_id) === String(selectedTeamId));
+      const match = pool.find(
+        (t) => String(t?.id ?? t?.team_id ?? t?.job_id) === String(selectedTeamId)
+      );
       if (match) return match;
     }
     return pool[0];
   }, [ledTeams, projectTeams, selectedTeamId]);
 
-  const activeTeamId = activeTeam?.id ?? activeTeam?.team_id ?? project?.team_id ?? null;
+  const singleMemberTeamId = useMemo(() => {
+    if (initialAudience !== 'team_lead') return null;
+    const candidates = [
+      ...(Array.isArray(extractedTeamsData?.members) ? extractedTeamsData.members : []),
+      ...(Array.isArray(project?.members) ? project.members : []),
+    ]
+      .map((m) => m?.team_id)
+      .filter((tid) => tid !== undefined && tid !== null && tid !== '');
+    const distinct = Array.from(new Set(candidates.map(String)));
+    return distinct.length === 1 ? candidates[0] : null;
+  }, [initialAudience, extractedTeamsData?.members, project?.members]);
 
-  const projectAnalyticsEndpoint = projectId
-    ? `analytics?scope=project&project_id=${encodeURIComponent(projectId)}`
-    : null;
+  const activeTeamId =
+    activeTeam?.team_id ??
+    activeTeam?.id ??
+    activeTeam?.job_id ??
+    project?.team_id ??
+    extractedTeamsData?.teamId ??
+    singleMemberTeamId ??
+    null;
 
   const teamAnalyticsEndpoint = activeTeamId
     ? `analytics?scope=team&team_id=${encodeURIComponent(activeTeamId)}`
     : null;
 
-  const preferTeamScope = initialAudience === 'team_lead' && Boolean(teamAnalyticsEndpoint);
+  const projectScopeEndpoint = projectId
+    ? `analytics?scope=project&project_id=${encodeURIComponent(projectId)}`
+    : null;
 
-  // Load the project scope for every audience. Team analytics is preferred for
-  // Team Leads, but the project response is required as a safe fallback when
-  // the team analytics query fails on the backend.
-  const { responseData: projectAnalyticsRes, isLoading: isProjectLoading } =
-    useAxiosGetRequest(projectAnalyticsEndpoint);
+  const personaScopeEndpoint = projectId
+    ? `analytics?project_id=${encodeURIComponent(projectId)}`
+    : null;
 
-  const shouldFetchTeamScope =
+  const isTeamScopedAudience = initialAudience === 'team_lead' || initialAudience === 'worker';
+  const preferTeamScope = isTeamScopedAudience && Boolean(teamAnalyticsEndpoint);
+
+  const shouldFetchTeamInitial = preferTeamScope;
+
+  const {
+    responseData: teamInitialRes,
+    errorMessage: teamInitialError,
+    isLoading: isTeamInitialLoading,
+    refetch: refetchTeamInitial,
+  } = useAxiosGetRequest(shouldFetchTeamInitial ? teamAnalyticsEndpoint : null);
+
+  const teamInitialErrorMsg = extractApiErrorMessage(teamInitialError);
+  const teamInitialHasMetrics = hasAnalyticsMetrics(teamInitialRes?.analytics);
+
+  // Avoid firing scope=project for Team Leads/Workers (which triggers 403 + token_refresh),
+  // and wait until teams finish loading before choosing a fallback when position/teams are unresolved.
+  const canQueryProjectEndpoint = !isTeamsPending && (
+    !isTeamScopedAudience
+      ? Boolean(projectScopeEndpoint)
+      : !teamAnalyticsEndpoint ||
+        (!isTeamInitialLoading &&
+          (Boolean(teamInitialErrorMsg) || (teamInitialRes && !teamInitialHasMetrics)))
+  );
+
+  const projectRequestEndpoint = canQueryProjectEndpoint
+    ? isTeamScopedAudience
+      ? personaScopeEndpoint
+      : projectScopeEndpoint
+    : null;
+
+  const {
+    responseData: projectAnalyticsRes,
+    errorMessage: projectAnalyticsError,
+    isLoading: isProjectLoading,
+    refetch: refetchProject,
+  } = useAxiosGetRequest(projectRequestEndpoint);
+
+  const projectErrorMsg = extractApiErrorMessage(projectAnalyticsError);
+  const projectHasMetrics = hasAnalyticsMetrics(projectAnalyticsRes?.analytics);
+
+  // Secondary team fetch for cases where project position wasn't known upfront and
+  // the project analytics response revealed team_lead or failed/returned empty metrics.
+  const shouldFetchTeamFallback =
+    !shouldFetchTeamInitial &&
     Boolean(teamAnalyticsEndpoint) &&
-    (preferTeamScope ||
-      projectAnalyticsRes?.position === 'team_lead' ||
-      (!isProjectLoading && !hasAnalyticsMetrics(projectAnalyticsRes?.analytics)));
+    (projectAnalyticsRes?.position === 'team_lead' ||
+      (!isProjectLoading && !projectHasMetrics));
 
-  const { responseData: teamAnalyticsRes, isLoading: isTeamLoading } =
-    useAxiosGetRequest(shouldFetchTeamScope ? teamAnalyticsEndpoint : null);
+  const {
+    responseData: teamFallbackRes,
+    errorMessage: teamFallbackError,
+    isLoading: isTeamFallbackLoading,
+    refetch: refetchTeamFallback,
+  } = useAxiosGetRequest(shouldFetchTeamFallback ? teamAnalyticsEndpoint : null);
+
+  const teamAnalyticsRes = shouldFetchTeamInitial ? teamInitialRes : teamFallbackRes;
+  const teamErrorMsg = shouldFetchTeamInitial
+    ? teamInitialErrorMsg
+    : extractApiErrorMessage(teamFallbackError);
+  const isTeamLoading = shouldFetchTeamInitial ? isTeamInitialLoading : isTeamFallbackLoading;
 
   const useTeamAnalytics = Boolean(
     teamAnalyticsRes && hasAnalyticsMetrics(teamAnalyticsRes.analytics)
   );
   const activeResponse = useTeamAnalytics
     ? teamAnalyticsRes
-    : projectAnalyticsRes || teamAnalyticsRes;
+    : projectHasMetrics
+    ? projectAnalyticsRes
+    : teamAnalyticsRes || projectAnalyticsRes;
 
   const activeEndpoint = useTeamAnalytics
     ? teamAnalyticsEndpoint
-    : projectAnalyticsEndpoint;
+    : projectHasMetrics
+    ? projectRequestEndpoint
+    : teamAnalyticsEndpoint || projectRequestEndpoint;
+
+  const activeErrorMsg =
+    useTeamAnalytics || projectHasMetrics
+      ? null
+      : teamErrorMsg || projectErrorMsg || null;
+
+  const handleRetry = useCallback(() => {
+    if (shouldFetchTeamInitial) {
+      refetchTeamInitial();
+    } else if (shouldFetchTeamFallback) {
+      refetchTeamFallback();
+    }
+    if (projectRequestEndpoint) {
+      refetchProject();
+    }
+  }, [
+    shouldFetchTeamInitial,
+    shouldFetchTeamFallback,
+    projectRequestEndpoint,
+    refetchTeamInitial,
+    refetchTeamFallback,
+    refetchProject,
+  ]);
 
   const resolvedAudience = useMemo(() => {
     if (initialAudience === 'team_lead') return initialAudience;
-    const pos = activeResponse?.position ?? project?.position;
+    const pos = activeResponse?.position ?? project?.position ?? extractedTeamsData?.position;
     if (pos) {
       return resolveAnalyticsAudience(
         { ...(project || {}), position: pos, teams: projectTeams },
@@ -129,7 +226,7 @@ const AnalyticsComponent = ({ project, onViewDetails }) => {
       );
     }
     return initialAudience;
-  }, [activeResponse?.position, project, projectTeams, authData, initialAudience]);
+  }, [activeResponse?.position, project, extractedTeamsData?.position, projectTeams, authData, initialAudience]);
 
   const mergedEntity = useMemo(() => {
     const backendAnalytics = activeResponse?.analytics;
@@ -145,14 +242,27 @@ const AnalyticsComponent = ({ project, onViewDetails }) => {
       project_id: project?.id ?? projectId,
       team_id: activeTeamId,
       teams: projectTeams,
-      position: activeResponse?.position ?? project?.position ?? resolvedAudience,
+      position:
+        activeResponse?.position ??
+        project?.position ??
+        extractedTeamsData?.position ??
+        resolvedAudience,
       analytics: {
         ...(project?.analytics || {}),
         ...(activeTeam?.analytics || {}),
         ...(backendAnalytics && typeof backendAnalytics === 'object' ? backendAnalytics : {}),
       },
     };
-  }, [project, projectId, activeResponse, activeTeam, activeTeamId, projectTeams, resolvedAudience]);
+  }, [
+    project,
+    projectId,
+    activeResponse,
+    activeTeam,
+    activeTeamId,
+    projectTeams,
+    extractedTeamsData?.position,
+    resolvedAudience,
+  ]);
 
   const teamSelectorPool = ledTeams.length > 1 ? ledTeams : [];
 
@@ -197,7 +307,9 @@ const AnalyticsComponent = ({ project, onViewDetails }) => {
           };
         }}
         onViewDetails={onViewDetails}
-        isLoading={isProjectLoading || isTeamLoading}
+        isLoading={isTeamsPending || isProjectLoading || isTeamLoading}
+        error={activeErrorMsg}
+        onRetry={handleRetry}
       />
     </div>
   );
